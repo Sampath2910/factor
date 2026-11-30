@@ -1207,17 +1207,34 @@ class ComponentRegistry {
           (props.containsKey('id')
               ? Map<String, dynamic>.from(props.cast<dynamic, dynamic>())
               : null);
+      final readOnly = props['readOnly'] == true ||
+          props['enabled'] == false ||
+          props['interactive'] == false;
+      final enabled = props['enabled'] != false && props['interactive'] != false;
+      final sendCfg = props['sendButton'];
+      final hasSendButton = !readOnly &&
+          enabled &&
+          sendCfg is Map &&
+          sendCfg['visible'] != false &&
+          sendCfg['visible']?.toString().trim().toLowerCase() != 'false';
+
       final rawResolved = _stringFieldValue(state.resolveBinding(binding));
+      final hasExplicitUserText = !readOnly &&
+          enabled &&
+          binding.isNotEmpty &&
+          state.isUserEditedTextBinding(binding);
       final fallbackProps = _stringFieldValue(props['text']) ??
           _stringFieldValue(props['initialValue']) ??
           _stringFieldValue(props['value']) ??
           _stringFieldValue(matched?['initialValue']) ??
           _stringFieldValue(matched?['value']) ??
           '';
-      final resolved = (rawResolved != null && rawResolved.isNotEmpty)
-          ? rawResolved
-          : fallbackProps;
-      final value = matched == null
+      final resolved = hasExplicitUserText
+          ? (rawResolved ?? '')
+          : ((rawResolved != null && rawResolved.isNotEmpty)
+              ? rawResolved
+              : fallbackProps);
+      final value = matched == null || hasExplicitUserText
           ? resolved
           : state.presentedFieldText(matched, resolved);
 
@@ -1301,10 +1318,6 @@ class ComponentRegistry {
         );
       }
 
-      final readOnly = props['readOnly'] == true ||
-          props['enabled'] == false ||
-          props['interactive'] == false;
-      final enabled = props['enabled'] != false && props['interactive'] != false;
       final variant = props['variant']?.toString().trim().toLowerCase();
       final expands = props['expands'] == true;
       final declaredMax = props['maxLines'];
@@ -1323,6 +1336,7 @@ class ComponentRegistry {
         terminal: variant == 'terminal',
         readOnly: readOnly,
         enabled: enabled,
+        hasSendButton: hasSendButton,
         disabledBorderColor: SduiStyle.color(props['disabledBorderColor']),
         disabledOpacity: _asDouble(props['disabledOpacity']) ??
             _asDouble((props['style'] as Map?)?['disabled']?['opacity']),
@@ -3594,6 +3608,7 @@ class _SchemaBoundTextField extends StatefulWidget {
     required this.terminal,
     required this.readOnly,
     required this.enabled,
+    this.hasSendButton = false,
     required this.hintText,
     required this.maxLines,
     required this.minLines,
@@ -3620,6 +3635,7 @@ class _SchemaBoundTextField extends StatefulWidget {
   final bool terminal;
   final bool readOnly;
   final bool enabled;
+  final bool hasSendButton;
   final Color? disabledBorderColor;
   final double? disabledOpacity;
   final String? hintText;
@@ -3730,7 +3746,11 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
       onChanged: widget.binding.isNotEmpty &&
               !widget.readOnly &&
               widget.enabled
-          ? (text) => widget.state.setBinding(widget.binding, text)
+          ? (text) => widget.state.updateTextFieldDraft(
+                widget.binding,
+                text,
+                dispatch: !widget.hasSendButton,
+              )
           : null,
       textAlignVertical: TextAlignVertical.center,
     ),
@@ -3815,7 +3835,11 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
               onChanged: widget.binding.isNotEmpty &&
                       !widget.readOnly &&
                       widget.enabled
-                  ? (text) => widget.state.setBinding(widget.binding, text)
+                  ? (text) => widget.state.updateTextFieldDraft(
+                        widget.binding,
+                        text,
+                        dispatch: !widget.hasSendButton,
+                      )
                   : null,
               textAlignVertical: TextAlignVertical.top,
             ),
