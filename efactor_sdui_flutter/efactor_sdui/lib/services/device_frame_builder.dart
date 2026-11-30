@@ -253,6 +253,14 @@ class DeviceFrameBuilder {
         (value) => _schemaValuesEquivalent(value, runtimeValue),
       );
       if (protocolIndex >= 0) return _MappedValue(true, values[protocolIndex]);
+      // Boolean toggle whose asperui labels aren't literally "true"/"false"
+      // (e.g. off/on, disable/enable). Map by the two-state map's ON entry,
+      // detected semantically, falling back to the conventional ON=index 1.
+      if (runtimeValue is bool && values.length == 2) {
+        var onIndex = labels.indexWhere((l) => _isOnLabel(l));
+        if (onIndex < 0) onIndex = 1;
+        return _MappedValue(true, values[runtimeValue ? onIndex : 1 - onIndex]);
+      }
     }
 
     final fieldName = (field['default_name'] ?? field['Field_description'])
@@ -577,6 +585,13 @@ class DeviceFrameBuilder {
   static bool _looksLikeTerminator(String name) {
     final clean = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
     return clean == 'terminator' || clean == 'endbyte' || clean == 'end';
+  }
+
+  /// True when a two-state label names the "ON" state (on/true/enable/…).
+  static bool _isOnLabel(String label) {
+    const on = {'on', 'true', 'enable', 'enabled', 'yes', '1', 'open',
+        'active', 'high', 'start'};
+    return on.contains(label.trim().toLowerCase());
   }
 }
 
