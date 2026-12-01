@@ -1219,6 +1219,32 @@ void main() {
       service.updateUnreadCount('invalid');
       expect(service.totalUnread.value, equals(0));
     });
+
+    test(
+        'GridUnreadCountsService updateUnreadMessages updates messages and recomputes totalUnread',
+        () {
+      final service = GridUnreadCountsService.instance;
+      service.unreadNotifications.value = 4;
+
+      service.updateUnreadMessages(3);
+      expect(service.unreadMessages.value, equals(3));
+      expect(service.totalUnread.value, equals(7));
+
+      service.updateUnreadMessages('6');
+      expect(service.unreadMessages.value, equals(6));
+      expect(service.totalUnread.value, equals(10));
+
+      service.updateUnreadMessages(-5);
+      expect(service.unreadMessages.value, equals(0));
+      expect(service.totalUnread.value, equals(4));
+
+      service.updateUnreadMessages('invalid');
+      expect(service.unreadMessages.value, equals(0));
+      expect(service.totalUnread.value, equals(4));
+
+      service.unreadNotifications.value = 0;
+      service.totalUnread.value = 0;
+    });
   });
 
   group('GRID Header Orbit Globe & Duplicate Suppression', () {

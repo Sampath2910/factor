@@ -1128,6 +1128,17 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     // Re-push the app's Appearance choice (light/dark/system) into the web app
     // whenever it changes so Circle Connect / Professional Space can match it.
     ThemeController.instance.addListener(_onAppThemeChanged);
+    if (_isProfessionalSpace) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(
+            GridUnreadCountsService.instance.fetchUnreadCounts(
+              baseUrl: _effectiveUri.toString(),
+            ),
+          );
+        }
+      });
+    }
     _setupPermissionsAndLoad();
   }
 
@@ -1195,6 +1206,13 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
       }
       if (_isEffectiveVisible) {
         _dispatchWebViewVisibility(true);
+      }
+      if (_isProfessionalSpace) {
+        unawaited(
+          GridUnreadCountsService.instance.fetchUnreadCounts(
+            baseUrl: _effectiveUri.toString(),
+          ),
+        );
       }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
@@ -2852,6 +2870,12 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         final unread = data['unreadCount'];
         debugPrint('[GridInAppWebView] badgeUpdate unreadCount=$unread');
         GridUnreadCountsService.instance.updateUnreadCount(unread);
+      } else if (action == 'messageBadgeUpdate') {
+        final unread = data['unreadCount'];
+        debugPrint(
+          '[GridInAppWebView] messageBadgeUpdate unreadCount=$unread',
+        );
+        GridUnreadCountsService.instance.updateUnreadMessages(unread);
       } else if (action == 'clearNotifications') {
         final category = (data['category'] ?? '').toString().toLowerCase();
         debugPrint('[GridInAppWebView] clearNotifications category=$category');

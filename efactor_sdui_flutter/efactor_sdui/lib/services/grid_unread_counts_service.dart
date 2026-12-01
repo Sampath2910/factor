@@ -19,6 +19,18 @@ class GridUnreadCountsService {
     debugPrint('[GridUnreadCounts] updated totalUnread: $count');
   }
 
+  /// Updates only the Professional Space message badge from the WebView's
+  /// real-time bridge event. The HTTP endpoint remains the source of truth
+  /// after an app restart or resume.
+  void updateUnreadMessages(dynamic unread) {
+    final count = int.tryParse(unread?.toString() ?? '') ?? 0;
+    unreadMessages.value = count < 0 ? 0 : count;
+    totalUnread.value = unreadNotifications.value + unreadMessages.value;
+    debugPrint(
+      '[GridUnreadCounts] updated unreadMessages: ${unreadMessages.value}',
+    );
+  }
+
   /// Fetches unread counts from `GET https://efactor.tech/index.php/grid/api/unread-counts`.
   /// Requires the active WebView session cookie.
   Future<Map<String, dynamic>?> fetchUnreadCounts({String? baseUrl}) async {
