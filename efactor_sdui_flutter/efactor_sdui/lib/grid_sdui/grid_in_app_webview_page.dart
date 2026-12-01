@@ -35,6 +35,93 @@ import 'grid_offline_outbox_service.dart';
 import 'grid_shell_pool.dart';
 import 'grid_web_snapshot.dart';
 
+/// Transition detected across `Connectivity().onConnectivityChanged` updates.
+enum GridConnectivityTransition { none, lost, restored }
+
+/// Tracks connectivity state transitions idempotently so repeated identical
+/// connectivity updates never emit duplicate network-lost or recovery events.
+class GridConnectivityTracker {
+  bool? _wasConnected;
+
+  /// Last observed connectivity status, or `null` if no observation yet.
+  bool? get wasConnected => _wasConnected;
+
+  /// Seeds the initial connectivity state without emitting a transition.
+  void seed(bool isConnected) {
+    _wasConnected ??= isConnected;
+  }
+
+  /// Evaluates [results] against the previous connectivity status and returns
+  /// the resulting transition.
+  GridConnectivityTransition update(List<ConnectivityResult> results) {
+    final isConnected = results.any((r) => r != ConnectivityResult.none);
+    final previous = _wasConnected;
+    _wasConnected = isConnected;
+    if (previous == null) {
+      return isConnected
+          ? GridConnectivityTransition.none
+          : GridConnectivityTransition.lost;
+    }
+    if (previous == isConnected) {
+      return GridConnectivityTransition.none;
+    }
+    return isConnected
+        ? GridConnectivityTransition.restored
+        : GridConnectivityTransition.lost;
+  }
+}
+
+/// Resulting WebView actions for a connectivity callback.
+class GridNetworkRecoveryDecision {
+  const GridNetworkRecoveryDecision({
+    required this.isConnected,
+    required this.events,
+    required this.shouldForceVisible,
+    required this.shouldReload,
+  });
+
+  final bool isConnected;
+  final List<String> events;
+  final bool shouldForceVisible;
+  final bool shouldReload;
+}
+
+/// Computes the exact idempotent JS events and reload decision for a
+/// connectivity callback without side effects.
+GridNetworkRecoveryDecision evaluateGridConnectivityChange(
+  GridConnectivityTracker tracker,
+  List<ConnectivityResult> results, {
+  required bool isProfessionalSpace,
+  required bool isEffectiveVisible,
+  required String? error,
+  required bool showingSnapshot,
+}) {
+  final transition = tracker.update(results);
+  final isConnected = tracker.wasConnected ?? false;
+  final events = <String>[];
+  var shouldForceVisible = false;
+
+  if (isProfessionalSpace) {
+    if (transition == GridConnectivityTransition.lost) {
+      events.add('efactor-network-lost');
+    } else if (transition == GridConnectivityTransition.restored) {
+      events.add('efactor-network-restored');
+      shouldForceVisible = isEffectiveVisible;
+    }
+  }
+
+  // Only reload when already showing an offline error page or DOM snapshot;
+  // never call _retry() on a healthy live WebView during ordinary recovery.
+  final shouldReload = isConnected && (error != null || showingSnapshot);
+
+  return GridNetworkRecoveryDecision(
+    isConnected: isConnected,
+    events: events,
+    shouldForceVisible: shouldForceVisible,
+    shouldReload: shouldReload,
+  );
+}
+
 /// Full-screen in-app WebView for Grid schema `openIn: inAppWebView`.
 ///
 /// Online visits save a script-stripped DOM snapshot. Offline opens restore
@@ -91,6 +178,48 @@ class GridInAppWebViewPage extends StatefulWidget {
   /// it falls back to the normal push/pop route path — today's exact behavior.
   /// Flip to false to instantly revert the Circle Connect keep-alive.
   static const bool circleConnectKeepAlive = true;
+
+  /// JS helper injected into the WebView to align `push/native-token` `FormData`
+  /// `user_id` and `callee_user_id` with the Main Hub portal user ID matching
+  /// the Bearer token, while preserving the Circle Connect chat ID in
+  /// `chat_user_id`.
+  static String buildPushNativeTokenFormPatchJs() {
+    return r'''
+  function setPushFormField(fd, key, val) {
+    if (!fd || val === undefined || val === null || val === '') return;
+    var s = String(val);
+    if (typeof fd.set === 'function') {
+      fd.set(key, s);
+    } else if (typeof fd.has === 'function' && !fd.has(key)) {
+      fd.append(key, s);
+    }
+  }
+  window.__efactorPatchPushTokenFormData = function(fd, tok, portalUid, explicitChatUid) {
+    if (!fd || typeof FormData === 'undefined' || !(fd instanceof FormData)) return;
+    var rawTok = (typeof fd.get === 'function' ? fd.get('token') : '') || tok;
+    if (rawTok && typeof fd.has === 'function' && !fd.has('device_token')) {
+      fd.append('device_token', rawTok);
+    }
+    var chatUid = explicitChatUid;
+    if (!chatUid && window.__APP_DATA__ && window.__APP_DATA__.currentUser) {
+      chatUid = window.__APP_DATA__.currentUser.id || window.__APP_DATA__.currentUser.user_id;
+    }
+    if (!chatUid && typeof fd.get === 'function') {
+      var existingUid = fd.get('user_id');
+      if (existingUid && String(existingUid) !== String(portalUid || '')) {
+        chatUid = existingUid;
+      }
+    }
+    if (chatUid && typeof fd.has === 'function' && !fd.has('chat_user_id')) {
+      fd.append('chat_user_id', String(chatUid));
+    }
+    if (portalUid) {
+      setPushFormField(fd, 'user_id', portalUid);
+      setPushFormField(fd, 'callee_user_id', portalUid);
+    }
+  };
+''';
+  }
 
   static bool isExternalScheme(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
@@ -934,12 +1063,61 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   Timer? _connectingCallTimer;
   bool _routeIsCurrent = true;
   bool _isWebViewEventVisible = false;
+  final GridConnectivityTracker _connectivityTracker = GridConnectivityTracker();
 
   bool get _isEffectiveVisible {
     if (widget.revealSignal != null) {
       return (widget.revealSignal!.value) && _routeIsCurrent;
     }
     return _routeIsCurrent && !_isPopping;
+  }
+
+  void _dispatchCustomEvent(
+    String eventName, {
+    Map<String, dynamic>? detail,
+    String? debugLog,
+  }) {
+    if (!_isProfessionalSpace) return;
+    final eventJson = jsonEncode(eventName);
+    final detailJson = detail == null ? null : jsonEncode(detail);
+    final customEventCall = detailJson == null
+        ? 'new CustomEvent($eventJson)'
+        : 'new CustomEvent($eventJson, {detail: $detailJson})';
+    final legacyInitCall =
+        'evt.initCustomEvent($eventJson, false, false, ${detailJson ?? 'null'})';
+    final js = '''
+(function() {
+  try {
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      try {
+        window.dispatchEvent($customEventCall);
+      } catch (e1) {
+        try {
+          var evt = document.createEvent('CustomEvent');
+          $legacyInitCall;
+          window.dispatchEvent(evt);
+        } catch (e2) {
+          window.dispatchEvent(new Event($eventJson));
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Error dispatching event ' + $eventJson + ':', err);
+  }
+})();
+''';
+    try {
+      unawaited(
+        _controller.runJavaScript(js).catchError((Object e) {
+          debugPrint('[GridInAppWebView] Failed to dispatch $eventName: $e');
+        }),
+      );
+      if (debugLog != null) {
+        debugPrint(debugLog);
+      }
+    } catch (e) {
+      debugPrint('[GridInAppWebView] Failed to dispatch $eventName: $e');
+    }
   }
 
   void _dispatchWebViewVisibility(bool visible, {bool force = false}) {
@@ -949,35 +1127,49 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
 
     final eventName =
         visible ? 'efactor-webview-visible' : 'efactor-webview-hidden';
-    const String customEventTemplate = r'''
-(function() {
-  try {
-    if (typeof window !== 'undefined' && window.dispatchEvent) {
-      try {
-        window.dispatchEvent(new CustomEvent('__EVENT_NAME__'));
-      } catch (e1) {
-        try {
-          var evt = document.createEvent('CustomEvent');
-          evt.initCustomEvent('__EVENT_NAME__', false, false, null);
-          window.dispatchEvent(evt);
-        } catch (e2) {
-          window.dispatchEvent(new Event('__EVENT_NAME__'));
-        }
-      }
-    }
-  } catch (err) {
-    console.error('Error dispatching visibility event:', err);
+    _dispatchCustomEvent(
+      eventName,
+      debugLog:
+          '[GridInAppWebView] Dispatched $eventName for Professional Space (visible=$visible)',
+    );
   }
-})();
-''';
-    final js = customEventTemplate.replaceAll('__EVENT_NAME__', eventName);
-    try {
-      unawaited(_controller.runJavaScript(js));
+
+  void _dispatchNetworkEvent(String eventName) {
+    _dispatchCustomEvent(
+      eventName,
+      detail: <String, dynamic>{
+        'source': 'flutter',
+        'at': DateTime.now().millisecondsSinceEpoch,
+      },
+      debugLog:
+          '[GridInAppWebView] Dispatched $eventName for Professional Space',
+    );
+  }
+
+  void _handleConnectivityChange(List<ConnectivityResult> results) {
+    final decision = evaluateGridConnectivityChange(
+      _connectivityTracker,
+      results,
+      isProfessionalSpace: _isProfessionalSpace,
+      isEffectiveVisible: _isEffectiveVisible,
+      error: _error,
+      showingSnapshot: _showingSnapshot,
+    );
+    _knownOffline = !decision.isConnected;
+
+    for (final eventName in decision.events) {
+      _dispatchNetworkEvent(eventName);
+    }
+    if (decision.shouldForceVisible) {
+      _dispatchWebViewVisibility(true, force: true);
+    }
+    if (decision.shouldReload) {
       debugPrint(
-        '[GridInAppWebView] Dispatched $eventName for Professional Space (visible=$visible)',
+        '[GridInAppWebView] Network restored -> auto-retrying live connection',
       );
-    } catch (e) {
-      debugPrint('[GridInAppWebView] Failed to dispatch $eventName: $e');
+      if (mounted) {
+        _retry();
+      }
     }
   }
   bool _webCallUiReady = false;
@@ -1100,17 +1292,8 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         GridOfflineOutboxService.instance.onActionSynced.listen((action) {
       _notifyWebActionSynced(action);
     });
-    _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
-      final isConnected = results.any((r) => r != ConnectivityResult.none);
-      _knownOffline = !isConnected;
-      if (isConnected && (_error != null || _showingSnapshot)) {
-        debugPrint(
-            '[GridInAppWebView] Network restored -> auto-retrying live connection');
-        if (mounted) {
-          _retry();
-        }
-      }
-    });
+    _connectivitySub =
+        Connectivity().onConnectivityChanged.listen(_handleConnectivityChange);
     CircleConnectDeviceKeyStore.instance
         .addKeyStatusListener(_onDeviceKeyStatusChanged);
     _tokenRefreshSub =
@@ -1742,6 +1925,9 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
       final androidController =
           _controller.platform as AndroidWebViewController;
 
+      // Enable chrome://inspect WebView debugging only in debug builds.
+      unawaited(AndroidWebViewController.enableDebugging(kDebugMode));
+
       // Allow autoplay/inline media playback without requiring a user tap gesture
       androidController.setMediaPlaybackRequiresUserGesture(false);
 
@@ -1805,6 +1991,11 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     }
     final tokenJson = jsonEncode(token);
     final bearerJson = jsonEncode(widget.accessToken ?? '');
+    final resolvedPortalUserId =
+        widget.userId ?? IncomingCallService.instance.activeUserId;
+    final portalUserIdJson =
+        jsonEncode(resolvedPortalUserId?.toString() ?? '');
+    final pushFormPatchJs = GridInAppWebViewPage.buildPushNativeTokenFormPatchJs();
     final hasDeviceKey =
         await CircleConnectDeviceKeyStore.instance.hasDeviceKey();
     final hasDeviceKeyJs = hasDeviceKey ? 'true' : 'false';
@@ -1816,7 +2007,10 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     final js = '''
 (function() {
   var fcmToken = $tokenJson;
+  var portalUserId = $portalUserIdJson;
   window.__efactor_fcm_token = fcmToken;
+  window.__efactor_portal_user_id = portalUserId;
+  $pushFormPatchJs
   window.__efactor_can_save_image = true;
   window.__efactor_can_save_video = true;
   window.__efactor_can_save_file = true;
@@ -1919,23 +2113,13 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         });
       }
 
-      // Fix push/native-token: server explicitly requires 'device_token' (not 'token')
-      // and ensure user_id is explicitly mapped to the Circle Connect user account
+      // Fix push/native-token: ensure 'device_token' is populated, keep
+      // Circle Connect's chat user in 'chat_user_id', and align 'user_id' /
+      // 'callee_user_id' with portalUserId so the Bearer token guard matches.
       if (url && url.indexOf('push/native-token') !== -1) {
         try {
-          if (init.body && typeof FormData !== 'undefined' && init.body instanceof FormData) {
-            var rawTok = init.body.get('token') || fcmToken;
-            if (rawTok && !init.body.has('device_token')) {
-              init.body.append('device_token', rawTok);
-            }
-            if (window.__APP_DATA__ && window.__APP_DATA__.currentUser) {
-              var chatUid = window.__APP_DATA__.currentUser.id || window.__APP_DATA__.currentUser.user_id;
-              if (chatUid) {
-                if (!init.body.has('user_id')) init.body.append('user_id', String(chatUid));
-                if (!init.body.has('callee_user_id')) init.body.append('callee_user_id', String(chatUid));
-                if (!init.body.has('chat_user_id')) init.body.append('chat_user_id', String(chatUid));
-              }
-            }
+          if (typeof window.__efactorPatchPushTokenFormData === 'function') {
+            window.__efactorPatchPushTokenFormData(init.body, fcmToken, portalUserId);
           }
         } catch(e) {}
       }
@@ -2197,7 +2381,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   }
 
   // Auto-register device token on Circle Connect native-token endpoint
-  function syncPushTokenToChat(uid) {
+  function syncPushTokenToChat(chatUid) {
     if (!fcmToken) return;
     try {
       var autoRegFd = new FormData();
@@ -2206,16 +2390,15 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
       autoRegFd.append('platform', 'android');
       autoRegFd.append('installation_id', 'efactor_' + Date.now());
       autoRegFd.append('app_version', '1.0.0');
-      if (uid) {
-        autoRegFd.append('user_id', String(uid));
-        autoRegFd.append('callee_user_id', String(uid));
+      if (typeof window.__efactorPatchPushTokenFormData === 'function') {
+        window.__efactorPatchPushTokenFormData(autoRegFd, fcmToken, portalUserId, chatUid);
       }
       window.fetch('/index.php/grid-chat/api/push/native-token', {
         method: 'POST',
         body: autoRegFd,
         headers: bearerToken ? { 'Authorization': 'Bearer ' + bearerToken } : {}
       }).then(function(r) { return r.json(); }).then(function(res) {
-        console.log('[PUSH_BOOTSTRAP] Circle Connect native token registered for user ' + (uid || 'current') + ':', res);
+        console.log('[PUSH_BOOTSTRAP] Circle Connect native token registered for portal=' + (portalUserId || 'current') + ' chat=' + (chatUid || 'current') + ':', res);
       }).catch(function(_) {});
     } catch(e) {}
   }
@@ -4744,10 +4927,12 @@ Error: $error
       final results = await Connectivity().checkConnectivity();
       if (results.isEmpty) {
         _knownOffline = true;
+        _connectivityTracker.seed(false);
         return false;
       }
       final online = results.any((r) => r != ConnectivityResult.none);
       _knownOffline = !online;
+      _connectivityTracker.seed(online);
       return online;
     } catch (_) {
       return true;
