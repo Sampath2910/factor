@@ -285,19 +285,206 @@ String notificationTapDedupKey(Map<String, dynamic> data) {
   return [fcm, conv, msg, action].where((s) => s.isNotEmpty).join('|');
 }
 
-/// Checks whether an FCM push payload represents a Professional Space (GRID) event.
-bool isProfessionalSpacePush(Map<String, dynamic> data) {
-  if (GridChatMessage.isGridChatMessage(data)) return false;
+/// Notification category for Professional Space / GRID payloads.
+enum ProfessionalSpaceNotificationKind { dm, team, activity }
+
+/// Resolved presentation and deep-link contract for a Professional Space push.
+class ProfessionalSpaceNotificationSpec {
+  const ProfessionalSpaceNotificationSpec({
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.subText,
+    required this.targetUrl,
+    required this.tag,
+    required this.notificationId,
+    required this.payloadMap,
+  });
+
+  final ProfessionalSpaceNotificationKind kind;
+  final String title;
+  final String body;
+  final String? subText;
+  final String targetUrl;
+  final String tag;
+  final int notificationId;
+  final Map<String, dynamic> payloadMap;
+}
+
+/// Classifies an FCM payload as Professional Space DM, GRID Team, or generic
+/// Professional Space activity, prioritizing explicit `source`/`destination`
+/// markers before generic fallbacks.
+ProfessionalSpaceNotificationKind? classifyProfessionalSpaceNotification(
+  Map<String, dynamic> data,
+) {
+  final source = (data['source'] ?? '').toString().trim().toLowerCase();
+  final destination =
+      (data['destination'] ?? '').toString().trim().toLowerCase();
+
+  for (final marker in <String>[source, destination]) {
+    if (marker == 'grid_dm' || marker == 'professional_dm') {
+      return ProfessionalSpaceNotificationKind.dm;
+    }
+    if (marker == 'grid_team' || marker == 'team') {
+      return ProfessionalSpaceNotificationKind.team;
+    }
+  }
+
+  if (GridChatMessage.isGridChatMessage(data)) return null;
+
   final type = (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
-  if (type == 'PROFESSIONAL_SPACE_EVENT') return true;
+  if (type == 'PROFESSIONAL_SPACE_EVENT') {
+    return ProfessionalSpaceNotificationKind.activity;
+  }
   final channel = (data['channel'] ?? '').toString().toLowerCase();
-  if (channel == 'grid_activity') return true;
+  if (channel == 'grid_activity') {
+    return ProfessionalSpaceNotificationKind.activity;
+  }
   final targetUrl =
       (data['target_url'] ?? data['targetUrl'] ?? '').toString().trim();
   if (targetUrl.contains('/grid') && !targetUrl.contains('/grid-chat')) {
-    return true;
+    return ProfessionalSpaceNotificationKind.activity;
   }
-  return false;
+  return null;
+}
+
+/// Checks whether an FCM push payload represents a Professional Space (GRID) event.
+bool isProfessionalSpacePush(Map<String, dynamic> data) =>
+    classifyProfessionalSpaceNotification(data) != null;
+
+/// Normalizes and validates a Professional Space notification `target_url`.
+/// Returns an empty string when no valid `efactor.tech` URL is present.
+String resolveProfessionalSpaceTargetUrl(Map<String, dynamic> data) {
+  final normalized = Map<String, dynamic>.from(data);
+  normalizeRelativeNotificationUrls(normalized);
+  final raw = (normalized['target_url'] ??
+          normalized['targetUrl'] ??
+          normalized['url'] ??
+          '')
+      .toString()
+      .trim();
+  if (raw.isEmpty || !isSafeEfactorUrl(raw)) {
+    return '';
+  }
+  return raw;
+}
+
+/// Builds the notification display metadata, safe deep link, and tag for a
+/// Professional Space / Team / DM payload.
+ProfessionalSpaceNotificationSpec buildProfessionalSpaceNotificationSpec(
+  Map<String, dynamic> data, {
+  RemoteNotification? notification,
+}) {
+  final normalized = Map<String, dynamic>.from(data);
+  normalizeRelativeNotificationUrls(normalized);
+
+  final kind = classifyProfessionalSpaceNotification(normalized) ??
+      ProfessionalSpaceNotificationKind.activity;
+  final rawTitle = (notification?.title ??
+          normalized['title'] ??
+          normalized['actor_name'] ??
+          'Professional Space')
+      .toString()
+      .trim();
+  final title = rawTitle.isNotEmpty ? rawTitle : 'Professional Space';
+  final body = (notification?.body ??
+          normalized['body'] ??
+          normalized['text'] ??
+          normalized['message'] ??
+          '')
+      .toString()
+      .trim();
+
+  final rawDestinationLabel =
+      (normalized['destination_label'] ?? '').toString().trim();
+  final subText = rawDestinationLabel.isNotEmpty ? rawDestinationLabel : null;
+
+  final targetUrl = resolveProfessionalSpaceTargetUrl(normalized);
+
+  final explicitTag = (normalized['tag'] ?? '').toString().trim();
+  final String tag;
+  if (explicitTag.isNotEmpty) {
+    tag = explicitTag;
+  } else if (kind == ProfessionalSpaceNotificationKind.dm) {
+    final convId =
+        (normalized['conversation_id'] ?? normalized['conversationId'] ?? '')
+            .toString()
+            .trim();
+    tag = convId.isNotEmpty ? 'grid_dm_$convId' : 'grid_dm';
+  } else if (kind == ProfessionalSpaceNotificationKind.team) {
+    final teamId = (normalized['team_id'] ??
+            normalized['workspace_id'] ??
+            normalized['workspaceId'] ??
+            '')
+        .toString()
+        .trim();
+    final channelId =
+        (normalized['channel_id'] ?? normalized['channelId'] ?? '')
+            .toString()
+            .trim();
+    final senderId =
+        (normalized['sender_id'] ?? normalized['senderId'] ?? '')
+            .toString()
+            .trim();
+    final parts = <String>[
+      if (teamId.isNotEmpty) teamId,
+      if (channelId.isNotEmpty) channelId,
+      if (senderId.isNotEmpty) senderId,
+    ];
+    tag = parts.isNotEmpty ? 'grid_team_${parts.join('_')}' : 'grid_team';
+  } else {
+    final postId =
+        (normalized['post_id'] ?? normalized['postId'] ?? '').toString().trim();
+    tag = postId.isNotEmpty ? 'grid_post_$postId' : 'grid_activity';
+  }
+
+  final payloadMap = <String, dynamic>{
+    ...normalized,
+    if ((normalized['type'] ?? '').toString().trim().isEmpty)
+      'type': 'PROFESSIONAL_SPACE_EVENT',
+    'target_url': targetUrl,
+    'targetUrl': targetUrl,
+    'url': targetUrl,
+    'tag': tag,
+  };
+
+  return ProfessionalSpaceNotificationSpec(
+    kind: kind,
+    title: title,
+    body: body,
+    subText: subText,
+    targetUrl: targetUrl,
+    tag: tag,
+    notificationId: tag.hashCode.abs(),
+    payloadMap: payloadMap,
+  );
+}
+
+/// Routes a tapped Professional Space / Team / DM notification payload through
+/// `isSafeEfactorUrl()` validation. Returns `true` when the payload belonged to
+/// Professional Space (even if rejected due to an unsafe URL) so it never falls
+/// through into Circle Connect chat routing.
+Future<bool> routeProfessionalSpaceNotificationTap(
+  Map<String, dynamic> data, {
+  Future<bool> Function(String url)? loadTargetUrl,
+}) async {
+  final normalized = Map<String, dynamic>.from(data);
+  normalizeRelativeNotificationUrls(normalized);
+
+  final type =
+      (normalized['type'] ?? normalized['event'] ?? '').toString().toUpperCase();
+  final isProfSpace =
+      type == 'PROFESSIONAL_SPACE_EVENT' || isProfessionalSpacePush(normalized);
+  if (!isProfSpace) {
+    return false;
+  }
+
+  final effectiveUrl = resolveProfessionalSpaceTargetUrl(normalized);
+  if (effectiveUrl.isNotEmpty) {
+    final loader = loadTargetUrl ?? GridInAppWebViewPage.loadTargetUrl;
+    unawaited(loader(effectiveUrl));
+  }
+  return true;
 }
 
 /// Darwin notification categories providing interactive action buttons on iOS
@@ -603,7 +790,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final targetUrl =
       (data['url'] ?? data['target_url'] ?? data['targetUrl'])?.toString();
 
-  final isMessagePush = convId.isNotEmpty &&
+  final isProfSpace = isProfessionalSpacePush(data);
+  final isMessagePush = !isProfSpace &&
+      convId.isNotEmpty &&
       msgId.isNotEmpty &&
       (GridChatMessage.isGridChatMessage(data) ||
           type == 'NEW_MESSAGE' ||
@@ -697,7 +886,7 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
     }
   }());
 
-  if (isMessagePush || GridChatMessage.isGridChatMessage(data)) {
+  if (!isProfSpace && (isMessagePush || GridChatMessage.isGridChatMessage(data))) {
     // 2. Present notification locally without waiting for HTTP
     await GridChatMessageNotifications.instance.present(
       plugin,
@@ -981,32 +1170,10 @@ Future<void> showProfessionalSpaceNotification(
   required Map<String, dynamic> data,
   RemoteNotification? notification,
 }) async {
-  final rawTitle = (notification?.title ??
-          data['title'] ??
-          data['actor_name'] ??
-          'Professional Space')
-      .toString()
-      .trim();
-  final title = rawTitle.isNotEmpty ? rawTitle : 'Professional Space';
-  final rawBody = (notification?.body ??
-          data['body'] ??
-          data['text'] ??
-          data['message'] ??
-          '')
-      .toString()
-      .trim();
-  final body = rawBody;
-  final targetUrl =
-      (data['target_url'] ?? data['targetUrl'] ?? data['url'] ?? '')
-          .toString()
-          .trim();
-  final postId = (data['post_id'] ?? data['postId'] ?? '').toString().trim();
-  final rawTag = (data['tag'] ??
-          (postId.isNotEmpty ? 'grid_post_$postId' : 'grid_activity'))
-      .toString()
-      .trim();
-  final tag = rawTag.isNotEmpty ? rawTag : 'grid_activity';
-  final notifId = tag.hashCode.abs();
+  final spec = buildProfessionalSpaceNotificationSpec(
+    data,
+    notification: notification,
+  );
 
   final avatarUrl = (data['actor_avatar'] ?? '').toString().trim();
   ByteArrayAndroidBitmap? largeIconBitmap;
@@ -1021,13 +1188,6 @@ Future<void> showProfessionalSpaceNotification(
     } catch (_) {}
   }
 
-  final payloadMap = <String, dynamic>{
-    'type': 'PROFESSIONAL_SPACE_EVENT',
-    'target_url': targetUrl,
-    'url': targetUrl,
-    ...data,
-  };
-
   final androidDetails = AndroidNotificationDetails(
     kGridActivityChannel.id,
     kGridActivityChannel.name,
@@ -1036,24 +1196,26 @@ Future<void> showProfessionalSpaceNotification(
     priority: Priority.high,
     icon: 'ic_notification',
     largeIcon: largeIconBitmap,
-    tag: tag,
+    subText: spec.subText,
+    tag: spec.tag,
     playSound: true,
     enableVibration: true,
     // Strictly NO action buttons (no reply, mark as read, mute)
   );
 
-  const iosDetails = DarwinNotificationDetails(
+  final iosDetails = DarwinNotificationDetails(
     presentAlert: true,
     presentBadge: true,
     presentSound: true,
+    subtitle: spec.subText,
   );
 
   await plugin.show(
-    notifId,
-    title,
-    body,
+    spec.notificationId,
+    spec.title,
+    spec.body,
     NotificationDetails(android: androidDetails, iOS: iosDetails),
-    payload: jsonEncode(payloadMap),
+    payload: jsonEncode(spec.payloadMap),
   );
 }
 
@@ -1586,6 +1748,9 @@ class PushNotificationBootstrap {
         await IncomingCallService.instance.recordNotificationAnswer(call);
         return;
       }
+      if (isProfessionalSpacePush(data)) {
+        return;
+      }
       if (GridChatMessage.isGridChatMessage(data)) {
         final conversationId =
             (data['conversation_id'] ?? data['conversationId'] ?? '')
@@ -1980,6 +2145,23 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       return;
     }
 
+    if (isProfessionalSpacePush(data)) {
+      if (message.notification != null) {
+        debugPrint(
+          '[PushBootstrap] Professional Space push in foreground has notification block; skipping duplicate local notification.',
+        );
+        return;
+      }
+      unawaited(
+        showProfessionalSpaceNotification(
+          _local,
+          data: data,
+          notification: message.notification,
+        ),
+      );
+      return;
+    }
+
     if (GridChatMessage.isGridChatMessage(data)) {
       final convId = (data['conversation_id'] ??
               data['conversationId'] ??
@@ -2030,22 +2212,6 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     }
     if (type == 'ACTIVITY') {
       unawaited(showActivityNotificationOnPlugin(_local, data));
-      return;
-    }
-    if (isProfessionalSpacePush(data)) {
-      if (message.notification != null) {
-        debugPrint(
-          '[PushBootstrap] Professional Space push in foreground has notification block; skipping duplicate local notification.',
-        );
-        return;
-      }
-      unawaited(
-        showProfessionalSpaceNotification(
-          _local,
-          data: data,
-          notification: message.notification,
-        ),
-      );
       return;
     }
     unawaited(showMessageNotificationOnPlugin(_local, data,
@@ -2265,19 +2431,20 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
           return;
         }
       } else {
-        // Professional Space event or target_url tap
+        // Check explicit Professional Space / Team / DM classification before
+        // Circle Connect fallback so DM/Team pushes route to exact target_url.
+        if (await routeProfessionalSpaceNotificationTap(data)) {
+          return;
+        }
+
+        // Generic safe target_url tap
         final targetUrl =
             (data['target_url'] ?? data['targetUrl'] ?? '').toString().trim();
-        if (type == 'PROFESSIONAL_SPACE_EVENT' ||
-            isProfessionalSpacePush(data) ||
-            targetUrl.isNotEmpty) {
-          final effectiveUrl = targetUrl.isNotEmpty
-              ? targetUrl
-              : (data['url'] ?? '').toString().trim();
-          if (effectiveUrl.isNotEmpty && isSafeEfactorUrl(effectiveUrl)) {
-            unawaited(GridInAppWebViewPage.loadTargetUrl(effectiveUrl));
-            return;
+        if (targetUrl.isNotEmpty) {
+          if (isSafeEfactorUrl(targetUrl)) {
+            unawaited(GridInAppWebViewPage.loadTargetUrl(targetUrl));
           }
+          return;
         }
 
         // Message notification tap
@@ -2329,9 +2496,17 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       }
     }
 
+    // Check Professional Space / Team / DM pushes before Circle Connect chat
+    // classification so `grid_dm` with `conversation_id` does not route into
+    // Circle Connect.
+    if (isProfessionalSpacePush(data) || type == 'PROFESSIONAL_SPACE_EVENT') {
+      unawaited(routeProfessionalSpaceNotificationTap(data));
+      return;
+    }
+
     // Circle Connect chat pushes carry a conversation_id (and may also carry a
     // generic /grid-chat target_url). They must route to the chat, not be
-    // swallowed by the Professional Space / target_url branch below.
+    // swallowed by the generic target_url branch below.
     final isChatPush =
         (data['conversation_id'] ?? data['conversationId'] ?? '')
                 .toString()
@@ -2339,20 +2514,14 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
                 .isNotEmpty ||
             GridChatMessage.isGridChatMessage(data);
 
-    // Professional Space event or target_url tap
+    // Generic target_url tap
     final targetUrl =
         (data['target_url'] ?? data['targetUrl'] ?? '').toString().trim();
-    if (!isChatPush &&
-        (type == 'PROFESSIONAL_SPACE_EVENT' ||
-            isProfessionalSpacePush(data) ||
-            targetUrl.isNotEmpty)) {
-      final effectiveUrl = targetUrl.isNotEmpty
-          ? targetUrl
-          : (data['url'] ?? '').toString().trim();
-      if (effectiveUrl.isNotEmpty && isSafeEfactorUrl(effectiveUrl)) {
-        unawaited(GridInAppWebViewPage.loadTargetUrl(effectiveUrl));
-        return;
+    if (!isChatPush && targetUrl.isNotEmpty) {
+      if (isSafeEfactorUrl(targetUrl)) {
+        unawaited(GridInAppWebViewPage.loadTargetUrl(targetUrl));
       }
+      return;
     }
 
     final convId =

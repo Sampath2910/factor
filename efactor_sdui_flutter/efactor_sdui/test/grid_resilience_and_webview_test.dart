@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1219,6 +1220,32 @@ void main() {
       service.updateUnreadCount('invalid');
       expect(service.totalUnread.value, equals(0));
     });
+
+    test(
+        'GridUnreadCountsService updateUnreadMessages updates messages and recomputes totalUnread',
+        () {
+      final service = GridUnreadCountsService.instance;
+      service.unreadNotifications.value = 4;
+
+      service.updateUnreadMessages(3);
+      expect(service.unreadMessages.value, equals(3));
+      expect(service.totalUnread.value, equals(7));
+
+      service.updateUnreadMessages('6');
+      expect(service.unreadMessages.value, equals(6));
+      expect(service.totalUnread.value, equals(10));
+
+      service.updateUnreadMessages(-5);
+      expect(service.unreadMessages.value, equals(0));
+      expect(service.totalUnread.value, equals(4));
+
+      service.updateUnreadMessages('invalid');
+      expect(service.unreadMessages.value, equals(0));
+      expect(service.totalUnread.value, equals(4));
+
+      service.unreadNotifications.value = 0;
+      service.totalUnread.value = 0;
+    });
   });
 
   group('GRID Header Orbit Globe & Duplicate Suppression', () {
@@ -1441,6 +1468,93 @@ void main() {
           isAllowedGlobeUrl('https://malicious-site.com/exploit.svg'), isFalse);
       expect(isAllowedGlobeUrl('https://efactor.tech/vulnerabilities/evil.js'),
           isFalse);
+    });
+  });
+
+  group('Circle Connect push/native-token portal identity alignment', () {
+    test(
+        'buildPushNativeTokenFormPatchJs aligns user_id with portalUid while preserving chat_user_id',
+        () {
+      final js = GridInAppWebViewPage.buildPushNativeTokenFormPatchJs();
+      expect(js, contains('__efactorPatchPushTokenFormData'));
+      expect(js, contains("fd.append('chat_user_id', String(chatUid))"));
+      expect(js, contains("setPushFormField(fd, 'user_id', portalUid)"));
+      expect(js, contains("setPushFormField(fd, 'callee_user_id', portalUid)"));
+      expect(js, contains("fd.append('device_token', rawTok)"));
+    });
+  });
+
+  group('GridConnectivityTracker & evaluateGridConnectivityChange', () {
+    test('tracks transitions idempotently without duplicate events', () {
+      final tracker = GridConnectivityTracker();
+      tracker.seed(true);
+
+      // Duplicate connected observation produces no transition or events.
+      final sameOnline = evaluateGridConnectivityChange(
+        tracker,
+        const [ConnectivityResult.wifi],
+        isProfessionalSpace: true,
+        isEffectiveVisible: true,
+        error: null,
+        showingSnapshot: false,
+      );
+      expect(sameOnline.isConnected, isTrue);
+      expect(sameOnline.events, isEmpty);
+      expect(sameOnline.shouldForceVisible, isFalse);
+      expect(sameOnline.shouldReload, isFalse);
+
+      // Loss emits network-lost once; repeated offline emits nothing.
+      final lost = evaluateGridConnectivityChange(
+        tracker,
+        const [ConnectivityResult.none],
+        isProfessionalSpace: true,
+        isEffectiveVisible: true,
+        error: null,
+        showingSnapshot: false,
+      );
+      expect(lost.isConnected, isFalse);
+      expect(lost.events, equals(const ['efactor-network-lost']));
+      expect(lost.shouldReload, isFalse);
+
+      final stillOffline = evaluateGridConnectivityChange(
+        tracker,
+        const [ConnectivityResult.none],
+        isProfessionalSpace: true,
+        isEffectiveVisible: true,
+        error: null,
+        showingSnapshot: false,
+      );
+      expect(stillOffline.events, isEmpty);
+
+      // Recovery on healthy live page emits restored + forceVisible, no reload.
+      final restored = evaluateGridConnectivityChange(
+        tracker,
+        const [ConnectivityResult.mobile],
+        isProfessionalSpace: true,
+        isEffectiveVisible: true,
+        error: null,
+        showingSnapshot: false,
+      );
+      expect(restored.isConnected, isTrue);
+      expect(restored.events, equals(const ['efactor-network-restored']));
+      expect(restored.shouldForceVisible, isTrue);
+      expect(restored.shouldReload, isFalse);
+    });
+
+    test('triggers reload only when offline error or snapshot was shown', () {
+      final tracker = GridConnectivityTracker()..seed(false);
+      final recoverSnapshot = evaluateGridConnectivityChange(
+        tracker,
+        const [ConnectivityResult.wifi],
+        isProfessionalSpace: false,
+        isEffectiveVisible: false,
+        error: null,
+        showingSnapshot: true,
+      );
+      expect(recoverSnapshot.isConnected, isTrue);
+      expect(recoverSnapshot.events, isEmpty);
+      expect(recoverSnapshot.shouldForceVisible, isFalse);
+      expect(recoverSnapshot.shouldReload, isTrue);
     });
   });
 }
