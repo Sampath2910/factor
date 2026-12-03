@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/responsive_util.dart';
 import '../services/json_http.dart';
@@ -730,11 +731,169 @@ class IotSduiRenderer {
         return _buildSummaryCard(context, component);
       case 'deviceGrid':
         return _buildDeviceGrid(context, component);
+      case 'integrationShortcuts':
+        return _buildIntegrationShortcuts(context, component);
       default:
-        return _schemaError(
-          context,
-          'Unsupported IoT component type: ${component['type']}',
+        // Tolerant forward-compat: skip unknown component types so additive
+        // schema changes never hard-break the dashboard.
+        assert(() {
+          debugPrint(
+            '[IoT] skipping unsupported component type: ${component['type']}',
+          );
+          return true;
+        }());
+        return const SizedBox.shrink();
+    }
+  }
+
+  /// Backend-added IoT dashboard component: a grid of rounded pill shortcut
+  /// cards ([icon] [label] [chevron]) that open an external URL on tap.
+  Widget _buildIntegrationShortcuts(
+    BuildContext context,
+    Map<String, dynamic> component,
+  ) {
+    final items = component['items'];
+    if (items is! List || items.isEmpty) {
+      return const SchemaIssueWidget(
+        title: 'IoT integrationShortcuts: no data to render',
+        componentType: 'integrationShortcuts',
+        details: [
+          'The schema did not send an "items" array (or it was empty).',
+          'Expected: components[] → integrationShortcuts → "items": [ { id, label, icon, onTap }, … ].',
+          'Each item needs at least a "label" and an "icon" that exists in the schema "icons" map.',
+        ],
+      );
+    }
+
+    final style = _map(component['style']) ?? const <String, dynamic>{};
+    final layout = _map(component['layout']) ?? const <String, dynamic>{};
+    final itemStyle = _map(component['itemStyle']) ?? const <String, dynamic>{};
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final columns = _int(layout['columns']) ?? 2;
+    final gap = _number(layout['gap']) ?? _number(style['gap']) ?? 12.0;
+    final marginBottom = _number(style['marginBottom']) ?? 0.0;
+
+    final padding = _edgeInsets(itemStyle['padding']) ??
+        const EdgeInsets.symmetric(horizontal: 14, vertical: 13);
+    final radius = _number(itemStyle['borderRadius']) ?? 22.0;
+    final iconSize = _number(itemStyle['iconSize']) ?? 30.0;
+    final innerGap = _number(itemStyle['gap']) ?? 10.0;
+    final labelFont = _map(itemStyle['labelFont']) ?? const <String, dynamic>{};
+    final labelSize = _number(labelFont['fontSize']) ?? 15.0;
+    final labelWeight =
+        _fontWeight(labelFont['fontWeight']) ?? FontWeight.w800;
+    final chevronColor =
+        _cssColor(itemStyle['chevronColor']) ?? const Color(0xFF9CA3AF);
+    final shadow = _boxShadowList(itemStyle['shadow']);
+
+    final cards = <Widget>[];
+    for (final raw in items) {
+      final item = _map(raw);
+      if (item == null) continue;
+
+      final bg = _cssColor(
+            isDark ? item['backgroundDark'] : item['background'],
+          ) ??
+          _cssColor(item['background']);
+      final labelColor = _cssColor(
+            isDark ? item['labelColorDark'] : item['labelColor'],
+          ) ??
+          Theme.of(context).colorScheme.onSurface;
+      final iconName = item['icon']?.toString().trim() ?? '';
+      final label = item['label']?.toString() ?? '';
+      final showChevron = item['chevron'] == true;
+
+      // onTap: openUrl → open externally; empty url is a no-op (backend
+      // populates the real URLs server-side later, no app change needed).
+      final onTap = _map(item['onTap']);
+      final url =
+          (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
+
+      Widget card = Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          // No color filter on the icon → brand logos keep their colors.
+          color: bg,
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: shadow,
+        ),
+        child: Row(
+          children: [
+            if (iconName.isNotEmpty)
+              _icons.buildNamed(
+                context,
+                name: iconName,
+                width: iconSize,
+                height: iconSize,
+              ),
+            if (iconName.isNotEmpty) SizedBox(width: innerGap),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: labelSize,
+                  fontWeight: labelWeight,
+                  color: labelColor,
+                ),
+              ),
+            ),
+            if (showChevron)
+              Icon(Icons.chevron_right, color: chevronColor, size: 20),
+          ],
+        ),
+      );
+
+      if (url.isNotEmpty) {
+        card = Semantics(
+          button: true,
+          label: item['ariaLabel']?.toString() ?? label,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(radius),
+              onTap: () => _openExternalUrl(url),
+              child: card,
+            ),
+          ),
         );
+      }
+
+      cards.add(card);
+    }
+
+    if (cards.isEmpty) {
+      return const SchemaIssueWidget(
+        title: 'IoT integrationShortcuts: items had no valid entries',
+        componentType: 'integrationShortcuts',
+        details: [
+          'The "items" array was present but none of its entries were objects.',
+          'Each entry must be a JSON object, e.g. { "id": "alexa", "label": "Alexa", "icon": "alexaBrand" }.',
+        ],
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: marginBottom),
+      child: GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: columns < 1 ? 1 : columns,
+        mainAxisSpacing: gap,
+        crossAxisSpacing: gap,
+        childAspectRatio: 3.2,
+        children: cards,
+      ),
+    );
+  }
+
+  Future<void> _openExternalUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
