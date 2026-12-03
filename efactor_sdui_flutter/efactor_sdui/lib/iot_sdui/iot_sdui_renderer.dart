@@ -282,7 +282,10 @@ class IotSduiRenderer {
                         child: Text(
                           header['title'].toString(),
                           maxLines: 1,
-                          style: _textStyle(context, inline: _map(style['title'])),
+                          style: _textStyle(
+                            context,
+                            inline: _darkSafeInline(context, _map(style['title'])),
+                          ),
                         ),
                       ),
                     if (_headerSubtitle(header).isNotEmpty)
@@ -2449,6 +2452,18 @@ class IotSduiRenderer {
       letterSpacing: _number(merged['letterSpacing']),
       fontFamily: _fontFamily(state.theme['fontFamily']),
     );
+  }
+
+  /// In dark mode, drop a schema-baked (light-mode) text color so the text
+  /// falls back to the app theme's onSurface and stays visible. The header
+  /// title ships a hardcoded light-mode color and carries no dark variant.
+  Map<String, dynamic>? _darkSafeInline(
+    BuildContext context,
+    Map<String, dynamic>? inline,
+  ) {
+    if (inline == null || !inline.containsKey('color')) return inline;
+    if (Theme.of(context).brightness != Brightness.dark) return inline;
+    return Map<String, dynamic>.from(inline)..remove('color');
   }
 
   int? _lineClamp(Map<String, dynamic> field) {
