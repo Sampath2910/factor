@@ -1077,7 +1077,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     Map<String, dynamic>? detail,
     String? debugLog,
   }) {
-    if (!_isProfessionalSpace) return;
+    if (!_emitsWebLifecycleEvents) return;
     final eventJson = jsonEncode(eventName);
     final detailJson = detail == null ? null : jsonEncode(detail);
     final customEventCall = detailJson == null
@@ -1121,7 +1121,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   }
 
   void _dispatchWebViewVisibility(bool visible, {bool force = false}) {
-    if (!_isProfessionalSpace) return;
+    if (!_emitsWebLifecycleEvents) return;
     if (!force && _isWebViewEventVisible == visible) return;
     _isWebViewEventVisible = visible;
 
@@ -1130,9 +1130,18 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     _dispatchCustomEvent(
       eventName,
       debugLog:
-          '[GridInAppWebView] Dispatched $eventName for Professional Space (visible=$visible)',
+          '[GridInAppWebView] Dispatched $eventName (visible=$visible)',
     );
   }
+
+  /// Whether this WebView forwards app-lifecycle signals (visible/hidden,
+  /// network) to the web page. True for Professional Space AND generic in-app
+  /// web modules such as the Explore/Applications dashboard (and HRMS inside
+  /// it) — so a backgrounded web module is told when it becomes visible again
+  /// and can re-fetch its live data. Circle Connect is excluded; it owns its
+  /// own visibility/call handling. The events are plain CustomEvents, so any
+  /// page that does not listen simply ignores them.
+  bool get _emitsWebLifecycleEvents => !_isCircleConnect;
 
   void _dispatchNetworkEvent(String eventName) {
     _dispatchCustomEvent(
