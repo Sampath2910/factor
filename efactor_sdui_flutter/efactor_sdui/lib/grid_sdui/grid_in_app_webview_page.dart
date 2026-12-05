@@ -22,6 +22,7 @@ import '../core/theme_controller.dart';
 import '../services/call_permission_helper.dart';
 import '../services/circle_connect_device_key_store.dart';
 import '../services/grid_chat_message_notification.dart';
+import '../services/hrms_field_tracker.dart';
 import '../services/incoming_call_service.dart';
 import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
@@ -1077,7 +1078,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     Map<String, dynamic>? detail,
     String? debugLog,
   }) {
-    if (!_isProfessionalSpace) return;
+    if (!_emitsWebLifecycleEvents) return;
     final eventJson = jsonEncode(eventName);
     final detailJson = detail == null ? null : jsonEncode(detail);
     final customEventCall = detailJson == null
@@ -1121,7 +1122,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   }
 
   void _dispatchWebViewVisibility(bool visible, {bool force = false}) {
-    if (!_isProfessionalSpace) return;
+    if (!_emitsWebLifecycleEvents) return;
     if (!force && _isWebViewEventVisible == visible) return;
     _isWebViewEventVisible = visible;
 
@@ -1130,9 +1131,18 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     _dispatchCustomEvent(
       eventName,
       debugLog:
-          '[GridInAppWebView] Dispatched $eventName for Professional Space (visible=$visible)',
+          '[GridInAppWebView] Dispatched $eventName (visible=$visible)',
     );
   }
+
+  /// Whether this WebView forwards app-lifecycle signals (visible/hidden,
+  /// network) to the web page. True for Professional Space AND generic in-app
+  /// web modules such as the Explore/Applications dashboard (and HRMS inside
+  /// it) — so a backgrounded web module is told when it becomes visible again
+  /// and can re-fetch its live data. Circle Connect is excluded; it owns its
+  /// own visibility/call handling. The events are plain CustomEvents, so any
+  /// page that does not listen simply ignores them.
+  bool get _emitsWebLifecycleEvents => !_isCircleConnect;
 
   void _dispatchNetworkEvent(String eventName) {
     _dispatchCustomEvent(
@@ -1549,6 +1559,16 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         'GridLifecycleBridge',
         onMessageReceived: (JavaScriptMessage msg) {
           _handleGridLifecycleMessage(msg.message);
+        },
+      )
+      // HRMS Field Operations hands off a tracking session for native
+      // background GPS: {action:'start', session_id, base_url, ...} /
+      // {action:'stop', session_id}. We post location/heartbeat natively so
+      // tracking survives background/recents/lock (web JS can't).
+      ..addJavaScriptChannel(
+        'EfactorFieldTrackerBridge',
+        onMessageReceived: (JavaScriptMessage msg) {
+          _handleFieldTrackerBridgeMessage(msg.message);
         },
       )
       ..setNavigationDelegate(
@@ -3852,6 +3872,68 @@ Error: $error
       intervalSeconds: intervalSeconds,
       minDistanceMeters: minDistanceMeters,
       cookies: cookies,
+    );
+  }
+
+  /// Handles the HRMS Field Operations tracking handoff. The web page owns the
+  /// session (start/stop + link-secure) and passes us the `session_id` to drive
+  /// native background GPS; we report status back via the `efactor-field-tracker`
+  /// DOM event.
+  void _handleFieldTrackerBridgeMessage(String rawJson) async {
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(rawJson) as Map<String, dynamic>;
+    } catch (_) {
+      return;
+    }
+    final action = data['action']?.toString();
+    final sessionId = (data['session_id'] is num)
+        ? (data['session_id'] as num).toInt()
+        : int.tryParse(data['session_id']?.toString() ?? '');
+
+    if (action == 'stop') {
+      await HrmsFieldTracker.instance.stop();
+      return;
+    }
+    if (action != 'start') return;
+    if (sessionId == null) {
+      _emitFieldTrackerStatus(HrmsTrackerStatus.failed,
+          message: 'Missing session_id', code: 'bad_request');
+      return;
+    }
+    final baseUrl = (data['base_url']?.toString().isNotEmpty ?? false)
+        ? data['base_url'].toString()
+        : widget.uri.replace(path: '', query: '').toString();
+    await HrmsFieldTracker.instance.start(
+      sessionId: sessionId,
+      baseUrl: baseUrl,
+      // The Tracking APIs authenticate with the WebView's ci_session cookie.
+      cookieProvider: () => _getCookiesForEndpoint('$baseUrl/API/V1/Tracking/'),
+      onStatus: (status, {String? message, String? code}) {
+        _emitFieldTrackerStatus(status,
+            message: message, code: code, sessionId: sessionId);
+      },
+    );
+  }
+
+  /// Dispatches the agreed `efactor-field-tracker` DOM event into the page.
+  void _emitFieldTrackerStatus(
+    HrmsTrackerStatus status, {
+    String? message,
+    String? code,
+    int? sessionId,
+  }) {
+    final detail = jsonEncode(<String, dynamic>{
+      'type': 'field_tracking',
+      'status': hrmsTrackerStatusWire(status),
+      if (sessionId != null) 'session_id': sessionId,
+      if (message != null) 'message': message,
+      if (code != null) 'code': code,
+      'at': DateTime.now().toIso8601String(),
+    });
+    _controller.runJavaScript(
+      "window.dispatchEvent(new CustomEvent('efactor-field-tracker', "
+      "{detail: $detail}));",
     );
   }
 
