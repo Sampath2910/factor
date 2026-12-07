@@ -307,17 +307,26 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
         ? schema['themes'] as Map
         : const <dynamic, dynamic>{};
 
-    // Honor the "follow OS" flags: when set, the app follows the OS brightness
-    // regardless of the stored themeMode (contract: system only -> follow OS).
+    // Honor the "follow OS" flags only when the user has not explicitly picked
+    // Light/Dark in Profile -> Appearance (prevents a stale cached schema from
+    // reverting an explicit Dark/Light preference back to system).
     final followSystem = themes['followSystem'] == true ||
         global['themeFollowSystem'] == true ||
         global['watchOsAppearance'] == true;
     if (followSystem) {
-      unawaited(ThemeController.instance.applyServerMode('system'));
+      if (!ThemeController.instance.userOverride) {
+        unawaited(ThemeController.instance.applyServerMode('system'));
+      }
       return;
     }
 
     // Source of truth: state.global.themeMode, then themes.activeMode.
+    // Skip cached schemas when an explicit local override is already active so
+    // an older disk snapshot cannot flicker or overwrite the user's choice.
+    if (schema['_clientHomeSchemaCacheHit'] == true &&
+        ThemeController.instance.userOverride) {
+      return;
+    }
     var raw = global['themeMode']?.toString().trim();
     if (raw == null || raw.isEmpty) {
       raw = themes['activeMode']?.toString().trim();

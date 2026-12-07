@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/responsive_util.dart';
+import '../core/theme_controller.dart';
 import '../services/json_http.dart';
 import '../sdui/schema_guard.dart';
 import '../sdui/schema_pull_to_refresh.dart';
@@ -1381,7 +1382,14 @@ class IotSduiRenderer {
     BuildContext context,
     Map<String, dynamic> component,
   ) {
-    final style = _map(component['style']) ?? const <String, dynamic>{};
+    final isDark = _isDarkMode(context);
+    final style =
+        _map(
+          isDark
+              ? (component['styleDark'] ?? component['style'])
+              : component['style'],
+        ) ??
+        const <String, dynamic>{};
     final layout = _map(component['layout']) ?? const <String, dynamic>{};
     final padding = _edgeInsets(style['padding']) ?? EdgeInsets.zero;
     final radius = _number(style['borderRadius']);
@@ -1408,6 +1416,7 @@ class IotSduiRenderer {
         decoration: BoxDecoration(
           color: _cssColor(style['background']),
           borderRadius: radius == null ? null : BorderRadius.circular(radius),
+          border: _border(style['border']),
           boxShadow: _boxShadowList(style['shadow']),
         ),
         child: Row(
@@ -1845,8 +1854,11 @@ class IotSduiRenderer {
       return _schemaError(context, 'deviceGrid.card');
     }
 
+    final isDark = _isDarkMode(context);
     final online = device['online'] == true;
-    final states = _map(card['states']);
+    final darkStates = isDark ? _map(card['statesDark']) : null;
+    final lightStates = _map(card['states']);
+    final states = darkStates ?? lightStates;
     final stateStyle =
         _map(states?[online ? 'online' : 'offline']) ??
         const <String, dynamic>{};
@@ -1862,14 +1874,57 @@ class IotSduiRenderer {
         _edgeInsets(rootCard?['padding']) ??
         EdgeInsets.zero;
 
-    final background =
-        _cssColor(stateStyle['background']) ??
-        _cssColor(state.theme[online ? 'surfaceOnline' : 'surfaceOffline']);
+    final rawStateBg = stateStyle['background']?.toString();
+    final rawStateGrad = stateStyle['gradient']?.toString();
+    final rawThemeSurface =
+        state.theme[online ? 'surfaceOnline' : 'surfaceOffline']?.toString();
 
-    final foreground =
-        _cssColor(stateStyle['color']) ??
-        _cssColor(state.theme[online ? 'textOnDark' : 'textPrimary']) ??
-        Theme.of(context).colorScheme.onSurface;
+    final themeSurface = _cssColor(rawThemeSurface);
+    final stateBg = _cssColor(rawStateBg);
+    // When dark mode is active on an older schema that lacks `statesDark`,
+    // prefer a dark `themes.presets.dark.surfaceOffline` over a baked white
+    // `states.offline.background`.
+    final background = (isDark && !online && darkStates == null &&
+            themeSurface != null &&
+            themeSurface.computeLuminance() < 0.5)
+        ? themeSurface
+        : (stateBg ?? themeSurface);
+
+    Gradient? cardGradient = _gradient(rawStateGrad) ??
+        _gradient(rawStateBg) ??
+        _gradient(rawThemeSurface);
+    final bool applyDarkOnlineGreenWash =
+        isDark && online && cardGradient == null && !_isGreenColor(background);
+    if (applyDarkOnlineGreenWash) {
+      cardGradient = const RadialGradient(
+        center: Alignment(-0.25, -0.85),
+        radius: 1.35,
+        colors: <Color>[
+          Color(0xFF395B27),
+          Color(0xFF22351A),
+          Color(0xFF121513),
+        ],
+        stops: <double>[0.0, 0.50, 1.0],
+      );
+    }
+
+    final Border? cardBorder = _border(stateStyle['border']) ??
+        (applyDarkOnlineGreenWash
+            ? Border.all(
+                color: const Color.fromRGBO(163, 230, 53, 0.22),
+                width: 1.0,
+              )
+            : null);
+
+    final themeFg = _cssColor(
+      state.theme[online ? 'textOnDark' : 'textPrimary'],
+    );
+    final stateFg = _cssColor(stateStyle['color']);
+    final foreground = (isDark && !online && darkStates == null &&
+            themeFg != null &&
+            themeFg.computeLuminance() >= 0.5)
+        ? themeFg
+        : (stateFg ?? themeFg ?? Theme.of(context).colorScheme.onSurface);
 
     final zones = card['zones'];
     final fieldMap = _map(card['fields']);
@@ -1928,9 +1983,10 @@ class IotSduiRenderer {
           : BoxConstraints(minHeight: minHeight),
       padding: padding,
       decoration: BoxDecoration(
-        color: background,
+        color: cardGradient == null ? background : null,
+        gradient: cardGradient,
         borderRadius: radius == null ? null : BorderRadius.circular(radius),
-        border: _border(stateStyle['border']),
+        border: cardBorder,
         boxShadow: _boxShadowList(stateStyle['shadow']),
       ),
       child: Column(
@@ -2162,7 +2218,12 @@ class IotSduiRenderer {
           stateStyle: stateStyle,
         );
       case 'svg':
-        return _buildSvgField(context, field: field, online: online);
+        return _buildSvgField(
+          context,
+          field: field,
+          online: online,
+          foreground: foreground,
+        );
       case 'deviceIcon':
         return _buildDeviceIconField(
           context,
@@ -2249,8 +2310,13 @@ class IotSduiRenderer {
     final radius = _number(field['borderRadius']);
     final fit = _boxFit(field['objectFit']?.toString());
 
+    final isDark = _isDarkMode(context);
     final container = _map(field['container']);
-    final containerState = _map(container?[online ? 'online' : 'offline']);
+    final containerState = _resolveContainerState(
+      container,
+      online: online,
+      isDark: isDark,
+    );
 
     final containerWidth = _number(container?['width']) ?? width;
     final containerHeight = _number(container?['height']) ?? height;
@@ -2464,15 +2530,26 @@ class IotSduiRenderer {
       );
     }
     if (container != null) {
+      final rawBg = _cssColor(containerState?['background']);
+      final useDarkFallback = isDark &&
+          !online &&
+          id != 'brandLogo' &&
+          container['offlineDark'] == null &&
+          rawBg != null &&
+          rawBg.computeLuminance() > 0.7;
       result = Container(
         width: containerWidth,
         height: containerHeight,
         decoration: BoxDecoration(
-          color: _cssColor(containerState?['background']),
+          color: useDarkFallback
+              ? Colors.white.withValues(alpha: 0.08)
+              : rawBg,
           borderRadius: containerRadius == null
               ? null
               : BorderRadius.circular(containerRadius),
-          border: _border(containerState?['border']),
+          border: useDarkFallback
+              ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+              : _border(containerState?['border']),
         ),
         child: result,
       );
@@ -2513,12 +2590,23 @@ class IotSduiRenderer {
     BuildContext context, {
     required Map<String, dynamic> field,
     required bool online,
+    required Color foreground,
   }) {
+    final isDark = _isDarkMode(context);
     final size = _number(field['containerSize']);
     final iconSize = _number(field['iconSize']);
-    final color =
-        _cssColor(field[online ? 'colorOnline' : 'colorOffline']) ??
-        Theme.of(context).colorScheme.onSurface;
+    final explicitColor = _cssColor(
+      isDark && !online
+          ? (field['colorOfflineDark'] ?? field['colorOffline'])
+          : field[online ? 'colorOnline' : 'colorOffline'],
+    );
+    final color = (isDark &&
+            !online &&
+            field['colorOfflineDark'] == null &&
+            explicitColor != null &&
+            explicitColor.computeLuminance() < 0.35)
+        ? foreground
+        : (explicitColor ?? foreground);
     final opacity = _number(field[online ? 'opacityOnline' : 'opacityOffline']);
 
     return SizedBox(
@@ -2568,11 +2656,21 @@ class IotSduiRenderer {
 
     final container = _map(field['container']);
     if (container != null) {
+      final isDark = _isDarkMode(context);
       final containerWidth = _number(container['width']);
       final containerHeight = _number(container['height']);
       final containerRadius = _number(container['borderRadius']);
-      final containerState = _map(container[online ? 'online' : 'offline']);
-      final bg = containerState?['background'] ?? container['background'];
+      final containerState = _resolveContainerState(
+        container,
+        online: online,
+        isDark: isDark,
+      );
+      final rawBg = _cssColor(containerState?['background'] ?? container['background']);
+      final useDarkFallback = isDark &&
+          !online &&
+          container['offlineDark'] == null &&
+          rawBg != null &&
+          rawBg.computeLuminance() > 0.7;
       final border = containerState?['border'] ?? container['border'];
 
       icon = Container(
@@ -2580,11 +2678,13 @@ class IotSduiRenderer {
         height: containerHeight,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _cssColor(bg),
+          color: useDarkFallback ? Colors.white.withValues(alpha: 0.08) : rawBg,
           borderRadius: containerRadius == null
               ? null
               : BorderRadius.circular(containerRadius),
-          border: _border(border),
+          border: useDarkFallback
+              ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+              : _border(border),
         ),
         child: icon,
       );
@@ -2620,11 +2720,21 @@ class IotSduiRenderer {
 
     final container = _map(field['container']);
     if (container != null) {
+      final isDark = _isDarkMode(context);
       final containerWidth = _number(container['width']);
       final containerHeight = _number(container['height']);
       final containerRadius = _number(container['borderRadius']);
-      final containerState = _map(container[online ? 'online' : 'offline']);
-      final bg = containerState?['background'] ?? container['background'];
+      final containerState = _resolveContainerState(
+        container,
+        online: online,
+        isDark: isDark,
+      );
+      final rawBg = _cssColor(containerState?['background'] ?? container['background']);
+      final useDarkFallback = isDark &&
+          !online &&
+          container['offlineDark'] == null &&
+          rawBg != null &&
+          rawBg.computeLuminance() > 0.7;
       final border = containerState?['border'] ?? container['border'];
 
       icon = Container(
@@ -2632,11 +2742,13 @@ class IotSduiRenderer {
         height: containerHeight,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _cssColor(bg),
+          color: useDarkFallback ? Colors.white.withValues(alpha: 0.08) : rawBg,
           borderRadius: containerRadius == null
               ? null
               : BorderRadius.circular(containerRadius),
-          border: _border(border),
+          border: useDarkFallback
+              ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+              : _border(border),
         ),
         child: icon,
       );
@@ -2912,10 +3024,22 @@ class IotSduiRenderer {
 
     final merged = <String, dynamic>{...base, if (inline != null) ...inline};
 
-    dynamic colorValue = merged['color'];
+    final isDark = _isDarkMode(context);
+    dynamic colorValue = isDark
+        ? (merged['colorDark'] ?? merged['color'])
+        : (merged['colorLight'] ?? merged['color']);
     if (online != null) {
-      colorValue =
-          merged[online ? 'colorOnline' : 'colorOffline'] ?? colorValue;
+      if (online) {
+        colorValue =
+            (isDark ? merged['colorOnlineDark'] : null) ??
+            merged['colorOnline'] ??
+            colorValue;
+      } else {
+        colorValue =
+            (isDark ? merged['colorOfflineDark'] : null) ??
+            merged['colorOffline'] ??
+            colorValue;
+      }
     }
 
     return TextStyle(
@@ -2929,6 +3053,24 @@ class IotSduiRenderer {
       letterSpacing: _number(merged['letterSpacing']),
       fontFamily: _fontFamily(state.theme['fontFamily']),
     );
+  }
+
+  bool _isDarkMode(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark ||
+        ThemeController.instance.isDark(context);
+  }
+
+  Map<String, dynamic>? _resolveContainerState(
+    Map<String, dynamic>? container, {
+    required bool online,
+    required bool isDark,
+  }) {
+    if (container == null) return null;
+    if (isDark) {
+      final darkState = _map(container[online ? 'onlineDark' : 'offlineDark']);
+      if (darkState != null) return darkState;
+    }
+    return _map(container[online ? 'online' : 'offline']);
   }
 
   /// In dark mode, drop a schema-baked (light-mode) text color so the text
@@ -3089,33 +3231,206 @@ class IotSduiRenderer {
     return null;
   }
 
-  LinearGradient? _gradient(String? raw) {
-    if (raw == null || !raw.startsWith('linear-gradient(')) return null;
+  bool _isGreenColor(Color? color) {
+    if (color == null) return false;
+    final r = (color.r * 255.0).round();
+    final g = (color.g * 255.0).round();
+    final b = (color.b * 255.0).round();
+    return g > r + 12 && g > b + 12;
+  }
 
-    final inner = raw
-        .substring('linear-gradient('.length, raw.length - 1)
-        .split(',')
-        .map((e) => e.trim())
-        .toList();
+  Gradient? _gradient(String? raw) {
+    final text = raw?.trim();
+    if (text == null || text.isEmpty) return null;
 
-    if (inner.length < 3) return null;
+    if (text.startsWith('linear-gradient(') && text.endsWith(')')) {
+      final inner = _splitTopLevelArgs(
+        text.substring('linear-gradient('.length, text.length - 1),
+      );
+      if (inner.length < 2) return null;
 
-    final angle = double.tryParse(inner.first.replaceAll('deg', '')) ?? 180.0;
-    final colors = inner
-        .skip(1)
-        .map(_cssColor)
-        .whereType<Color>()
-        .toList(growable: false);
-    if (colors.length < 2) return null;
+      var startIndex = 0;
+      double angle = 180.0;
+      final first = inner.first.trim().toLowerCase();
+      final parsedAngle = _parseLinearAngle(first);
+      if (parsedAngle != null) {
+        angle = parsedAngle;
+        startIndex = 1;
+      }
 
-    final radians = angle * math.pi / 180.0;
-    final dx = math.sin(radians);
-    final dy = -math.cos(radians);
+      final stops = _parseGradientStops(inner.skip(startIndex));
+      if (stops.colors.length < 2) return null;
 
-    return LinearGradient(
-      begin: Alignment(-dx, -dy),
-      end: Alignment(dx, dy),
+      final radians = angle * math.pi / 180.0;
+      final dx = math.sin(radians);
+      final dy = -math.cos(radians);
+
+      return LinearGradient(
+        begin: Alignment(-dx, -dy),
+        end: Alignment(dx, dy),
+        colors: stops.colors,
+        stops: stops.stops,
+      );
+    }
+
+    if (text.startsWith('radial-gradient(') && text.endsWith(')')) {
+      final inner = _splitTopLevelArgs(
+        text.substring('radial-gradient('.length, text.length - 1),
+      );
+      if (inner.length < 2) return null;
+
+      var startIndex = 0;
+      var center = Alignment.center;
+      final first = inner.first.trim().toLowerCase();
+      if (_cssColor(_stripStopPercent(first)) == null) {
+        center = _parseRadialCenter(first);
+        startIndex = 1;
+      }
+
+      final stops = _parseGradientStops(inner.skip(startIndex));
+      if (stops.colors.length < 2) return null;
+
+      return RadialGradient(
+        center: center,
+        radius: 1.15,
+        colors: stops.colors,
+        stops: stops.stops,
+      );
+    }
+
+    return null;
+  }
+
+  List<String> _splitTopLevelArgs(String input) {
+    final result = <String>[];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < input.length; i++) {
+      final ch = input[i];
+      if (ch == '(') {
+        depth++;
+      } else if (ch == ')') {
+        if (depth > 0) depth--;
+      } else if (ch == ',' && depth == 0) {
+        final piece = input.substring(start, i).trim();
+        if (piece.isNotEmpty) result.add(piece);
+        start = i + 1;
+      }
+    }
+    final tail = input.substring(start).trim();
+    if (tail.isNotEmpty) result.add(tail);
+    return result;
+  }
+
+  double? _parseLinearAngle(String token) {
+    if (token.endsWith('deg')) {
+      return double.tryParse(token.substring(0, token.length - 3).trim());
+    }
+    switch (token) {
+      case 'to top':
+        return 0.0;
+      case 'to top right':
+      case 'to right top':
+        return 45.0;
+      case 'to right':
+        return 90.0;
+      case 'to bottom right':
+      case 'to right bottom':
+        return 135.0;
+      case 'to bottom':
+        return 180.0;
+      case 'to bottom left':
+      case 'to left bottom':
+        return 225.0;
+      case 'to left':
+        return 270.0;
+      case 'to top left':
+      case 'to left top':
+        return 315.0;
+      default:
+        return null;
+    }
+  }
+
+  Alignment _parseRadialCenter(String descriptor) {
+    final atMatch = RegExp(r'\bat\s+(.+)$').firstMatch(descriptor);
+    if (atMatch == null) return Alignment.center;
+    final tokens = atMatch.group(1)!.trim().split(RegExp(r'\s+'));
+    if (tokens.isEmpty) return Alignment.center;
+
+    double? parseAxis(String raw, {required bool isHorizontal}) {
+      if (raw.endsWith('%')) {
+        final pct = double.tryParse(raw.substring(0, raw.length - 1));
+        if (pct != null) return ((pct / 100.0) * 2.0 - 1.0).clamp(-1.0, 1.0);
+      }
+      switch (raw) {
+        case 'left':
+          return isHorizontal ? -1.0 : null;
+        case 'right':
+          return isHorizontal ? 1.0 : null;
+        case 'top':
+          return isHorizontal ? null : -1.0;
+        case 'bottom':
+          return isHorizontal ? null : 1.0;
+        case 'center':
+          return 0.0;
+        default:
+          return null;
+      }
+    }
+
+    var x = 0.0;
+    var y = 0.0;
+    for (final tok in tokens) {
+      if (tok == 'left' || tok == 'right') {
+        x = parseAxis(tok, isHorizontal: true) ?? x;
+      } else if (tok == 'top' || tok == 'bottom') {
+        y = parseAxis(tok, isHorizontal: false) ?? y;
+      } else if (tokens.length == 1) {
+        x = parseAxis(tok, isHorizontal: true) ?? x;
+      } else if (tok == tokens.first) {
+        x = parseAxis(tok, isHorizontal: true) ?? x;
+      } else {
+        y = parseAxis(tok, isHorizontal: false) ?? y;
+      }
+    }
+    return Alignment(x, y);
+  }
+
+  String _stripStopPercent(String token) {
+    return token
+        .replaceFirst(RegExp(r'\s+\d+(?:\.\d+)?%\s*$'), '')
+        .trim();
+  }
+
+  ({List<Color> colors, List<double>? stops}) _parseGradientStops(
+    Iterable<String> parts,
+  ) {
+    final colors = <Color>[];
+    final parsedStops = <double?>[];
+    for (final part in parts) {
+      final percentMatch =
+          RegExp(r'\s+(\d+(?:\.\d+)?)%\s*$').firstMatch(part.trim());
+      final colorText = percentMatch == null
+          ? part.trim()
+          : part.trim().substring(0, percentMatch.start).trim();
+      final color = _cssColor(colorText);
+      if (color == null) continue;
+      colors.add(color);
+      parsedStops.add(
+        percentMatch == null
+            ? null
+            : (double.parse(percentMatch.group(1)!) / 100.0)
+                .clamp(0.0, 1.0)
+                .toDouble(),
+      );
+    }
+
+    final hasAllStops =
+        colors.length >= 2 && parsedStops.every((s) => s != null);
+    return (
       colors: colors,
+      stops: hasAllStops ? parsedStops.cast<double>() : null,
     );
   }
 
@@ -3124,7 +3439,7 @@ class IotSduiRenderer {
     if (text == null || text.isEmpty) return null;
 
     final match = RegExp(
-      r'(\d+(?:\.\d+)?)px\s+\w+\s+(#[0-9a-fA-F]{3,8})',
+      r'(\d+(?:\.\d+)?)px\s+\w+\s+(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))',
     ).firstMatch(text);
     if (match == null) return null;
 
