@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../core/app_theme.dart';
+import '../core/theme_controller.dart';
 import 'user_location_service.dart';
 
 /// Blocks the application shell until foreground location permission is
@@ -26,16 +28,33 @@ class LocationStartupGate extends StatefulWidget {
   static DateTime? lastEvaluatedAt;
   static const Duration locationCheckCacheWindow = Duration(minutes: 10);
 
+  @visibleForTesting
+  static Future<LocationPermission> Function()? checkPermissionOverride;
+  @visibleForTesting
+  static Future<LocationPermission> Function()? requestPermissionOverride;
+  @visibleForTesting
+  static Future<bool> Function()? isLocationServiceEnabledOverride;
+
+  static Future<LocationPermission> _checkPermission() =>
+      checkPermissionOverride?.call() ?? Geolocator.checkPermission();
+
+  static Future<LocationPermission> _requestPermission() =>
+      requestPermissionOverride?.call() ?? Geolocator.requestPermission();
+
+  static Future<bool> _isLocationServiceEnabled() =>
+      isLocationServiceEnabledOverride?.call() ??
+      Geolocator.isLocationServiceEnabled();
+
   /// Pre-evaluates location permission and service status during startup splash.
   static Future<bool> prewarm() async {
     try {
-      final permission = await Geolocator.checkPermission().timeout(
+      final permission = await _checkPermission().timeout(
         const Duration(seconds: 2),
         onTimeout: () => LocationPermission.denied,
       );
       if (permission == LocationPermission.whileInUse ||
           permission == LocationPermission.always) {
-        final serviceEnabled = await Geolocator.isLocationServiceEnabled().timeout(
+        final serviceEnabled = await _isLocationServiceEnabled().timeout(
           const Duration(seconds: 2),
           onTimeout: () => false,
         );
@@ -132,48 +151,59 @@ class _LocationStartupGateState extends State<LocationStartupGate>
       });
     }
 
-    _watchdogTimer?.cancel();
-    _watchdogTimer = Timer(const Duration(seconds: 3, milliseconds: 500), () {
-      if (mounted && _state == _LocationGateState.checking) {
-        debugPrint(
-          '[LocationStartupGate] Watchdog expired: bypassing stuck checking state',
-        );
-        setState(() {
-          _state = _LocationGateState.ready;
-          _busy = false;
-        });
-      }
-    });
+    void startCheckWatchdog() {
+      _watchdogTimer?.cancel();
+      _watchdogTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted && _state == _LocationGateState.checking) {
+          debugPrint(
+            '[LocationStartupGate] Watchdog expired: showing location prompt instead of bypassing gate',
+          );
+          setState(() {
+            _state = _LocationGateState.serviceDisabled;
+            _busy = false;
+          });
+        }
+      });
+    }
+
+    startCheckWatchdog();
 
     try {
-      var permission = await Geolocator.checkPermission().timeout(
+      var permission = await LocationStartupGate._checkPermission().timeout(
         const Duration(seconds: 2),
         onTimeout: () => LocationPermission.denied,
       );
 
       if (permission == LocationPermission.denied && requestPermission) {
-        permission = await Geolocator.requestPermission().timeout(
-          const Duration(seconds: 6),
+        // Pause watchdog while waiting on the user's OS permission dialog so
+        // slow user responses never prematurely jump past the location gate.
+        _watchdogTimer?.cancel();
+        permission = await LocationStartupGate._requestPermission().timeout(
+          const Duration(seconds: 15),
           onTimeout: () => LocationPermission.denied,
         );
+        startCheckWatchdog();
       }
 
       if (!mounted) return;
 
       if (permission == LocationPermission.deniedForever) {
+        LocationStartupGate.isReady = false;
         setState(() => _state = _LocationGateState.permissionDeniedForever);
         return;
       }
 
       if (permission == LocationPermission.denied) {
+        LocationStartupGate.isReady = false;
         setState(() => _state = _LocationGateState.permissionDenied);
         return;
       }
 
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled().timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => false,
-      );
+      final serviceEnabled = await LocationStartupGate._isLocationServiceEnabled()
+          .timeout(
+            const Duration(seconds: 2),
+            onTimeout: () => false,
+          );
       if (!mounted) return;
 
       _lastEvaluatedAt = DateTime.now();
@@ -191,6 +221,7 @@ class _LocationStartupGateState extends State<LocationStartupGate>
       }
     } catch (error) {
       if (!mounted) return;
+      LocationStartupGate.isReady = false;
       setState(() {
         _state = _LocationGateState.permissionDenied;
         _error = error.toString();
@@ -199,7 +230,7 @@ class _LocationStartupGateState extends State<LocationStartupGate>
       _watchdogTimer?.cancel();
       _busy = false;
       if (mounted && _state == _LocationGateState.checking) {
-        setState(() => _state = _LocationGateState.ready);
+        setState(() => _state = _LocationGateState.serviceDisabled);
       }
     }
   }
@@ -250,8 +281,7 @@ class _LocationStartupGateState extends State<LocationStartupGate>
       return checkingWidget;
     }
 
-    final promptScaffold = Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+    Widget buildPromptScaffold(BuildContext context) => Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -352,14 +382,13 @@ class _LocationStartupGateState extends State<LocationStartupGate>
     if (Directionality.maybeOf(context) == null) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          splashFactory: InkRipple.splashFactory,
-        ),
-        home: promptScaffold,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeController.instance.materialThemeMode,
+        home: Builder(builder: buildPromptScaffold),
       );
     }
-    return promptScaffold;
+    return buildPromptScaffold(context);
   }
 
   String get _title {

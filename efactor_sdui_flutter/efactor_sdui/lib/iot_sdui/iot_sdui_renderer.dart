@@ -240,6 +240,13 @@ class IotSduiRenderer {
     final leading = <Widget>[];
     final trailing = <Widget>[];
 
+    final voiceShortcut = _findHeaderVoiceAssistantShortcut();
+    if (voiceShortcut != null) {
+      trailing.add(
+        _buildVoiceAssistantHeaderTrigger(context, voiceShortcut, header),
+      );
+    }
+
     for (final action in orderedActions) {
       final isAvatar = action['_isAvatar'] == true;
       final widget = isAvatar
@@ -749,12 +756,19 @@ class IotSduiRenderer {
     }
   }
 
-  /// Backend-added IoT dashboard component: a grid of rounded pill shortcut
-  /// cards ([icon] [label] [chevron]) that open an external URL on tap.
+  /// Backend-added IoT dashboard component:
+  /// - When `displayMode == "voiceAssistantSheet"`, renders via a single header
+  ///   trigger button (next to search/add) that opens a bottom sheet.
+  /// - Otherwise keeps rendering the legacy 2-card shortcut row.
   Widget _buildIntegrationShortcuts(
     BuildContext context,
     Map<String, dynamic> component,
   ) {
+    if (_isVoiceAssistantSheet(component) &&
+        _map(component['trigger']) != null) {
+      return const SizedBox.shrink();
+    }
+
     final items = component['items'];
     if (items is! List || items.isEmpty) {
       return const SchemaIssueWidget(
@@ -888,6 +902,469 @@ class IotSduiRenderer {
         crossAxisSpacing: gap,
         childAspectRatio: 3.2,
         children: cards,
+      ),
+    );
+  }
+
+  bool _isVoiceAssistantSheet(Map<String, dynamic> component) {
+    return component['type']?.toString() == 'integrationShortcuts' &&
+        component['displayMode']?.toString().trim() == 'voiceAssistantSheet';
+  }
+
+  Map<String, dynamic>? _findHeaderVoiceAssistantShortcut() {
+    for (final raw in state.components) {
+      final component = _map(raw);
+      if (component == null || !_isVoiceAssistantSheet(component)) continue;
+      final trigger = _map(component['trigger']);
+      if (trigger == null) continue;
+      final placement = trigger['placement']?.toString().trim().toLowerCase();
+      if (placement == null || placement.isEmpty || placement == 'header') {
+        return component;
+      }
+    }
+    return null;
+  }
+
+  Widget _buildSchemaIconWidget(
+    BuildContext context,
+    dynamic rawIcon, {
+    required double size,
+    Color? color,
+    IconData fallbackIcon = Icons.graphic_eq,
+  }) {
+    final iconMap = _map(rawIcon);
+    if (iconMap != null) {
+      return _icons.buildDefinition(
+        context,
+        definition: iconMap,
+        width: size,
+        height: size,
+        color: color,
+      );
+    }
+    final iconName = rawIcon?.toString().trim() ?? '';
+    if (iconName.isNotEmpty) {
+      return _icons.buildNamed(
+        context,
+        name: iconName,
+        width: size,
+        height: size,
+        color: color,
+      );
+    }
+    return Icon(fallbackIcon, size: size, color: color);
+  }
+
+  Widget _buildVoiceAssistantHeaderTrigger(
+    BuildContext context,
+    Map<String, dynamic> component,
+    Map<String, dynamic> header,
+  ) {
+    final trigger = _map(component['trigger']) ?? const <String, dynamic>{};
+    final style = _map(trigger['style']) ?? const <String, dynamic>{};
+    final headerStyle = _map(header['style']) ?? const <String, dynamic>{};
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final defaultSize = _number(headerStyle['avatarSize']) ?? 42.0;
+    final defaultRadius = _number(headerStyle['avatarRadius']) ?? 14.0;
+    final size = _number(style['size']) ?? defaultSize;
+    final width = _number(style['width']) ?? size;
+    final height = _number(style['height']) ?? size;
+    final radius = _number(style['borderRadius']) ?? defaultRadius;
+    final iconSize =
+        _number(style['iconSize']) ??
+        _number(headerStyle['avatarIconSize']) ??
+        22.0;
+
+    final backgroundRaw = isDark
+        ? (style['backgroundDark'] ?? style['background'])
+        : (style['background'] ?? style['backgroundDark']);
+    final bgColor =
+        _cssColor(backgroundRaw) ??
+        Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4);
+    final iconColor =
+        _cssColor(
+          isDark
+              ? (style['colorDark'] ?? style['color'])
+              : (style['color'] ?? style['colorDark']),
+        ) ??
+        Theme.of(context).colorScheme.onSurface;
+
+    final label =
+        trigger['ariaLabel']?.toString().trim() ??
+        trigger['title']?.toString().trim() ??
+        'Voice assistants';
+    final tooltipText = trigger['title']?.toString().trim() ?? label;
+
+    final visual = Container(
+      width: width,
+      height: height,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bgColor,
+        gradient: _gradient(backgroundRaw),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: Colors.grey.withValues(alpha: isDark ? 0.18 : 0.14),
+          width: 1.0,
+        ),
+        boxShadow: _boxShadowList(style['boxShadow']),
+      ),
+      child: _buildSchemaIconWidget(
+        context,
+        trigger['icon'],
+        size: iconSize,
+        color: iconColor,
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: tooltipText,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(radius),
+            onTap: () => _showVoiceAssistantSheet(context, component),
+            child: visual,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showVoiceAssistantSheet(
+    BuildContext context,
+    Map<String, dynamic> component,
+  ) {
+    final sheet = _map(component['sheet']) ?? const <String, dynamic>{};
+    final trigger = _map(component['trigger']) ?? const <String, dynamic>{};
+    final style = _map(sheet['style']) ?? const <String, dynamic>{};
+    final itemDefaults =
+        _map(sheet['itemDefaults']) ?? const <String, dynamic>{};
+    final defaultActionStyle =
+        _map(itemDefaults['actionStyle']) ?? const <String, dynamic>{};
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final sheetBg =
+        _cssColor(
+          isDark
+              ? (style['backgroundDark'] ?? style['background'])
+              : (style['background'] ?? style['backgroundDark']),
+        ) ??
+        const Color(0xFF121826);
+    final sheetIsDark = sheetBg.computeLuminance() < 0.5;
+    final sheetRadius = _number(style['borderRadius']) ?? 26.0;
+    final titleColor =
+        _cssColor(style['titleColor']) ??
+        (sheetIsDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A));
+    final subtitleColor =
+        _cssColor(style['subtitleColor']) ??
+        (sheetIsDark ? const Color(0xFF94A3B8) : const Color(0xFF475569));
+    final footerColor =
+        _cssColor(style['footerColor']) ?? const Color(0xFF64748B);
+
+    final title =
+        sheet['title']?.toString().trim() ??
+        trigger['title']?.toString().trim() ??
+        'Voice Assistants';
+    final subtitle = sheet['subtitle']?.toString().trim() ?? '';
+    final footer = sheet['footer']?.toString().trim() ?? '';
+    final heroIcon = sheet['heroIcon'];
+
+    final defaultStatus =
+        itemDefaults['statusLabel']?.toString().trim() ?? 'Not linked';
+    final defaultActionLabel =
+        itemDefaults['actionLabel']?.toString().trim() ?? 'Link account';
+
+    final accentColor =
+        _cssColor(defaultActionStyle['color']) ?? const Color(0xFF34D399);
+
+    final rawItems = component['items'] is List
+        ? component['items'] as List
+        : const <dynamic>[];
+    final items = <Map<String, dynamic>>[
+      for (final raw in rawItems)
+        if (_map(raw) case final item?) item,
+    ];
+
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Container(
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(sheetRadius),
+            ),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withValues(alpha: sheetIsDark ? 0.08 : 0.12),
+              ),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: subtitleColor.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                          icon: Icon(
+                            Icons.close,
+                            size: 20,
+                            color: subtitleColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (heroIcon != null) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Center(
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: _buildSchemaIconWidget(
+                          sheetContext,
+                          heroIcon,
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: titleColor,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: subtitleColor,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  for (var i = 0; i < items.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(height: 10),
+                    _buildVoiceAssistantSheetRow(
+                      sheetContext,
+                      item: items[i],
+                      sheetIsDark: sheetIsDark,
+                      titleColor: titleColor,
+                      subtitleColor: subtitleColor,
+                      defaultStatus: defaultStatus,
+                      defaultActionLabel: defaultActionLabel,
+                      defaultActionStyle: defaultActionStyle,
+                    ),
+                  ],
+                  if (footer.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 18),
+                    Text(
+                      footer,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: footerColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildVoiceAssistantSheetRow(
+    BuildContext sheetContext, {
+    required Map<String, dynamic> item,
+    required bool sheetIsDark,
+    required Color titleColor,
+    required Color subtitleColor,
+    required String defaultStatus,
+    required String defaultActionLabel,
+    required Map<String, dynamic> defaultActionStyle,
+  }) {
+    final rowBg =
+        _cssColor(
+          sheetIsDark
+              ? (item['backgroundDark'] ?? item['background'])
+              : (item['background'] ?? item['backgroundDark']),
+        ) ??
+        (sheetIsDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9));
+    final labelColor =
+        _cssColor(
+          sheetIsDark
+              ? (item['labelColorDark'] ?? item['labelColor'])
+              : (item['labelColor'] ?? item['labelColorDark']),
+        ) ??
+        titleColor;
+
+    final iconName = item['icon']?.toString().trim() ?? '';
+    final label = item['label']?.toString().trim() ?? '';
+    final statusLabel =
+        item['statusLabel']?.toString().trim() ?? defaultStatus;
+    final actionLabel =
+        item['actionLabel']?.toString().trim() ?? defaultActionLabel;
+
+    final actionStyle = _map(item['actionStyle']) ?? defaultActionStyle;
+    final variant =
+        actionStyle['variant']?.toString().trim().toLowerCase() ?? 'outline';
+    final btnColor =
+        _cssColor(actionStyle['color']) ?? const Color(0xFF34D399);
+    final btnBorderColor =
+        _cssColor(actionStyle['borderColor']) ?? btnColor.withValues(alpha: 0.55);
+    final btnRadius = _number(actionStyle['borderRadius']) ?? 12.0;
+
+    final onTap = _map(item['onTap']);
+    final url = (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
+
+    void handleTap() {
+      if (url.isNotEmpty) {
+        Navigator.of(sheetContext).pop();
+        _openExternalUrl(url);
+        return;
+      }
+      if (onTap != null && state.canExecuteAction(onTap)) {
+        Navigator.of(sheetContext).pop();
+        state.executeAction(onTap);
+      }
+    }
+
+    final actionButton = variant == 'filled'
+        ? FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: btnColor,
+              foregroundColor: sheetIsDark ? const Color(0xFF0F172A) : Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(btnRadius),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: handleTap,
+            child: Text(actionLabel),
+          )
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: btnColor,
+              side: BorderSide(color: btnBorderColor, width: 1.2),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(btnRadius),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: handleTap,
+            child: Text(actionLabel),
+          );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(
+        color: rowBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: sheetIsDark ? 0.08 : 0.06),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          if (iconName.isNotEmpty) ...<Widget>[
+            _icons.buildNamed(
+              sheetContext,
+              name: iconName,
+              width: 32,
+              height: 32,
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: labelColor,
+                  ),
+                ),
+                if (statusLabel.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    statusLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: subtitleColor,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          actionButton,
+        ],
       ),
     );
   }

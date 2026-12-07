@@ -80,6 +80,8 @@ class SchemaRepository {
 
   static final Map<String, _ParsedSchemaCache> _memoryCache =
       <String, _ParsedSchemaCache>{};
+  static final Map<String, _ParsedSchemaCache> _mergedMemoryCache =
+      <String, _ParsedSchemaCache>{};
   static final Map<String, Future<Map<String, dynamic>>> _inFlight =
       <String, Future<Map<String, dynamic>>>{};
   static final Map<String, Future<Map<String, dynamic>>> _pageFlights =
@@ -237,7 +239,84 @@ class SchemaRepository {
       }
     }
 
+    _rememberMerged(
+      _cacheKey(modelId: model, nodeId: node),
+      merged,
+      DateTime.now(),
+    );
     return merged;
+  }
+
+  /// Reads and merges all locally cached pages for [modelId]/[nodeId] strictly
+  /// from memory/disk (never hits the network). Returns null when Page 1 has
+  /// not been saved locally yet.
+  Future<Map<String, dynamic>?> readMergedFromCache({
+    required String modelId,
+    required String nodeId,
+  }) async {
+    if (!storeDevicePagesLocally) return null;
+    final model = modelId.trim();
+    final node = nodeId.trim();
+    if (model.isEmpty || node.isEmpty) return null;
+
+    final memory = peekMergedMemory(modelId: model, nodeId: node);
+    if (memory != null) return memory;
+
+    final opening = await readFromCache(
+      modelId: model,
+      nodeId: node,
+      allowStale: true,
+      pageNo: 1,
+    );
+    if (opening == null) return null;
+
+    var merged = opening;
+    final published = publishedPageNumbers(merged);
+    final otherPages = published.where((p) => p != 1).toList();
+    if (otherPages.isNotEmpty) {
+      final cachedPages = await Future.wait(
+        otherPages.map(
+          (pageNo) => readFromCache(
+            modelId: model,
+            nodeId: node,
+            pageNo: pageNo,
+            allowStale: true,
+          ),
+        ),
+      );
+      for (final cached in cachedPages) {
+        if (cached != null) {
+          merged = mergeDevicePageSchema(merged, cached);
+        }
+      }
+    }
+
+    _rememberMerged(
+      _cacheKey(modelId: model, nodeId: node),
+      merged,
+      DateTime.now(),
+    );
+    return merged;
+  }
+
+  /// True when every page published by [schema] already exists on disk.
+  Future<bool> allPublishedPagesCached({
+    required String modelId,
+    required String nodeId,
+    required Map<String, dynamic> schema,
+  }) async {
+    if (!storeDevicePagesLocally) return false;
+    final pages = publishedPageNumbers(schema);
+    if (pages.isEmpty) return false;
+    for (final pageNo in pages) {
+      final exists = await cachedPageExists(
+        modelId: modelId,
+        nodeId: nodeId,
+        pageNo: pageNo,
+      );
+      if (!exists) return false;
+    }
+    return true;
   }
 
   /// One complete schema document for pager slot [pageNo].
@@ -625,6 +704,7 @@ class SchemaRepository {
     schema['_clientSchemaCacheHit'] = false;
     schema['_clientSchemaCachedAtMs'] = DateTime.now().millisecondsSinceEpoch;
     _rememberParsed(cacheKey, schema, DateTime.now());
+    _mergedMemoryCache.remove(_cacheKey(modelId: model, nodeId: node));
     _negativeCache.remove(cacheKey);
     await _writeCache(raw: raw, modelId: model, nodeId: node, pageNo: pageNo);
   }
@@ -778,6 +858,39 @@ class SchemaRepository {
     unawaited(SduiNetworkImageCache.prefetchSchemaImages(schema));
   }
 
+  /// Already-parsed merged schema (all cached pages combined) in RAM.
+  /// Lets [DeviceUiScreen] paint on Frame 1 after an app restart once warmed.
+  Map<String, dynamic>? peekMergedMemory({
+    required String modelId,
+    required String nodeId,
+  }) {
+    final model = modelId.trim();
+    final node = nodeId.trim();
+    if (!storeDevicePagesLocally) return null;
+    if (model.isEmpty || node.isEmpty) return null;
+    final cached = _mergedMemoryCache[_cacheKey(modelId: model, nodeId: node)];
+    if (cached == null) return null;
+    cached.schema['_clientSchemaCacheHit'] = true;
+    cached.schema['_clientSchemaCachedAtMs'] =
+        cached.savedAt.millisecondsSinceEpoch;
+    return cached.schema;
+  }
+
+  void _rememberMerged(
+    String cacheKey,
+    Map<String, dynamic> schema,
+    DateTime savedAt,
+  ) {
+    _mergedMemoryCache[cacheKey] = _ParsedSchemaCache(schema, savedAt);
+    if (_mergedMemoryCache.length > 10) {
+      final oldest = _mergedMemoryCache.entries.reduce(
+        (left, right) =>
+            left.value.savedAt.isBefore(right.value.savedAt) ? left : right,
+      );
+      _mergedMemoryCache.remove(oldest.key);
+    }
+  }
+
   /// Already-parsed schema for this model, without reading the disk file.
   /// Opening a device that was loaded in this session paints immediately.
   Map<String, dynamic>? peekMemory({
@@ -872,6 +985,7 @@ class SchemaRepository {
   /// Completely clears all in-memory and disk-persisted device schemas on logout.
   static Future<void> clearAllCache() async {
     _memoryCache.clear();
+    _mergedMemoryCache.clear();
     try {
       final prefs = await SharedPreferences.getInstance();
       final keys = prefs.getKeys().toList();
@@ -880,8 +994,11 @@ class SchemaRepository {
             key == _knownDevicesKey) {
           await prefs.remove(key);
           await prefs.remove('$key.savedAt');
+          final baseKey = key.endsWith('.savedAt')
+              ? key.substring(0, key.length - '.savedAt'.length)
+              : key;
           try {
-            await SchemaDiskCache.remove('$key.json');
+            await SchemaDiskCache.remove('$baseKey.json');
           } catch (_) {}
         }
       }

@@ -552,14 +552,13 @@ class _AuthUiGateState extends State<AuthUiGate> with WidgetsBindingObserver {
     return AnimatedBuilder(
       animation: Listenable.merge([state, ThemeController.instance]),
       builder: (context, _) {
-        final textTheme = _authTextTheme(state);
         final lightTheme = AppTheme.light.copyWith(
           splashFactory: InkRipple.splashFactory,
-          textTheme: textTheme,
+          textTheme: _authTextTheme(state, AppTheme.light.textTheme),
         );
         final darkTheme = AppTheme.dark.copyWith(
           splashFactory: InkRipple.splashFactory,
-          textTheme: textTheme,
+          textTheme: _authTextTheme(state, AppTheme.dark.textTheme),
         );
         final themeMode = ThemeController.instance.materialThemeMode;
 
@@ -592,7 +591,7 @@ class _AuthUiGateState extends State<AuthUiGate> with WidgetsBindingObserver {
     );
   }
 
-  TextTheme? _authTextTheme(AuthState state) {
+  TextTheme? _authTextTheme(AuthState state, TextTheme baseTextTheme) {
     final family = state.schema['theme']?['typography']?['fontFamily']
         ?.toString()
         .split(',')
@@ -602,7 +601,7 @@ class _AuthUiGateState extends State<AuthUiGate> with WidgetsBindingObserver {
     if (family == null || family.isEmpty) return null;
 
     try {
-      return GoogleFonts.getTextTheme(family);
+      return GoogleFonts.getTextTheme(family, baseTextTheme);
     } catch (error) {
       debugPrint('[AUTH][FONT] Could not resolve "$family": $error');
       return null;

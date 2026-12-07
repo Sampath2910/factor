@@ -250,6 +250,7 @@ class SchemaLoadQueue {
     if (_token.isEmpty) return;
     final schema = await loadIot(accessToken: _token);
     unawaited(SduiNetworkImageCache.prefetchSchemaImages(schema, maxUrls: 20));
+    unawaited(ModelSchemaCache.instance.open());
   }
 
   Future<void> _runGrid() async {
