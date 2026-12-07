@@ -2,39 +2,68 @@ import 'package:efactor_sdui/services/hrms_field_tracker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('formatDeviceTime', () {
-    test('formats as YYYY-MM-DD HH:MM:SS with zero padding', () {
+  group('formatUtcIso', () {
+    test('emits UTC ISO 8601 with a Z suffix', () {
       expect(
-        formatDeviceTime(DateTime(2026, 1, 5, 9, 7, 3)),
-        '2026-01-05 09:07:03',
+        formatUtcIso(DateTime.utc(2026, 1, 5, 9, 7, 3)),
+        '2026-01-05T09:07:03.000Z',
       );
-      expect(
-        formatDeviceTime(DateTime(2026, 12, 25, 23, 59, 59)),
-        '2026-12-25 23:59:59',
-      );
+      // A non-UTC input is converted to UTC (ends in Z, never a +offset).
+      expect(formatUtcIso(DateTime(2026, 12, 25, 23, 59, 59)), endsWith('Z'));
     });
   });
 
   group('HrmsTrackPoint.toApiJson', () {
-    test('includes required fields + native provider, omits null optionals', () {
+    test('includes uuid, session, native provider; UTC time; omits nulls', () {
       final p = HrmsTrackPoint(
+        clientUuid: 'c45f708c-9852-4cff-8f3b-17880d1b8449',
+        sessionId: 9,
         seq: 7,
         lat: 19.0765,
         lng: 72.8780,
-        capturedAt: DateTime(2026, 12, 5, 10, 50, 30),
+        capturedAt: DateTime.utc(2026, 12, 5, 10, 50, 30),
         appState: 'background',
         accuracyM: 15,
       );
       final j = p.toApiJson();
+      expect(j['client_uuid'], 'c45f708c-9852-4cff-8f3b-17880d1b8449');
+      expect(j['session_id'], 9);
       expect(j['latitude'], 19.0765);
       expect(j['longitude'], 72.8780);
       expect(j['accuracy_meters'], 15);
       expect(j['sequence_no'], 7);
       expect(j['app_state'], 'background');
       expect(j['provider'], 'native_gps');
-      expect(j['captured_at_device'], '2026-12-05 10:50:30');
+      expect(j['captured_at_device'], '2026-12-05T10:50:30.000Z');
       expect(j.containsKey('speed_mps'), isFalse);
       expect(j.containsKey('heading'), isFalse);
+    });
+  });
+
+  group('parseBatchAcks', () {
+    test('splits acknowledged (incl. duplicates) from failed points', () {
+      const body = '''
+      {"success":true,"data":{"saved":2,"failed":1,"acknowledgments":[
+        {"index":0,"client_uuid":"a","success":true,"duplicate":false},
+        {"index":1,"client_uuid":"b","success":true,"duplicate":true},
+        {"index":2,"client_uuid":"c","success":false,"reason":"capture_outside_session"}
+      ]}}''';
+      final r = parseBatchAcks(body);
+      expect(r.hasAcks, isTrue);
+      expect(r.acked, {'a', 'b'});
+      expect(r.failed, {'c': 'capture_outside_session'});
+    });
+
+    test('reports no acks for a legacy (un-upgraded) response', () {
+      final r = parseBatchAcks('{"success":true,"message":"ok"}');
+      expect(r.hasAcks, isFalse);
+      expect(r.acked, isEmpty);
+      expect(r.failed, isEmpty);
+    });
+
+    test('malformed body is treated as legacy, not a crash', () {
+      final r = parseBatchAcks('not json');
+      expect(r.hasAcks, isFalse);
     });
   });
 

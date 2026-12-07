@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 // Reuse the field-tracker package's GPS source: it already runs the Android
@@ -38,20 +39,29 @@ String hrmsTrackerStatusWire(HrmsTrackerStatus s) {
   }
 }
 
-/// Formats a timestamp as the HRMS Tracking API's `"YYYY-MM-DD HH:MM:SS"`
-/// (device wall-clock; the field is `captured_at_device`/`sent_at_device`).
-/// shortcut: sends device-local time with no timezone; confirm the server reads
-/// it as device-local (not UTC) if cross-timezone reporting is ever needed.
-String formatDeviceTime(DateTime d) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${d.year}-${two(d.month)}-${two(d.day)} '
-      '${two(d.hour)}:${two(d.minute)}:${two(d.second)}';
+/// Formats a timestamp as UTC ISO 8601 with a `Z` suffix (e.g.
+/// `2026-12-07T14:17:00.000Z`) for `captured_at_device`/`sent_at_device`.
+/// The server normalizes timestamps itself and reads naive wall-clock as UTC,
+/// so we always send an explicit zone.
+String formatUtcIso(DateTime d) => d.toUtc().toIso8601String();
+
+/// RFC 4122 v4 UUID (no `uuid` package; a few lines of `Random.secure`).
+String _uuidV4() {
+  final r = Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4
+  b[8] = (b[8] & 0x3f) | 0x80; // variant 1
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
 }
 
-/// One buffered GPS point in the HRMS `location.php` shape.
-@immutable
+/// One buffered GPS point in the HRMS `location.php` shape. [clientUuid] is the
+/// server's idempotency key — generated once and repeated verbatim on retries.
 class HrmsTrackPoint {
-  const HrmsTrackPoint({
+  HrmsTrackPoint({
+    required this.clientUuid,
+    required this.sessionId,
     required this.seq,
     required this.lat,
     required this.lng,
@@ -62,6 +72,8 @@ class HrmsTrackPoint {
     this.heading,
   });
 
+  final String clientUuid;
+  final int sessionId;
   final int seq;
   final double lat;
   final double lng;
@@ -71,36 +83,57 @@ class HrmsTrackPoint {
   final double? speedMps;
   final double? heading;
 
-  /// Body shape for `points[]` in `location.php?action=batch`.
+  /// Permanently rejected by the server (e.g. capture outside session): kept in
+  /// the buffer for later review but never resent. Late sync of closed sessions
+  /// is a pending joint contract.
+  bool parked = false;
+  String? failReason;
+
+  /// Body shape for `points[]` in `location.php?action=batch`. Each point
+  /// carries its own [sessionId]; the server rejects mismatched/reassigned ones.
   Map<String, dynamic> toApiJson() => <String, dynamic>{
+        'session_id': sessionId,
+        'client_uuid': clientUuid,
         'latitude': lat,
         'longitude': lng,
         if (accuracyM != null) 'accuracy_meters': accuracyM,
+        // shortcut: Geolocator reports 0.0 when stationary with no "unknown"
+        // signal, so we omit (→ null) only when the platform gives null.
         if (speedMps != null) 'speed_mps': speedMps,
         if (heading != null) 'heading': heading,
-        'captured_at_device': formatDeviceTime(capturedAt),
-        'sequence_no': seq,
+        'captured_at_device': formatUtcIso(capturedAt),
+        'sequence_no': seq, // diagnostic only; dedup is by client_uuid
         'app_state': appState,
         'provider': 'native_gps',
       };
 
   Map<String, dynamic> _store() => <String, dynamic>{
+        'uid': clientUuid,
+        'sid': sessionId,
         'seq': seq,
         'lat': lat,
         'lng': lng,
-        'cap': capturedAt.toIso8601String(),
+        'cap': capturedAt.toUtc().toIso8601String(),
         'app': appState,
         if (accuracyM != null) 'acc': accuracyM,
         if (speedMps != null) 'spd': speedMps,
         if (heading != null) 'hdg': heading,
+        if (parked) 'parked': true,
+        if (failReason != null) 'reason': failReason,
       };
 
   static HrmsTrackPoint? _restore(Map<String, dynamic> m) {
+    final uid = m['uid']?.toString();
+    final sid = (m['sid'] as num?)?.toInt();
     final lat = (m['lat'] as num?)?.toDouble();
     final lng = (m['lng'] as num?)?.toDouble();
     final cap = DateTime.tryParse(m['cap']?.toString() ?? '');
-    if (lat == null || lng == null || cap == null) return null;
+    if (uid == null || sid == null || lat == null || lng == null || cap == null) {
+      return null;
+    }
     return HrmsTrackPoint(
+      clientUuid: uid,
+      sessionId: sid,
       seq: (m['seq'] as num?)?.toInt() ?? 0,
       lat: lat,
       lng: lng,
@@ -109,11 +142,53 @@ class HrmsTrackPoint {
       accuracyM: (m['acc'] as num?)?.toDouble(),
       speedMps: (m['spd'] as num?)?.toDouble(),
       heading: (m['hdg'] as num?)?.toDouble(),
-    );
+    )
+      ..parked = m['parked'] == true
+      ..failReason = m['reason']?.toString();
   }
 }
 
 enum _PostResult { ok, auth, transient }
+
+/// Outcome of one batch POST. For [_PostResult.ok], [acked] are the client_uuids
+/// the server stored (including duplicate retries) and [failed] maps permanently
+/// rejected client_uuids to their reason.
+class _BatchResult {
+  _BatchResult(this.outcome, {this.acked = const {}, this.failed = const {}});
+  final _PostResult outcome;
+  final Set<String> acked;
+  final Map<String, String> failed;
+}
+
+/// Parses a `location.php?action=batch` 2xx body into acknowledged vs. failed
+/// client_uuids. [hasAcks] is false when the response carries no
+/// `data.acknowledgments` field (a not-yet-upgraded server), so callers know to
+/// fall back to whole-batch acceptance.
+@visibleForTesting
+({bool hasAcks, Set<String> acked, Map<String, String> failed}) parseBatchAcks(
+    String respBody) {
+  final acked = <String>{};
+  final failed = <String, String>{};
+  try {
+    final j = jsonDecode(respBody);
+    final data = j is Map ? j['data'] : null;
+    final acks = data is Map ? data['acknowledgments'] : null;
+    if (acks is List) {
+      for (final a in acks) {
+        if (a is! Map) continue;
+        final uid = a['client_uuid']?.toString();
+        if (uid == null) continue;
+        if (a['success'] == true) {
+          acked.add(uid); // includes duplicate:true retries
+        } else {
+          failed[uid] = a['reason']?.toString() ?? 'rejected';
+        }
+      }
+      return (hasAcks: true, acked: acked, failed: failed);
+    }
+  } catch (_) {/* malformed → treat as legacy */}
+  return (hasAcks: false, acked: acked, failed: failed);
+}
 
 /// Native background GPS tracker for HRMS Field Operations (Phase 1).
 ///
@@ -138,7 +213,10 @@ class HrmsFieldTracker with WidgetsBindingObserver {
   static const Duration _heartbeatInterval = Duration(seconds: 60);
   static const int _maxBatch = 500; // server hard cap
   static const int _maxBuffer = 5000; // cap offline backlog
-  static const String _persistKey = 'efactor.hrms_tracker.buffer_v1';
+  static const Duration _maxFixAge = Duration(minutes: 2); // drop stale fixes
+  // v2: points now carry client_uuid + session_id; v1 rows (no uuid, naive-tz
+  // timestamps) can't be sent under the new contract, so they're abandoned.
+  static const String _persistKey = 'efactor.hrms_tracker.buffer_v2';
 
   int? _sessionId;
   String? _baseUrl;
@@ -229,11 +307,19 @@ class HrmsFieldTracker with WidgetsBindingObserver {
   }
 
   void _onFix(GpsFix fix) {
+    final sid = _sessionId;
+    if (sid == null) return;
+    final recorded = fix.recordedAt ?? DateTime.now();
+    // #7: reject stale cached fixes (e.g. a last-known location replayed late);
+    // the server also rejects captures >60s in the future / before session start.
+    if (DateTime.now().difference(recorded).abs() > _maxFixAge) return;
     _buffer.add(HrmsTrackPoint(
+      clientUuid: _uuidV4(),
+      sessionId: sid,
       seq: ++_seq,
       lat: fix.lat,
       lng: fix.lng,
-      capturedAt: fix.recordedAt ?? DateTime.now(),
+      capturedAt: recorded,
       appState: _appState,
       accuracyM: fix.accuracyM,
       speedMps: fix.speedMps,
@@ -246,18 +332,41 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     if (_buffer.length >= _maxBatch) unawaited(_flush());
   }
 
+  /// Head run of sendable points sharing one session_id (never mix sessions in
+  /// one batch; parked points are skipped, not sent).
+  List<HrmsTrackPoint> _nextBatch() {
+    final out = <HrmsTrackPoint>[];
+    int? session;
+    for (final p in _buffer) {
+      if (p.parked) continue;
+      session ??= p.sessionId;
+      if (p.sessionId != session) break;
+      out.add(p);
+      if (out.length >= _maxBatch) break;
+    }
+    return out;
+  }
+
   Future<void> _flush() async {
-    if (_flushing || _buffer.isEmpty || _sessionId == null) return;
+    if (_flushing || _sessionId == null) return;
     _flushing = true;
     try {
-      final batch = _buffer.take(_maxBatch).toList(growable: false);
-      final result = await _postBatch(batch);
-      switch (result) {
+      final batch = _nextBatch();
+      if (batch.isEmpty) return;
+      final res = await _postBatch(batch);
+      switch (res.outcome) {
         case _PostResult.ok:
-          // Remove only on success → never re-send accepted points (the server
-          // does not dedupe). shortcut: a 2xx lost in transit after the server
-          // saved can still duplicate; acceptable until server-side idempotency.
-          _buffer.removeRange(0, batch.length);
+          // Remove only individually acknowledged points; park permanent
+          // failures (kept for review, never resent); leave anything neither
+          // acked nor failed to retry next tick.
+          _buffer.removeWhere((p) => res.acked.contains(p.clientUuid));
+          for (final p in _buffer) {
+            final reason = res.failed[p.clientUuid];
+            if (reason != null) {
+              p.parked = true;
+              p.failReason = reason;
+            }
+          }
           await _persist();
           _clearAuthExpired();
         case _PostResult.auth:
@@ -270,11 +379,11 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     }
   }
 
-  Future<_PostResult> _postBatch(List<HrmsTrackPoint> pts) async {
+  Future<_BatchResult> _postBatch(List<HrmsTrackPoint> pts) async {
     final cookie = await _cookie();
-    if (cookie.isEmpty) return _PostResult.auth;
+    if (cookie.isEmpty) return _BatchResult(_PostResult.auth);
     final body = jsonEncode(<String, dynamic>{
-      'session_id': _sessionId,
+      'session_id': pts.first.sessionId,
       'batch_id': 'NAT-${DateTime.now().millisecondsSinceEpoch}-${pts.first.seq}',
       'points': pts.map((p) => p.toApiJson()).toList(),
     });
@@ -286,12 +395,26 @@ class HrmsFieldTracker with WidgetsBindingObserver {
             body: body,
           )
           .timeout(const Duration(seconds: 20));
-      if (r.statusCode == 401) return _PostResult.auth;
-      if (r.statusCode >= 200 && r.statusCode < 300) return _PostResult.ok;
-      return _PostResult.transient;
+      if (r.statusCode == 401) return _BatchResult(_PostResult.auth);
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        return _parseAcks(r.body, pts);
+      }
+      return _BatchResult(_PostResult.transient);
     } catch (_) {
-      return _PostResult.transient;
+      return _BatchResult(_PostResult.transient);
     }
+  }
+
+  /// Parses `data.acknowledgments[]`. If the server returns no acknowledgments
+  /// field (not yet upgraded), falls back to treating the whole batch as acked
+  /// so the buffer can't get stuck against a legacy endpoint.
+  _BatchResult _parseAcks(String respBody, List<HrmsTrackPoint> pts) {
+    final a = parseBatchAcks(respBody);
+    return _BatchResult(
+      _PostResult.ok,
+      acked: a.hasAcks ? a.acked : pts.map((p) => p.clientUuid).toSet(),
+      failed: a.failed,
+    );
   }
 
   Future<void> _heartbeat() async {
@@ -312,7 +435,7 @@ class HrmsFieldTracker with WidgetsBindingObserver {
       'network_state': online ? 'online' : 'offline',
       'gps_permission_state': _permState,
       'location_permission_state': _permState,
-      'sent_at_device': formatDeviceTime(DateTime.now()),
+      'sent_at_device': formatUtcIso(DateTime.now()),
     });
     try {
       final r = await http
