@@ -184,14 +184,22 @@ class _DeviceUiScreenState extends State<DeviceUiScreen> {
   @override
   void initState() {
     super.initState();
-    final remembered = _repository.peekMemory(
-      modelId: widget.modelId,
-      nodeId: widget.nodeId,
-    );
+    final remembered = _repository.peekMergedMemory(
+          modelId: widget.modelId,
+          nodeId: widget.nodeId,
+        ) ??
+        _repository.peekMemory(
+          modelId: widget.modelId,
+          nodeId: widget.nodeId,
+        );
     if (remembered != null) {
       _schema = remembered;
-      _pageSchemas[currentPageNo] = remembered;
       totalPageCount = SchemaRepository.publishedPageCount(remembered);
+      for (var p = 1; p <= totalPageCount; p++) {
+        if (SchemaRepository.pageSlotReady(remembered, p)) {
+          _pageSchemas[p] = remembered;
+        }
+      }
       _isLoading = false;
     }
     _subscribeToSchemaInvalidations();
@@ -292,8 +300,9 @@ class _DeviceUiScreenState extends State<DeviceUiScreen> {
       return;
     }
 
-    // Already painted from in-memory cache in initState — refresh pages
-    // in the background without showing a loading screen again.
+    // Already painted from in-memory cache in initState — only sync pages
+    // that are actually missing from disk so re-opens after process restart
+    // never show a loader or re-download already-saved pages.
     if (_schema != null) {
       _pageSchemas[1] ??= _schema!;
       if (mounted) {
@@ -303,18 +312,20 @@ class _DeviceUiScreenState extends State<DeviceUiScreen> {
           _errorMessage = null;
         });
       }
-      // Fast re-open: the model was synced recently, so skip the full
-      // background page re-sync. Pages the user hasn't visited still load
-      // lazily via _loadSchemaPage, and schema_changed/pull-to-refresh keep
-      // the open page live.
+      final allCached = await _repository.allPublishedPagesCached(
+        modelId: widget.modelId,
+        nodeId: widget.nodeId,
+        schema: _schema!,
+      );
+      if (allCached &&
+          SchemaRepository.schemaCoversPublishedControls(_schema!) &&
+          SchemaRepository.emptyPageSlides(_schema!) == 0) {
+        _markModelSynced();
+        return;
+      }
       if (_isModelSyncStale) {
         unawaited(_cacheRemainingPages());
       } else {
-        // Fresh re-open: the pages are cached on disk but not yet merged into
-        // the live schema, so swiping to one would merge it on demand and
-        // briefly flash the page loader. Pre-merge the already-cached pages in
-        // the background (cache-only, coalesced into a single rebuild) so
-        // navigation is instant without any network work.
         unawaited(_preMergeCachedPages());
       }
       return;
@@ -328,55 +339,43 @@ class _DeviceUiScreenState extends State<DeviceUiScreen> {
       setState(() => _openingSavedSchema = true);
     }
 
-    // Local-first: paint all saved pages immediately when present.
-    final cached = await _repository.readFromCache(
+    // Local-first: read & merge all saved pages in a single pass so Page 1 and
+    // every subsequent slide paint together with zero double rebuild.
+    final cached = await _repository.readMergedFromCache(
       modelId: widget.modelId,
       nodeId: widget.nodeId,
     );
 
     if (cached != null && mounted) {
+      final pageCount = math.max(
+        totalPageCount,
+        SchemaRepository.publishedPageCount(cached),
+      );
+      for (var p = 1; p <= pageCount; p++) {
+        if (SchemaRepository.pageSlotReady(cached, p)) {
+          _pageSchemas[p] = cached;
+        }
+      }
       setState(() {
         _schema = cached;
-        _pageSchemas[1] = cached;
         currentPageNo = 1;
-        totalPageCount = math.max(
-          totalPageCount,
-          SchemaRepository.publishedPageCount(cached),
-        );
+        totalPageCount = pageCount;
         _schemaEpoch++;
         _isLoading = false;
         _openingSavedSchema = false;
         _errorMessage = null;
       });
 
-      unawaited(() async {
-        final merged = await _repository.loadMergedDeviceSchema(
-          modelId: widget.modelId,
-          nodeId: widget.nodeId,
-          forceRefresh: false,
-        );
-        if (!mounted) return;
-        final current = _schema;
-        final unified = current != null
-            ? SchemaRepository.mergeDevicePageSchema(current, merged)
-            : merged;
-        // Skip the rebuild when the server document matches what we already
-        // painted from cache — avoids a full multi-MB tree rebuild on open.
-        if (current != null &&
-            schemaFingerprint(current) == schemaFingerprint(unified)) {
-          unawaited(_cacheRemainingPages());
-          return;
-        }
-        setState(() {
-          _schema = unified;
-          totalPageCount = math.max(
-            totalPageCount,
-            SchemaRepository.publishedPageCount(unified),
-          );
-          _schemaEpoch++;
-        });
+      final allCached = await _repository.allPublishedPagesCached(
+        modelId: widget.modelId,
+        nodeId: widget.nodeId,
+        schema: cached,
+      );
+      if (!allCached) {
         unawaited(_cacheRemainingPages());
-      }());
+      } else {
+        _markModelSynced();
+      }
       return;
     }
 
