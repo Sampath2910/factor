@@ -5511,6 +5511,40 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Shows a brief success toast in the nearest [ScaffoldMessenger].
+  void _showCommandSuccess(String message) {
+    final messengerState = _messengerKey?.currentState;
+    if (messengerState == null) return;
+    final scheme = Theme.of(messengerState.context).colorScheme;
+    messengerState.hideCurrentSnackBar();
+    messengerState.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: scheme.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        content: Row(
+          children: [
+            Icon(Icons.check_circle_outline, color: scheme.onPrimary, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Rolls back a binding to its previous value after a failed command.
   void _rollbackBinding(String binding, dynamic previous) {
     if (!binding.startsWith('device.parameters.')) return;
@@ -5577,6 +5611,15 @@ class AppState extends ChangeNotifier {
           '[DEVICE RESULT] control=${control['id']} binding=$binding '
           'status=${result.status} response=${result.responseBody ?? result.rawResponse ?? "<none>"}',
         );
+        // Confirm a Send Data (writable text field) dispatch to the user.
+        // Gated to textfield + non-accordion so switches/sliders/accordions
+        // don't spam a toast.
+        final isTextSend =
+            (control['componentType']?.toString().toLowerCase() ?? '') ==
+                'textfield';
+        if (isTextSend && !isAccordionToggle) {
+          _showCommandSuccess('Data sent');
+        }
       }
     } finally {
       _pendingBindings.remove(binding);
