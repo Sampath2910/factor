@@ -1144,6 +1144,15 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   /// page that does not listen simply ignores them.
   bool get _emitsWebLifecycleEvents => !_isCircleConnect;
 
+  // [LOADTIME] diagnostic: when the current page navigation began, for measuring
+  // how long the web module takes to load (onPageStarted -> onPageFinished).
+  DateTime? _loadStartAt;
+  String get _moduleLabel => _isCircleConnect
+      ? 'CircleConnect'
+      : _isProfessionalSpace
+          ? 'ProfessionalSpace'
+          : 'WebModule';
+
   void _dispatchNetworkEvent(String eventName) {
     _dispatchCustomEvent(
       eventName,
@@ -1814,6 +1823,10 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
           },
           onPageStarted: (url) {
             debugPrint('[GridInAppWebView] onPageStarted: $url');
+            _loadStartAt = DateTime.now();
+            // ignore: avoid_print  (diagnostic: debugPrint is a no-op in profile)
+            print('[LOADTIME] $_moduleLabel start at '
+                '${_loadStartAt!.toIso8601String()} url=$url');
             if (!mounted) return;
             _webCallUiReady = false;
             _chatUiReady = false;
@@ -1852,6 +1865,11 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
           },
           onPageFinished: (url) {
             debugPrint('[GridInAppWebView] onPageFinished: $url');
+            final loadMs = _loadStartAt == null
+                ? -1
+                : DateTime.now().difference(_loadStartAt!).inMilliseconds;
+            // ignore: avoid_print  (diagnostic: debugPrint is a no-op in profile)
+            print('[LOADTIME] $_moduleLabel finished in ${loadMs}ms url=$url');
             if (!mounted) return;
             // Re-assert the gridReady listener (SPA route changes re-run JS) and
             // lift the cover as a fallback if gridReady never arrived.

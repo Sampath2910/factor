@@ -160,18 +160,26 @@ class _BatchResult {
   final Map<String, String> failed;
 }
 
-/// Parses a `location.php?action=batch` 2xx body into acknowledged vs. failed
-/// client_uuids. [hasAcks] is false when the response carries no
-/// `data.acknowledgments` field (a not-yet-upgraded server), so callers know to
-/// fall back to whole-batch acceptance.
+/// Parses a `location.php?action=batch` 2xx body. [hasAcks] is true when the
+/// response carries per-point `data.acknowledgments[]` (HRMS V2.1): then [acked]
+/// are stored client_uuids (incl. duplicates) and [failed] maps permanently
+/// rejected ones to their reason/message. When false (a not-yet-upgraded
+/// endpoint), callers must fall back to the `data.saved`/`data.failed` counts.
 @visibleForTesting
-({bool hasAcks, Set<String> acked, Map<String, String> failed}) parseBatchAcks(
-    String respBody) {
+({
+  bool hasAcks,
+  Set<String> acked,
+  Map<String, String> failed,
+  int? savedCount,
+  int? failedCount,
+}) parseBatchAcks(String respBody) {
   final acked = <String>{};
   final failed = <String, String>{};
   try {
     final j = jsonDecode(respBody);
     final data = j is Map ? j['data'] : null;
+    final savedCount = data is Map ? (data['saved'] as num?)?.toInt() : null;
+    final failedCount = data is Map ? (data['failed'] as num?)?.toInt() : null;
     final acks = data is Map ? data['acknowledgments'] : null;
     if (acks is List) {
       for (final a in acks) {
@@ -181,13 +189,35 @@ class _BatchResult {
         if (a['success'] == true) {
           acked.add(uid); // includes duplicate:true retries
         } else {
-          failed[uid] = a['reason']?.toString() ?? 'rejected';
+          // Some backend paths still return a descriptive message, not a code.
+          failed[uid] = a['reason']?.toString() ??
+              a['message']?.toString() ??
+              'rejected';
         }
       }
-      return (hasAcks: true, acked: acked, failed: failed);
+      return (
+        hasAcks: true,
+        acked: acked,
+        failed: failed,
+        savedCount: savedCount,
+        failedCount: failedCount,
+      );
     }
-  } catch (_) {/* malformed → treat as legacy */}
-  return (hasAcks: false, acked: acked, failed: failed);
+    return (
+      hasAcks: false,
+      acked: acked,
+      failed: failed,
+      savedCount: savedCount,
+      failedCount: failedCount,
+    );
+  } catch (_) {/* malformed → treat as legacy with unknown counts */}
+  return (
+    hasAcks: false,
+    acked: acked,
+    failed: failed,
+    savedCount: null,
+    failedCount: null,
+  );
 }
 
 /// Native background GPS tracker for HRMS Field Operations (Phase 1).
@@ -214,6 +244,10 @@ class HrmsFieldTracker with WidgetsBindingObserver {
   static const int _maxBatch = 500; // server hard cap
   static const int _maxBuffer = 5000; // cap offline backlog
   static const Duration _maxFixAge = Duration(minutes: 2); // drop stale fixes
+  // Exponential backoff for transient upload failures (timeout/5xx/429): the
+  // same points+UUIDs are retried after 60s·2^n, capped at 15 min.
+  static const Duration _backoffBase = Duration(seconds: 60);
+  static const Duration _backoffMax = Duration(minutes: 15);
   // v2: points now carry client_uuid + session_id; v1 rows (no uuid, naive-tz
   // timestamps) can't be sent under the new contract, so they're abandoned.
   static const String _persistKey = 'efactor.hrms_tracker.buffer_v2';
@@ -232,6 +266,8 @@ class HrmsFieldTracker with WidgetsBindingObserver {
   bool _running = false;
   bool _authExpired = false;
   bool _flushing = false;
+  DateTime? _backoffUntil;
+  int _transientStreak = 0;
   String _appState = 'foreground';
   String _permState = 'granted';
 
@@ -349,6 +385,7 @@ class HrmsFieldTracker with WidgetsBindingObserver {
 
   Future<void> _flush() async {
     if (_flushing || _sessionId == null) return;
+    if (_backoffUntil != null && DateTime.now().isBefore(_backoffUntil!)) return;
     _flushing = true;
     try {
       final batch = _nextBatch();
@@ -367,16 +404,28 @@ class HrmsFieldTracker with WidgetsBindingObserver {
               p.failReason = reason;
             }
           }
+          _transientStreak = 0;
+          _backoffUntil = null;
           await _persist();
           _clearAuthExpired();
         case _PostResult.auth:
-          _markAuthExpired();
+          _markAuthExpired(); // auth recovery, not backoff
         case _PostResult.transient:
-          break; // keep buffered, retry next tick
+          _scheduleBackoff(); // keep buffered + same UUIDs, retry later
       }
     } finally {
       _flushing = false;
     }
+  }
+
+  void _scheduleBackoff() {
+    _transientStreak++;
+    // Clamp the shift (cap is reached by ~n=4 anyway) so the multiply can't
+    // overflow on a long outage.
+    final shift = (_transientStreak - 1).clamp(0, 16);
+    final delay = _backoffBase * (1 << shift);
+    _backoffUntil =
+        DateTime.now().add(delay > _backoffMax ? _backoffMax : delay);
   }
 
   Future<_BatchResult> _postBatch(List<HrmsTrackPoint> pts) async {
@@ -405,16 +454,21 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     }
   }
 
-  /// Parses `data.acknowledgments[]`. If the server returns no acknowledgments
-  /// field (not yet upgraded), falls back to treating the whole batch as acked
-  /// so the buffer can't get stuck against a legacy endpoint.
+  /// Turns a 2xx batch response into removals/parks. With per-point acks we use
+  /// them directly. Without them (legacy endpoint), we accept the whole batch as
+  /// synced ONLY when the server reports every submitted point saved and none
+  /// failed (HRMS V2.1 rule); otherwise we keep the points and retry, since a
+  /// legacy 2xx can hide partial success.
   _BatchResult _parseAcks(String respBody, List<HrmsTrackPoint> pts) {
     final a = parseBatchAcks(respBody);
-    return _BatchResult(
-      _PostResult.ok,
-      acked: a.hasAcks ? a.acked : pts.map((p) => p.clientUuid).toSet(),
-      failed: a.failed,
-    );
+    if (a.hasAcks) {
+      return _BatchResult(_PostResult.ok, acked: a.acked, failed: a.failed);
+    }
+    if (a.savedCount == pts.length && (a.failedCount ?? 0) == 0) {
+      return _BatchResult(_PostResult.ok,
+          acked: pts.map((p) => p.clientUuid).toSet());
+    }
+    return _BatchResult(_PostResult.transient); // partial/unknown → retry
   }
 
   Future<void> _heartbeat() async {
