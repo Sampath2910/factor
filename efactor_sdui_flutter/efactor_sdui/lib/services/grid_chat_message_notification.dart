@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'json_http.dart';
 
 /// One GRID Chat line kept for a conversation's Android MessagingStyle stack.
 class GridChatMessageLine {
@@ -285,8 +286,7 @@ class GridChatMessageNotifications {
 
   static void chatTrace(String event, String conversationId, String messageId) {
     final t = DateTime.now().millisecondsSinceEpoch;
-    // ignore: avoid_print
-    print(
+    logDebug(
       '[CHAT] $event conversation_id=$conversationId message_id=$messageId t=$t',
     );
   }
@@ -416,8 +416,7 @@ class GridChatMessageNotifications {
       }
       _setPending(pending);
     } catch (e) {
-      // ignore: avoid_print
-      print('[CHAT] pending open restore failed error=$e');
+      logDebug('[CHAT] pending open restore failed error=$e');
     }
   }
 
@@ -443,8 +442,7 @@ class GridChatMessageNotifications {
         jsonEncode(pending.toJson()),
       );
     } catch (e) {
-      // ignore: avoid_print
-      print('[CHAT] pending open persist failed conversation_id=$id error=$e');
+      logDebug('[CHAT] pending open persist failed conversation_id=$id error=$e');
     }
   }
 

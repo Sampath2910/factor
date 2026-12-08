@@ -307,17 +307,26 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
         ? schema['themes'] as Map
         : const <dynamic, dynamic>{};
 
-    // Honor the "follow OS" flags: when set, the app follows the OS brightness
-    // regardless of the stored themeMode (contract: system only -> follow OS).
+    // Honor the "follow OS" flags only when the user has not explicitly picked
+    // Light/Dark in Profile -> Appearance (prevents a stale cached schema from
+    // reverting an explicit Dark/Light preference back to system).
     final followSystem = themes['followSystem'] == true ||
         global['themeFollowSystem'] == true ||
         global['watchOsAppearance'] == true;
     if (followSystem) {
-      unawaited(ThemeController.instance.applyServerMode('system'));
+      if (!ThemeController.instance.userOverride) {
+        unawaited(ThemeController.instance.applyServerMode('system'));
+      }
       return;
     }
 
     // Source of truth: state.global.themeMode, then themes.activeMode.
+    // Skip cached schemas when an explicit local override is already active so
+    // an older disk snapshot cannot flicker or overwrite the user's choice.
+    if (schema['_clientHomeSchemaCacheHit'] == true &&
+        ThemeController.instance.userOverride) {
+      return;
+    }
     var raw = global['themeMode']?.toString().trim();
     if (raw == null || raw.isEmpty) {
       raw = themes['activeMode']?.toString().trim();
@@ -1106,12 +1115,24 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
               )
             : null;
 
+        // Only honor the Grid's fullscreen-hide while the Grid tab is actually
+        // the active embedded surface. The embedded Grid webview stays alive in
+        // the IndexedStack while other tabs are shown and can keep firing
+        // reveal/fullscreen events (web-driven auto-reopen of Professional Space
+        // / Circle Connect); without this gate those would strand the host bar
+        // on Home/IoT/Explore/Profile too.
+        final chromeHiddenForGrid =
+            _professionalSpaceFullscreen && state.shouldEmbedLiveGrid();
+        debugPrint('[BOTBAR_DIAG] build: psFullscreen='
+            '$_professionalSpaceFullscreen gridActive=${state.shouldEmbedLiveGrid()} '
+            'bottomId=$bottomId activeRoute=${state.activeRouteId} '
+            'barShown=${!(chromeHiddenForGrid || bottomId == null)}');
         Widget homeShell = PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop || _isHandlingBack) return;
             // A fullscreen keep-alive WebView (Professional Space / Circle Connect) owns back.
-            if (_professionalSpaceFullscreen) return;
+            if (chromeHiddenForGrid) return;
             _isHandlingBack = true;
             try {
               final handled = await state.back();
@@ -1134,14 +1155,14 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
             // Space host is fullscreen, so it covers the whole screen (no top
             // back bar, no bottom nav) exactly like the old pushed-route did —
             // the warm WebView stays mounted/alive underneath.
-            appBar: _professionalSpaceFullscreen ? null : appBar,
+            appBar: chromeHiddenForGrid ? null : appBar,
             body: _TabSwipeDetector(
               // Swipe only while the bottom bar is shown (bottomId != null),
               // never in Grid fullscreen, never on a non-tab surface
               // (activeTabIndex == -1, e.g. a pushed device-detail page), and
               // never on the Grid tab so interactive cards respond to single taps
               // without horizontal drag gesture arena contention.
-              enabled: !_professionalSpaceFullscreen &&
+              enabled: !chromeHiddenForGrid &&
                   bottomId != null &&
                   state.activeTabIndex != -1 &&
                   !state.shouldEmbedLiveGrid() &&
@@ -1156,11 +1177,11 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
               ),
             ),
             bottomNavigationBar:
-                _professionalSpaceFullscreen || bottomId == null
+                chromeHiddenForGrid || bottomId == null
                     ? null
                     : renderer.buildComponent(context, bottomId),
             floatingActionButton:
-                _professionalSpaceFullscreen || fabId == null
+                chromeHiddenForGrid || fabId == null
                     ? null
                     : renderer.buildComponent(context, fabId),
           ),
@@ -1324,6 +1345,8 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
   }
 
   void _onGridFullscreenChanged(bool fullscreen) {
+    debugPrint('[BOTBAR_DIAG] onGridFullscreenChanged($fullscreen) '
+        'current=$_professionalSpaceFullscreen');
     if (!mounted || _professionalSpaceFullscreen == fullscreen) return;
     setState(() => _professionalSpaceFullscreen = fullscreen);
   }

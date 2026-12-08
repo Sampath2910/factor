@@ -54,6 +54,7 @@ import java.io.FileOutputStream
 class MainActivity : FlutterActivity() {
     companion object {
         private const val REQUEST_CODE_RINGTONE_PICKER = 9921
+        private const val REQUEST_CODE_BATTERY_OPTI = 9922
         private const val PREFS_NAME = "FlutterSharedPreferences"
         private const val PREF_CALLS_CHANNEL_ID = "flutter.circle_connect_calls_channel_id"
         private const val PREF_MESSAGES_CHANNEL_ID = "flutter.circle_connect_messages_channel_id"
@@ -73,6 +74,7 @@ class MainActivity : FlutterActivity() {
     private var pendingRingtoneResult: MethodChannel.Result? = null
     private var pendingRingtoneKind: String? = null
     private var pendingRequestId: String? = null
+    private var pendingBatteryOptiResult: MethodChannel.Result? = null
     private val callWebViewHandler = Handler(Looper.getMainLooper())
     private val resumeCallWebViewRunnable = Runnable {
         if (OngoingCallService.isCallActive) {
@@ -589,6 +591,14 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "canUseFullScreenIntent" -> {
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        result.success(nm?.canUseFullScreenIntent() ?: true)
+                    } else {
+                        result.success(true)
+                    }
+                }
                 "openFullScreenIntentSettings" -> {
                     try {
                         if (Build.VERSION.SDK_INT >= 34) {
@@ -615,22 +625,25 @@ class MainActivity : FlutterActivity() {
                 }
                 "requestIgnoreBatteryOptimizations" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        try {
-                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                data = Uri.parse("package:$packageName")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(intent)
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        if (pm?.isIgnoringBatteryOptimizations(packageName) == true) {
                             result.success(true)
-                        } catch (e: Exception) {
+                        } else {
+                            pendingBatteryOptiResult?.success(false)
+                            pendingBatteryOptiResult = result
                             try {
-                                val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = Uri.parse("package:$packageName")
                                 }
-                                startActivity(fallbackIntent)
-                                result.success(true)
-                            } catch (e2: Exception) {
-                                result.error("BATTERY_OPTI_ERROR", e2.message, null)
+                                startActivityForResult(intent, REQUEST_CODE_BATTERY_OPTI)
+                            } catch (e: Exception) {
+                                try {
+                                    val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    startActivityForResult(fallbackIntent, REQUEST_CODE_BATTERY_OPTI)
+                                } catch (e2: Exception) {
+                                    pendingBatteryOptiResult = null
+                                    result.error("BATTERY_OPTI_ERROR", e2.message, null)
+                                }
                             }
                         }
                     } else {
@@ -836,6 +849,17 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CODE_BATTERY_OPTI) {
+            val res = pendingBatteryOptiResult
+            pendingBatteryOptiResult = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                res?.success(pm?.isIgnoringBatteryOptimizations(packageName) ?: true)
+            } else {
+                res?.success(true)
+            }
+            return
+        }
         if (requestCode == REQUEST_CODE_RINGTONE_PICKER) {
             val res = pendingRingtoneResult
             val reqId = pendingRequestId ?: ""

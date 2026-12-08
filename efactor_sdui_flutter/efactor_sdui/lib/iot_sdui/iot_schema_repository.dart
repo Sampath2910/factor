@@ -6,6 +6,7 @@ import '../services/device_page_cache_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/schema_repository.dart';
 import '../services/json_http.dart';
 import '../services/schema_incremental_sync.dart';
 import '../services/schema_invalidation_event.dart';
@@ -798,8 +799,56 @@ class ModelSchemaCache {
 
   static final ModelSchemaCache instance = ModelSchemaCache._();
 
-  Future<void> open() async {
-    // Disk storage is initialized on-demand.
+  Future<void>? _openInFlight;
+
+  /// Pre-warms recently opened device models from local disk into
+  /// [SchemaRepository]'s merged memory cache (zero network requests, capped
+  /// to [maxDevices] to avoid high RAM use). Safe to call on startup and IoT
+  /// tab mount; concurrent calls coalesce.
+  Future<void> open({int maxDevices = 5}) {
+    final active = _openInFlight;
+    if (active != null) return active;
+
+    final future = _warmRecentFromDisk(maxDevices: maxDevices);
+    _openInFlight = future;
+    future.whenComplete(() {
+      if (identical(_openInFlight, future)) _openInFlight = null;
+    });
+    return future;
+  }
+
+  Future<void> _warmRecentFromDisk({required int maxDevices}) async {
+    if (!SchemaRepository.storeDevicePagesLocally) return;
+    final repo = SchemaRepository();
+    try {
+      final known = await SchemaRepository.listKnownDevices();
+      if (known.isEmpty) return;
+      final recent = known.reversed.take(maxDevices);
+      for (final device in recent) {
+        if (repo.peekMergedMemory(
+              modelId: device.modelId,
+              nodeId: device.nodeId,
+            ) !=
+            null) {
+          continue;
+        }
+        try {
+          await repo.readMergedFromCache(
+            modelId: device.modelId,
+            nodeId: device.nodeId,
+          );
+        } catch (error) {
+          logDebug(
+            '[ModelSchemaCache] Disk warm failed for ${device.modelId}/${device.nodeId}: $error',
+          );
+        }
+        await Future<void>.delayed(Duration.zero);
+      }
+    } catch (error) {
+      logDebug('[ModelSchemaCache] open error: $error');
+    } finally {
+      repo.dispose();
+    }
   }
 
   /// Saves every page for [modelId] / [nodeId] sequentially.

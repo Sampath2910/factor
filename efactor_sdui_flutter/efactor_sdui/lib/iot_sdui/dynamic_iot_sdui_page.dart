@@ -2937,8 +2937,15 @@ class _SchemaOverlayPromptDialogState extends State<_SchemaOverlayPromptDialog> 
               textCapitalization: autocapitalize == 'off'
                   ? TextCapitalization.none
                   : TextCapitalization.sentences,
+              // Entered text follows the active theme so it stays visible in
+              // dark mode (the input carries no color by design).
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
               decoration: InputDecoration(
                 hintText: placeholder,
+                hintStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(radius > 0 ? radius / 2 : 0),
                 ),

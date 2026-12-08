@@ -3,8 +3,10 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/responsive_util.dart';
+import '../core/theme_controller.dart';
 import '../services/json_http.dart';
 import '../sdui/schema_guard.dart';
 import '../sdui/schema_pull_to_refresh.dart';
@@ -239,6 +241,13 @@ class IotSduiRenderer {
     final leading = <Widget>[];
     final trailing = <Widget>[];
 
+    final voiceShortcut = _findHeaderVoiceAssistantShortcut();
+    if (voiceShortcut != null) {
+      trailing.add(
+        _buildVoiceAssistantHeaderTrigger(context, voiceShortcut, header),
+      );
+    }
+
     for (final action in orderedActions) {
       final isAvatar = action['_isAvatar'] == true;
       final widget = isAvatar
@@ -281,7 +290,10 @@ class IotSduiRenderer {
                         child: Text(
                           header['title'].toString(),
                           maxLines: 1,
-                          style: _textStyle(context, inline: _map(style['title'])),
+                          style: _textStyle(
+                            context,
+                            inline: _darkSafeInline(context, _map(style['title'])),
+                          ),
                         ),
                       ),
                     if (_headerSubtitle(header).isNotEmpty)
@@ -730,11 +742,639 @@ class IotSduiRenderer {
         return _buildSummaryCard(context, component);
       case 'deviceGrid':
         return _buildDeviceGrid(context, component);
+      case 'integrationShortcuts':
+        return _buildIntegrationShortcuts(context, component);
       default:
-        return _schemaError(
-          context,
-          'Unsupported IoT component type: ${component['type']}',
+        // Tolerant forward-compat: skip unknown component types so additive
+        // schema changes never hard-break the dashboard.
+        assert(() {
+          debugPrint(
+            '[IoT] skipping unsupported component type: ${component['type']}',
+          );
+          return true;
+        }());
+        return const SizedBox.shrink();
+    }
+  }
+
+  /// Backend-added IoT dashboard component:
+  /// - When `displayMode == "voiceAssistantSheet"`, renders via a single header
+  ///   trigger button (next to search/add) that opens a bottom sheet.
+  /// - Otherwise keeps rendering the legacy 2-card shortcut row.
+  Widget _buildIntegrationShortcuts(
+    BuildContext context,
+    Map<String, dynamic> component,
+  ) {
+    if (_isVoiceAssistantSheet(component) &&
+        _map(component['trigger']) != null) {
+      return const SizedBox.shrink();
+    }
+
+    final items = component['items'];
+    if (items is! List || items.isEmpty) {
+      return const SchemaIssueWidget(
+        title: 'IoT integrationShortcuts: no data to render',
+        componentType: 'integrationShortcuts',
+        details: [
+          'The schema did not send an "items" array (or it was empty).',
+          'Expected: components[] → integrationShortcuts → "items": [ { id, label, icon, onTap }, … ].',
+          'Each item needs at least a "label" and an "icon" that exists in the schema "icons" map.',
+        ],
+      );
+    }
+
+    final style = _map(component['style']) ?? const <String, dynamic>{};
+    final layout = _map(component['layout']) ?? const <String, dynamic>{};
+    final itemStyle = _map(component['itemStyle']) ?? const <String, dynamic>{};
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final columns = _int(layout['columns']) ?? 2;
+    final gap = _number(layout['gap']) ?? _number(style['gap']) ?? 12.0;
+    final marginBottom = _number(style['marginBottom']) ?? 0.0;
+
+    final padding = _edgeInsets(itemStyle['padding']) ??
+        const EdgeInsets.symmetric(horizontal: 14, vertical: 13);
+    final radius = _number(itemStyle['borderRadius']) ?? 22.0;
+    final iconSize = _number(itemStyle['iconSize']) ?? 30.0;
+    final innerGap = _number(itemStyle['gap']) ?? 10.0;
+    final labelFont = _map(itemStyle['labelFont']) ?? const <String, dynamic>{};
+    final labelSize = _number(labelFont['fontSize']) ?? 15.0;
+    final labelWeight =
+        _fontWeight(labelFont['fontWeight']) ?? FontWeight.w800;
+    final chevronColor =
+        _cssColor(itemStyle['chevronColor']) ?? const Color(0xFF9CA3AF);
+    final shadow = _boxShadowList(itemStyle['shadow']);
+
+    final cards = <Widget>[];
+    for (final raw in items) {
+      final item = _map(raw);
+      if (item == null) continue;
+
+      final bg = _cssColor(
+            isDark ? item['backgroundDark'] : item['background'],
+          ) ??
+          _cssColor(item['background']);
+      final labelColor = _cssColor(
+            isDark ? item['labelColorDark'] : item['labelColor'],
+          ) ??
+          Theme.of(context).colorScheme.onSurface;
+      final iconName = item['icon']?.toString().trim() ?? '';
+      final label = item['label']?.toString() ?? '';
+      final showChevron = item['chevron'] == true;
+
+      // onTap: openUrl → open externally; empty url is a no-op (backend
+      // populates the real URLs server-side later, no app change needed).
+      final onTap = _map(item['onTap']);
+      final url =
+          (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
+
+      Widget card = Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          // No color filter on the icon → brand logos keep their colors.
+          color: bg,
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: shadow,
+        ),
+        child: Row(
+          children: [
+            if (iconName.isNotEmpty)
+              _icons.buildNamed(
+                context,
+                name: iconName,
+                width: iconSize,
+                height: iconSize,
+              ),
+            if (iconName.isNotEmpty) SizedBox(width: innerGap),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: labelSize,
+                  fontWeight: labelWeight,
+                  color: labelColor,
+                ),
+              ),
+            ),
+            if (showChevron)
+              Icon(Icons.chevron_right, color: chevronColor, size: 20),
+          ],
+        ),
+      );
+
+      if (url.isNotEmpty) {
+        card = Semantics(
+          button: true,
+          label: item['ariaLabel']?.toString() ?? label,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(radius),
+              onTap: () => _openExternalUrl(url),
+              child: card,
+            ),
+          ),
         );
+      }
+
+      cards.add(card);
+    }
+
+    if (cards.isEmpty) {
+      return const SchemaIssueWidget(
+        title: 'IoT integrationShortcuts: items had no valid entries',
+        componentType: 'integrationShortcuts',
+        details: [
+          'The "items" array was present but none of its entries were objects.',
+          'Each entry must be a JSON object, e.g. { "id": "alexa", "label": "Alexa", "icon": "alexaBrand" }.',
+        ],
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: marginBottom),
+      child: GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: columns < 1 ? 1 : columns,
+        mainAxisSpacing: gap,
+        crossAxisSpacing: gap,
+        childAspectRatio: 3.2,
+        children: cards,
+      ),
+    );
+  }
+
+  bool _isVoiceAssistantSheet(Map<String, dynamic> component) {
+    return component['type']?.toString() == 'integrationShortcuts' &&
+        component['displayMode']?.toString().trim() == 'voiceAssistantSheet';
+  }
+
+  Map<String, dynamic>? _findHeaderVoiceAssistantShortcut() {
+    for (final raw in state.components) {
+      final component = _map(raw);
+      if (component == null || !_isVoiceAssistantSheet(component)) continue;
+      final trigger = _map(component['trigger']);
+      if (trigger == null) continue;
+      final placement = trigger['placement']?.toString().trim().toLowerCase();
+      if (placement == null || placement.isEmpty || placement == 'header') {
+        return component;
+      }
+    }
+    return null;
+  }
+
+  Widget _buildSchemaIconWidget(
+    BuildContext context,
+    dynamic rawIcon, {
+    required double size,
+    Color? color,
+    IconData fallbackIcon = Icons.graphic_eq,
+  }) {
+    final iconMap = _map(rawIcon);
+    if (iconMap != null) {
+      return _icons.buildDefinition(
+        context,
+        definition: iconMap,
+        width: size,
+        height: size,
+        color: color,
+      );
+    }
+    final iconName = rawIcon?.toString().trim() ?? '';
+    if (iconName.isNotEmpty) {
+      return _icons.buildNamed(
+        context,
+        name: iconName,
+        width: size,
+        height: size,
+        color: color,
+      );
+    }
+    return Icon(fallbackIcon, size: size, color: color);
+  }
+
+  Widget _buildVoiceAssistantHeaderTrigger(
+    BuildContext context,
+    Map<String, dynamic> component,
+    Map<String, dynamic> header,
+  ) {
+    final trigger = _map(component['trigger']) ?? const <String, dynamic>{};
+    final style = _map(trigger['style']) ?? const <String, dynamic>{};
+    final headerStyle = _map(header['style']) ?? const <String, dynamic>{};
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final defaultSize = _number(headerStyle['avatarSize']) ?? 42.0;
+    final defaultRadius = _number(headerStyle['avatarRadius']) ?? 14.0;
+    final size = _number(style['size']) ?? defaultSize;
+    final width = _number(style['width']) ?? size;
+    final height = _number(style['height']) ?? size;
+    final radius = _number(style['borderRadius']) ?? defaultRadius;
+    final iconSize =
+        _number(style['iconSize']) ??
+        _number(headerStyle['avatarIconSize']) ??
+        22.0;
+
+    final backgroundRaw = isDark
+        ? (style['backgroundDark'] ?? style['background'])
+        : (style['background'] ?? style['backgroundDark']);
+    final bgColor =
+        _cssColor(backgroundRaw) ??
+        Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4);
+    final iconColor =
+        _cssColor(
+          isDark
+              ? (style['colorDark'] ?? style['color'])
+              : (style['color'] ?? style['colorDark']),
+        ) ??
+        Theme.of(context).colorScheme.onSurface;
+
+    final label =
+        trigger['ariaLabel']?.toString().trim() ??
+        trigger['title']?.toString().trim() ??
+        'Voice assistants';
+    final tooltipText = trigger['title']?.toString().trim() ?? label;
+
+    final visual = Container(
+      width: width,
+      height: height,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bgColor,
+        gradient: _gradient(backgroundRaw),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: Colors.grey.withValues(alpha: isDark ? 0.18 : 0.14),
+          width: 1.0,
+        ),
+        boxShadow: _boxShadowList(style['boxShadow']),
+      ),
+      child: _buildSchemaIconWidget(
+        context,
+        trigger['icon'],
+        size: iconSize,
+        color: iconColor,
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: tooltipText,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(radius),
+            onTap: () => _showVoiceAssistantSheet(context, component),
+            child: visual,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showVoiceAssistantSheet(
+    BuildContext context,
+    Map<String, dynamic> component,
+  ) {
+    final sheet = _map(component['sheet']) ?? const <String, dynamic>{};
+    final trigger = _map(component['trigger']) ?? const <String, dynamic>{};
+    final style = _map(sheet['style']) ?? const <String, dynamic>{};
+    final itemDefaults =
+        _map(sheet['itemDefaults']) ?? const <String, dynamic>{};
+    final defaultActionStyle =
+        _map(itemDefaults['actionStyle']) ?? const <String, dynamic>{};
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final sheetBg =
+        _cssColor(
+          isDark
+              ? (style['backgroundDark'] ?? style['background'])
+              : (style['background'] ?? style['backgroundDark']),
+        ) ??
+        const Color(0xFF121826);
+    final sheetIsDark = sheetBg.computeLuminance() < 0.5;
+    final sheetRadius = _number(style['borderRadius']) ?? 26.0;
+    final titleColor =
+        _cssColor(style['titleColor']) ??
+        (sheetIsDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A));
+    final subtitleColor =
+        _cssColor(style['subtitleColor']) ??
+        (sheetIsDark ? const Color(0xFF94A3B8) : const Color(0xFF475569));
+    final footerColor =
+        _cssColor(style['footerColor']) ?? const Color(0xFF64748B);
+
+    final title =
+        sheet['title']?.toString().trim() ??
+        trigger['title']?.toString().trim() ??
+        'Voice Assistants';
+    final subtitle = sheet['subtitle']?.toString().trim() ?? '';
+    final footer = sheet['footer']?.toString().trim() ?? '';
+    final heroIcon = sheet['heroIcon'];
+
+    final defaultStatus =
+        itemDefaults['statusLabel']?.toString().trim() ?? 'Not linked';
+    final defaultActionLabel =
+        itemDefaults['actionLabel']?.toString().trim() ?? 'Link account';
+
+    final accentColor =
+        _cssColor(defaultActionStyle['color']) ?? const Color(0xFF34D399);
+
+    final rawItems = component['items'] is List
+        ? component['items'] as List
+        : const <dynamic>[];
+    final items = <Map<String, dynamic>>[
+      for (final raw in rawItems)
+        if (_map(raw) case final item?) item,
+    ];
+
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Container(
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(sheetRadius),
+            ),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withValues(alpha: sheetIsDark ? 0.08 : 0.12),
+              ),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: subtitleColor.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                          icon: Icon(
+                            Icons.close,
+                            size: 20,
+                            color: subtitleColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (heroIcon != null) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Center(
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: _buildSchemaIconWidget(
+                          sheetContext,
+                          heroIcon,
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: titleColor,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: subtitleColor,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  for (var i = 0; i < items.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(height: 10),
+                    _buildVoiceAssistantSheetRow(
+                      sheetContext,
+                      item: items[i],
+                      sheetIsDark: sheetIsDark,
+                      titleColor: titleColor,
+                      subtitleColor: subtitleColor,
+                      defaultStatus: defaultStatus,
+                      defaultActionLabel: defaultActionLabel,
+                      defaultActionStyle: defaultActionStyle,
+                    ),
+                  ],
+                  if (footer.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 18),
+                    Text(
+                      footer,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: footerColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildVoiceAssistantSheetRow(
+    BuildContext sheetContext, {
+    required Map<String, dynamic> item,
+    required bool sheetIsDark,
+    required Color titleColor,
+    required Color subtitleColor,
+    required String defaultStatus,
+    required String defaultActionLabel,
+    required Map<String, dynamic> defaultActionStyle,
+  }) {
+    final rowBg =
+        _cssColor(
+          sheetIsDark
+              ? (item['backgroundDark'] ?? item['background'])
+              : (item['background'] ?? item['backgroundDark']),
+        ) ??
+        (sheetIsDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9));
+    final labelColor =
+        _cssColor(
+          sheetIsDark
+              ? (item['labelColorDark'] ?? item['labelColor'])
+              : (item['labelColor'] ?? item['labelColorDark']),
+        ) ??
+        titleColor;
+
+    final iconName = item['icon']?.toString().trim() ?? '';
+    final label = item['label']?.toString().trim() ?? '';
+    final statusLabel =
+        item['statusLabel']?.toString().trim() ?? defaultStatus;
+    final actionLabel =
+        item['actionLabel']?.toString().trim() ?? defaultActionLabel;
+
+    final actionStyle = _map(item['actionStyle']) ?? defaultActionStyle;
+    final variant =
+        actionStyle['variant']?.toString().trim().toLowerCase() ?? 'outline';
+    final btnColor =
+        _cssColor(actionStyle['color']) ?? const Color(0xFF34D399);
+    final btnBorderColor =
+        _cssColor(actionStyle['borderColor']) ?? btnColor.withValues(alpha: 0.55);
+    final btnRadius = _number(actionStyle['borderRadius']) ?? 12.0;
+
+    final onTap = _map(item['onTap']);
+    final url = (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
+
+    void handleTap() {
+      if (url.isNotEmpty) {
+        Navigator.of(sheetContext).pop();
+        _openExternalUrl(url);
+        return;
+      }
+      if (onTap != null && state.canExecuteAction(onTap)) {
+        Navigator.of(sheetContext).pop();
+        state.executeAction(onTap);
+      }
+    }
+
+    final actionButton = variant == 'filled'
+        ? FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: btnColor,
+              foregroundColor: sheetIsDark ? const Color(0xFF0F172A) : Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(btnRadius),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: handleTap,
+            child: Text(actionLabel),
+          )
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: btnColor,
+              side: BorderSide(color: btnBorderColor, width: 1.2),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(btnRadius),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: handleTap,
+            child: Text(actionLabel),
+          );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(
+        color: rowBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: sheetIsDark ? 0.08 : 0.06),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          if (iconName.isNotEmpty) ...<Widget>[
+            _icons.buildNamed(
+              sheetContext,
+              name: iconName,
+              width: 32,
+              height: 32,
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: labelColor,
+                  ),
+                ),
+                if (statusLabel.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    statusLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: subtitleColor,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          actionButton,
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openExternalUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -742,7 +1382,14 @@ class IotSduiRenderer {
     BuildContext context,
     Map<String, dynamic> component,
   ) {
-    final style = _map(component['style']) ?? const <String, dynamic>{};
+    final isDark = _isDarkMode(context);
+    final style =
+        _map(
+          isDark
+              ? (component['styleDark'] ?? component['style'])
+              : component['style'],
+        ) ??
+        const <String, dynamic>{};
     final layout = _map(component['layout']) ?? const <String, dynamic>{};
     final padding = _edgeInsets(style['padding']) ?? EdgeInsets.zero;
     final radius = _number(style['borderRadius']);
@@ -769,6 +1416,7 @@ class IotSduiRenderer {
         decoration: BoxDecoration(
           color: _cssColor(style['background']),
           borderRadius: radius == null ? null : BorderRadius.circular(radius),
+          border: _border(style['border']),
           boxShadow: _boxShadowList(style['shadow']),
         ),
         child: Row(
@@ -1206,8 +1854,11 @@ class IotSduiRenderer {
       return _schemaError(context, 'deviceGrid.card');
     }
 
+    final isDark = _isDarkMode(context);
     final online = device['online'] == true;
-    final states = _map(card['states']);
+    final darkStates = isDark ? _map(card['statesDark']) : null;
+    final lightStates = _map(card['states']);
+    final states = darkStates ?? lightStates;
     final stateStyle =
         _map(states?[online ? 'online' : 'offline']) ??
         const <String, dynamic>{};
@@ -1223,14 +1874,57 @@ class IotSduiRenderer {
         _edgeInsets(rootCard?['padding']) ??
         EdgeInsets.zero;
 
-    final background =
-        _cssColor(stateStyle['background']) ??
-        _cssColor(state.theme[online ? 'surfaceOnline' : 'surfaceOffline']);
+    final rawStateBg = stateStyle['background']?.toString();
+    final rawStateGrad = stateStyle['gradient']?.toString();
+    final rawThemeSurface =
+        state.theme[online ? 'surfaceOnline' : 'surfaceOffline']?.toString();
 
-    final foreground =
-        _cssColor(stateStyle['color']) ??
-        _cssColor(state.theme[online ? 'textOnDark' : 'textPrimary']) ??
-        Theme.of(context).colorScheme.onSurface;
+    final themeSurface = _cssColor(rawThemeSurface);
+    final stateBg = _cssColor(rawStateBg);
+    // When dark mode is active on an older schema that lacks `statesDark`,
+    // prefer a dark `themes.presets.dark.surfaceOffline` over a baked white
+    // `states.offline.background`.
+    final background = (isDark && !online && darkStates == null &&
+            themeSurface != null &&
+            themeSurface.computeLuminance() < 0.5)
+        ? themeSurface
+        : (stateBg ?? themeSurface);
+
+    Gradient? cardGradient = _gradient(rawStateGrad) ??
+        _gradient(rawStateBg) ??
+        _gradient(rawThemeSurface);
+    final bool applyDarkOnlineGreenWash =
+        isDark && online && cardGradient == null && !_isGreenColor(background);
+    if (applyDarkOnlineGreenWash) {
+      cardGradient = const RadialGradient(
+        center: Alignment(-0.25, -0.85),
+        radius: 1.35,
+        colors: <Color>[
+          Color(0xFF395B27),
+          Color(0xFF22351A),
+          Color(0xFF121513),
+        ],
+        stops: <double>[0.0, 0.50, 1.0],
+      );
+    }
+
+    final Border? cardBorder = _border(stateStyle['border']) ??
+        (applyDarkOnlineGreenWash
+            ? Border.all(
+                color: const Color.fromRGBO(163, 230, 53, 0.22),
+                width: 1.0,
+              )
+            : null);
+
+    final themeFg = _cssColor(
+      state.theme[online ? 'textOnDark' : 'textPrimary'],
+    );
+    final stateFg = _cssColor(stateStyle['color']);
+    final foreground = (isDark && !online && darkStates == null &&
+            themeFg != null &&
+            themeFg.computeLuminance() >= 0.5)
+        ? themeFg
+        : (stateFg ?? themeFg ?? Theme.of(context).colorScheme.onSurface);
 
     final zones = card['zones'];
     final fieldMap = _map(card['fields']);
@@ -1289,9 +1983,10 @@ class IotSduiRenderer {
           : BoxConstraints(minHeight: minHeight),
       padding: padding,
       decoration: BoxDecoration(
-        color: background,
+        color: cardGradient == null ? background : null,
+        gradient: cardGradient,
         borderRadius: radius == null ? null : BorderRadius.circular(radius),
-        border: _border(stateStyle['border']),
+        border: cardBorder,
         boxShadow: _boxShadowList(stateStyle['shadow']),
       ),
       child: Column(
@@ -1523,7 +2218,12 @@ class IotSduiRenderer {
           stateStyle: stateStyle,
         );
       case 'svg':
-        return _buildSvgField(context, field: field, online: online);
+        return _buildSvgField(
+          context,
+          field: field,
+          online: online,
+          foreground: foreground,
+        );
       case 'deviceIcon':
         return _buildDeviceIconField(
           context,
@@ -1610,8 +2310,13 @@ class IotSduiRenderer {
     final radius = _number(field['borderRadius']);
     final fit = _boxFit(field['objectFit']?.toString());
 
+    final isDark = _isDarkMode(context);
     final container = _map(field['container']);
-    final containerState = _map(container?[online ? 'online' : 'offline']);
+    final containerState = _resolveContainerState(
+      container,
+      online: online,
+      isDark: isDark,
+    );
 
     final containerWidth = _number(container?['width']) ?? width;
     final containerHeight = _number(container?['height']) ?? height;
@@ -1825,15 +2530,26 @@ class IotSduiRenderer {
       );
     }
     if (container != null) {
+      final rawBg = _cssColor(containerState?['background']);
+      final useDarkFallback = isDark &&
+          !online &&
+          id != 'brandLogo' &&
+          container['offlineDark'] == null &&
+          rawBg != null &&
+          rawBg.computeLuminance() > 0.7;
       result = Container(
         width: containerWidth,
         height: containerHeight,
         decoration: BoxDecoration(
-          color: _cssColor(containerState?['background']),
+          color: useDarkFallback
+              ? Colors.white.withValues(alpha: 0.08)
+              : rawBg,
           borderRadius: containerRadius == null
               ? null
               : BorderRadius.circular(containerRadius),
-          border: _border(containerState?['border']),
+          border: useDarkFallback
+              ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+              : _border(containerState?['border']),
         ),
         child: result,
       );
@@ -1874,12 +2590,23 @@ class IotSduiRenderer {
     BuildContext context, {
     required Map<String, dynamic> field,
     required bool online,
+    required Color foreground,
   }) {
+    final isDark = _isDarkMode(context);
     final size = _number(field['containerSize']);
     final iconSize = _number(field['iconSize']);
-    final color =
-        _cssColor(field[online ? 'colorOnline' : 'colorOffline']) ??
-        Theme.of(context).colorScheme.onSurface;
+    final explicitColor = _cssColor(
+      isDark && !online
+          ? (field['colorOfflineDark'] ?? field['colorOffline'])
+          : field[online ? 'colorOnline' : 'colorOffline'],
+    );
+    final color = (isDark &&
+            !online &&
+            field['colorOfflineDark'] == null &&
+            explicitColor != null &&
+            explicitColor.computeLuminance() < 0.35)
+        ? foreground
+        : (explicitColor ?? foreground);
     final opacity = _number(field[online ? 'opacityOnline' : 'opacityOffline']);
 
     return SizedBox(
@@ -1929,11 +2656,21 @@ class IotSduiRenderer {
 
     final container = _map(field['container']);
     if (container != null) {
+      final isDark = _isDarkMode(context);
       final containerWidth = _number(container['width']);
       final containerHeight = _number(container['height']);
       final containerRadius = _number(container['borderRadius']);
-      final containerState = _map(container[online ? 'online' : 'offline']);
-      final bg = containerState?['background'] ?? container['background'];
+      final containerState = _resolveContainerState(
+        container,
+        online: online,
+        isDark: isDark,
+      );
+      final rawBg = _cssColor(containerState?['background'] ?? container['background']);
+      final useDarkFallback = isDark &&
+          !online &&
+          container['offlineDark'] == null &&
+          rawBg != null &&
+          rawBg.computeLuminance() > 0.7;
       final border = containerState?['border'] ?? container['border'];
 
       icon = Container(
@@ -1941,11 +2678,13 @@ class IotSduiRenderer {
         height: containerHeight,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _cssColor(bg),
+          color: useDarkFallback ? Colors.white.withValues(alpha: 0.08) : rawBg,
           borderRadius: containerRadius == null
               ? null
               : BorderRadius.circular(containerRadius),
-          border: _border(border),
+          border: useDarkFallback
+              ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+              : _border(border),
         ),
         child: icon,
       );
@@ -1981,11 +2720,21 @@ class IotSduiRenderer {
 
     final container = _map(field['container']);
     if (container != null) {
+      final isDark = _isDarkMode(context);
       final containerWidth = _number(container['width']);
       final containerHeight = _number(container['height']);
       final containerRadius = _number(container['borderRadius']);
-      final containerState = _map(container[online ? 'online' : 'offline']);
-      final bg = containerState?['background'] ?? container['background'];
+      final containerState = _resolveContainerState(
+        container,
+        online: online,
+        isDark: isDark,
+      );
+      final rawBg = _cssColor(containerState?['background'] ?? container['background']);
+      final useDarkFallback = isDark &&
+          !online &&
+          container['offlineDark'] == null &&
+          rawBg != null &&
+          rawBg.computeLuminance() > 0.7;
       final border = containerState?['border'] ?? container['border'];
 
       icon = Container(
@@ -1993,11 +2742,13 @@ class IotSduiRenderer {
         height: containerHeight,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _cssColor(bg),
+          color: useDarkFallback ? Colors.white.withValues(alpha: 0.08) : rawBg,
           borderRadius: containerRadius == null
               ? null
               : BorderRadius.circular(containerRadius),
-          border: _border(border),
+          border: useDarkFallback
+              ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+              : _border(border),
         ),
         child: icon,
       );
@@ -2273,10 +3024,22 @@ class IotSduiRenderer {
 
     final merged = <String, dynamic>{...base, if (inline != null) ...inline};
 
-    dynamic colorValue = merged['color'];
+    final isDark = _isDarkMode(context);
+    dynamic colorValue = isDark
+        ? (merged['colorDark'] ?? merged['color'])
+        : (merged['colorLight'] ?? merged['color']);
     if (online != null) {
-      colorValue =
-          merged[online ? 'colorOnline' : 'colorOffline'] ?? colorValue;
+      if (online) {
+        colorValue =
+            (isDark ? merged['colorOnlineDark'] : null) ??
+            merged['colorOnline'] ??
+            colorValue;
+      } else {
+        colorValue =
+            (isDark ? merged['colorOfflineDark'] : null) ??
+            merged['colorOffline'] ??
+            colorValue;
+      }
     }
 
     return TextStyle(
@@ -2290,6 +3053,36 @@ class IotSduiRenderer {
       letterSpacing: _number(merged['letterSpacing']),
       fontFamily: _fontFamily(state.theme['fontFamily']),
     );
+  }
+
+  bool _isDarkMode(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark ||
+        ThemeController.instance.isDark(context);
+  }
+
+  Map<String, dynamic>? _resolveContainerState(
+    Map<String, dynamic>? container, {
+    required bool online,
+    required bool isDark,
+  }) {
+    if (container == null) return null;
+    if (isDark) {
+      final darkState = _map(container[online ? 'onlineDark' : 'offlineDark']);
+      if (darkState != null) return darkState;
+    }
+    return _map(container[online ? 'online' : 'offline']);
+  }
+
+  /// In dark mode, drop a schema-baked (light-mode) text color so the text
+  /// falls back to the app theme's onSurface and stays visible. The header
+  /// title ships a hardcoded light-mode color and carries no dark variant.
+  Map<String, dynamic>? _darkSafeInline(
+    BuildContext context,
+    Map<String, dynamic>? inline,
+  ) {
+    if (inline == null || !inline.containsKey('color')) return inline;
+    if (Theme.of(context).brightness != Brightness.dark) return inline;
+    return Map<String, dynamic>.from(inline)..remove('color');
   }
 
   int? _lineClamp(Map<String, dynamic> field) {
@@ -2438,33 +3231,206 @@ class IotSduiRenderer {
     return null;
   }
 
-  LinearGradient? _gradient(String? raw) {
-    if (raw == null || !raw.startsWith('linear-gradient(')) return null;
+  bool _isGreenColor(Color? color) {
+    if (color == null) return false;
+    final r = (color.r * 255.0).round();
+    final g = (color.g * 255.0).round();
+    final b = (color.b * 255.0).round();
+    return g > r + 12 && g > b + 12;
+  }
 
-    final inner = raw
-        .substring('linear-gradient('.length, raw.length - 1)
-        .split(',')
-        .map((e) => e.trim())
-        .toList();
+  Gradient? _gradient(String? raw) {
+    final text = raw?.trim();
+    if (text == null || text.isEmpty) return null;
 
-    if (inner.length < 3) return null;
+    if (text.startsWith('linear-gradient(') && text.endsWith(')')) {
+      final inner = _splitTopLevelArgs(
+        text.substring('linear-gradient('.length, text.length - 1),
+      );
+      if (inner.length < 2) return null;
 
-    final angle = double.tryParse(inner.first.replaceAll('deg', '')) ?? 180.0;
-    final colors = inner
-        .skip(1)
-        .map(_cssColor)
-        .whereType<Color>()
-        .toList(growable: false);
-    if (colors.length < 2) return null;
+      var startIndex = 0;
+      double angle = 180.0;
+      final first = inner.first.trim().toLowerCase();
+      final parsedAngle = _parseLinearAngle(first);
+      if (parsedAngle != null) {
+        angle = parsedAngle;
+        startIndex = 1;
+      }
 
-    final radians = angle * math.pi / 180.0;
-    final dx = math.sin(radians);
-    final dy = -math.cos(radians);
+      final stops = _parseGradientStops(inner.skip(startIndex));
+      if (stops.colors.length < 2) return null;
 
-    return LinearGradient(
-      begin: Alignment(-dx, -dy),
-      end: Alignment(dx, dy),
+      final radians = angle * math.pi / 180.0;
+      final dx = math.sin(radians);
+      final dy = -math.cos(radians);
+
+      return LinearGradient(
+        begin: Alignment(-dx, -dy),
+        end: Alignment(dx, dy),
+        colors: stops.colors,
+        stops: stops.stops,
+      );
+    }
+
+    if (text.startsWith('radial-gradient(') && text.endsWith(')')) {
+      final inner = _splitTopLevelArgs(
+        text.substring('radial-gradient('.length, text.length - 1),
+      );
+      if (inner.length < 2) return null;
+
+      var startIndex = 0;
+      var center = Alignment.center;
+      final first = inner.first.trim().toLowerCase();
+      if (_cssColor(_stripStopPercent(first)) == null) {
+        center = _parseRadialCenter(first);
+        startIndex = 1;
+      }
+
+      final stops = _parseGradientStops(inner.skip(startIndex));
+      if (stops.colors.length < 2) return null;
+
+      return RadialGradient(
+        center: center,
+        radius: 1.15,
+        colors: stops.colors,
+        stops: stops.stops,
+      );
+    }
+
+    return null;
+  }
+
+  List<String> _splitTopLevelArgs(String input) {
+    final result = <String>[];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < input.length; i++) {
+      final ch = input[i];
+      if (ch == '(') {
+        depth++;
+      } else if (ch == ')') {
+        if (depth > 0) depth--;
+      } else if (ch == ',' && depth == 0) {
+        final piece = input.substring(start, i).trim();
+        if (piece.isNotEmpty) result.add(piece);
+        start = i + 1;
+      }
+    }
+    final tail = input.substring(start).trim();
+    if (tail.isNotEmpty) result.add(tail);
+    return result;
+  }
+
+  double? _parseLinearAngle(String token) {
+    if (token.endsWith('deg')) {
+      return double.tryParse(token.substring(0, token.length - 3).trim());
+    }
+    switch (token) {
+      case 'to top':
+        return 0.0;
+      case 'to top right':
+      case 'to right top':
+        return 45.0;
+      case 'to right':
+        return 90.0;
+      case 'to bottom right':
+      case 'to right bottom':
+        return 135.0;
+      case 'to bottom':
+        return 180.0;
+      case 'to bottom left':
+      case 'to left bottom':
+        return 225.0;
+      case 'to left':
+        return 270.0;
+      case 'to top left':
+      case 'to left top':
+        return 315.0;
+      default:
+        return null;
+    }
+  }
+
+  Alignment _parseRadialCenter(String descriptor) {
+    final atMatch = RegExp(r'\bat\s+(.+)$').firstMatch(descriptor);
+    if (atMatch == null) return Alignment.center;
+    final tokens = atMatch.group(1)!.trim().split(RegExp(r'\s+'));
+    if (tokens.isEmpty) return Alignment.center;
+
+    double? parseAxis(String raw, {required bool isHorizontal}) {
+      if (raw.endsWith('%')) {
+        final pct = double.tryParse(raw.substring(0, raw.length - 1));
+        if (pct != null) return ((pct / 100.0) * 2.0 - 1.0).clamp(-1.0, 1.0);
+      }
+      switch (raw) {
+        case 'left':
+          return isHorizontal ? -1.0 : null;
+        case 'right':
+          return isHorizontal ? 1.0 : null;
+        case 'top':
+          return isHorizontal ? null : -1.0;
+        case 'bottom':
+          return isHorizontal ? null : 1.0;
+        case 'center':
+          return 0.0;
+        default:
+          return null;
+      }
+    }
+
+    var x = 0.0;
+    var y = 0.0;
+    for (final tok in tokens) {
+      if (tok == 'left' || tok == 'right') {
+        x = parseAxis(tok, isHorizontal: true) ?? x;
+      } else if (tok == 'top' || tok == 'bottom') {
+        y = parseAxis(tok, isHorizontal: false) ?? y;
+      } else if (tokens.length == 1) {
+        x = parseAxis(tok, isHorizontal: true) ?? x;
+      } else if (tok == tokens.first) {
+        x = parseAxis(tok, isHorizontal: true) ?? x;
+      } else {
+        y = parseAxis(tok, isHorizontal: false) ?? y;
+      }
+    }
+    return Alignment(x, y);
+  }
+
+  String _stripStopPercent(String token) {
+    return token
+        .replaceFirst(RegExp(r'\s+\d+(?:\.\d+)?%\s*$'), '')
+        .trim();
+  }
+
+  ({List<Color> colors, List<double>? stops}) _parseGradientStops(
+    Iterable<String> parts,
+  ) {
+    final colors = <Color>[];
+    final parsedStops = <double?>[];
+    for (final part in parts) {
+      final percentMatch =
+          RegExp(r'\s+(\d+(?:\.\d+)?)%\s*$').firstMatch(part.trim());
+      final colorText = percentMatch == null
+          ? part.trim()
+          : part.trim().substring(0, percentMatch.start).trim();
+      final color = _cssColor(colorText);
+      if (color == null) continue;
+      colors.add(color);
+      parsedStops.add(
+        percentMatch == null
+            ? null
+            : (double.parse(percentMatch.group(1)!) / 100.0)
+                .clamp(0.0, 1.0)
+                .toDouble(),
+      );
+    }
+
+    final hasAllStops =
+        colors.length >= 2 && parsedStops.every((s) => s != null);
+    return (
       colors: colors,
+      stops: hasAllStops ? parsedStops.cast<double>() : null,
     );
   }
 
@@ -2473,7 +3439,7 @@ class IotSduiRenderer {
     if (text == null || text.isEmpty) return null;
 
     final match = RegExp(
-      r'(\d+(?:\.\d+)?)px\s+\w+\s+(#[0-9a-fA-F]{3,8})',
+      r'(\d+(?:\.\d+)?)px\s+\w+\s+(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))',
     ).firstMatch(text);
     if (match == null) return null;
 

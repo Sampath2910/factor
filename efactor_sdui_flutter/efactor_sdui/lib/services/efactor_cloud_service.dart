@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../wifi_sdui/wifi_native_service.dart';
 import 'schema_invalidation_event.dart';
+import 'json_http.dart';
 
 enum EfactorCloudUiStatus { idle, connected, error }
 
@@ -207,8 +208,7 @@ class EfactorCloudService {
     _logsConfigured = true;
     EfactorProvisioning.logLevel = EfLogLevel.debug;
     EfactorProvisioning.onLog = (record) {
-      // ignore: avoid_print
-      print('[EfLog][${record.tag}] ${record.message}');
+      logDebug('[EfLog][${record.tag}] ${record.message}');
     };
   }
 
@@ -225,8 +225,7 @@ class EfactorCloudService {
           case EfCloudEventType.connected:
             _setCloudConnected(true);
             cloudStatusText.value = 'connected';
-            // ignore: avoid_print
-            print('[EfactorCloud] CLOUD_EVENT=connected (WebSocket open)');
+            logDebug('[EfactorCloud] CLOUD_EVENT=connected (WebSocket open)');
             // Automatically query node statuses immediately upon connection,
             // matching the behavior in efactor_aar_test.
             unawaited(_autoQueryOnConnect());
@@ -234,14 +233,12 @@ class EfactorCloudService {
           case EfCloudEventType.disconnected:
             _setCloudConnected(false);
             cloudStatusText.value = 'disconnected';
-            // ignore: avoid_print
-            print('[EfactorCloud] CLOUD_EVENT=disconnected');
+            logDebug('[EfactorCloud] CLOUD_EVENT=disconnected');
             return;
           case EfCloudEventType.error:
             _setCloudConnected(false, error: true);
             cloudStatusText.value = 'error: ${event.message ?? ""}';
-            // ignore: avoid_print
-            print('[EfactorCloud] CLOUD_EVENT=error: ${event.message ?? ""}');
+            logDebug('[EfactorCloud] CLOUD_EVENT=error: ${event.message ?? ""}');
             return;
           case EfCloudEventType.message:
             _handleCloudMessage(event.message);
@@ -251,8 +248,7 @@ class EfactorCloudService {
       onError: (Object error, StackTrace stackTrace) {
         _setCloudConnected(false, error: true);
         cloudStatusText.value = 'error: $error';
-        // ignore: avoid_print
-        print('[EfactorCloud] CLOUD_STREAM_ERROR=$error');
+        logDebug('[EfactorCloud] CLOUD_STREAM_ERROR=$error');
       },
     );
   }
@@ -366,8 +362,7 @@ class EfactorCloudService {
     final raw = rawMessage?.trim();
     if (raw == null || raw.isEmpty) return;
 
-    // ignore: avoid_print
-    print('[EfactorCloud][WS_RECV] $raw');
+    logDebug('[EfactorCloud][WS_RECV] $raw');
 
     if (!_rawMessagesController.isClosed) {
       _rawMessagesController.add(raw);

@@ -79,6 +79,13 @@ Future<void> main() async {
       initialAuthSchema = schema;
       initialAuthState = AuthState(schema);
       await initialAuthState.restoreSession();
+      if (initialAuthState.isAuthenticated) {
+        try {
+          await LocationStartupGate.prewarm().timeout(
+            const Duration(seconds: 2),
+          );
+        } catch (_) {}
+      }
     } catch (e) {
       debugPrint('[Main] Startup prewarm error: $e');
     }

@@ -111,9 +111,32 @@ class AppState extends ChangeNotifier {
   final Map<String, DateTime> _locallyChangedAt = <String, DateTime>{};
   static const Duration _localEchoWindow = Duration(seconds: 12);
 
+  // Tracks textField bindings explicitly edited or cleared by the user so empty
+  // values (`""`) stay empty rather than reverting to `"0000"`/frame defaults,
+  // and unsent drafts (before pressing sendButton) survive background polls.
+  final Set<String> _userEditedTextBindings = <String>{};
+  final Set<String> _unsentTextDraftBindings = <String>{};
+
+  static String _canonicalParameterBindingKey(String binding) {
+    if (binding.startsWith('device.parameters.') ||
+        binding.startsWith('state.parameters.') ||
+        binding.startsWith('parameters.')) {
+      return 'device.parameters.${parameterKeyForBinding(binding)}';
+    }
+    return binding;
+  }
+
+  /// True when the user has explicitly typed into or cleared [binding] in an
+  /// editable text field during this session.
+  bool isUserEditedTextBinding(String binding) {
+    if (binding.isEmpty) return false;
+    return _userEditedTextBindings.contains(_canonicalParameterBindingKey(binding));
+  }
+
   bool _shouldKeepLocalValue(String parameterKey) {
     final binding = 'device.parameters.$parameterKey';
     if (_pendingBindings.contains(binding)) return true;
+    if (_unsentTextDraftBindings.contains(binding)) return true;
 
     final changedAt = _locallyChangedAt[binding];
     if (changedAt == null) return false;
@@ -1227,8 +1250,7 @@ class AppState extends ChangeNotifier {
 
   void _logRemoteSync(String message) {
     if (!_verboseRemoteSync) return;
-    // ignore: avoid_print
-    print(message);
+    logDebug(message);
   }
 
   /// Attempts to apply a live parameter against current parameters, declared
@@ -2130,6 +2152,7 @@ class AppState extends ChangeNotifier {
       for (final entry in parameters.entries) {
         final key = entry.key.toString().trim();
         if (key.isEmpty) continue;
+        if (_shouldKeepLocalValue(key)) continue;
 
         final incomingValue = entry.value is Map &&
                 (entry.value as Map).containsKey('value')
@@ -2769,6 +2792,12 @@ class AppState extends ChangeNotifier {
       if (_isConsolePlaceholder(resolved, control)) return '';
       return resolved;
     }
+    final binding = control['binding']?.toString() ?? '';
+    if (binding.isNotEmpty &&
+        isUserEditedTextBinding(binding) &&
+        resolved.trim().isEmpty) {
+      return '';
+    }
     // Never return field['default_name'] as the displayed text inside the box.
     // If the reading is an unset placeholder or frame field name, prefer the frame's
     // default reading (asperui_value / value) if present, or non-placeholder declared values,
@@ -2820,6 +2849,10 @@ class AppState extends ChangeNotifier {
   /// rejects for this binding must never take down the cloud message stream.
   bool _applyRemoteBinding(String binding, dynamic value) {
     final key = parameterKeyForBinding(binding);
+    final canonical = _canonicalParameterBindingKey(binding);
+    if (_unsentTextDraftBindings.contains(canonical)) {
+      return true;
+    }
     if (_keyIsLogGate(key)) {
       final text = value?.toString().trim() ?? '';
       final isToggle = value is bool ||
@@ -3031,6 +3064,52 @@ class AppState extends ChangeNotifier {
       control,
       _resolveCanonicalDeviceConfigFrame(control),
     );
+  }
+
+  /// Records an in-place edit or clear (`""`) inside an editable `textField`.
+  ///
+  /// When [dispatch] is false (for example, fields paired with a `sendButton`),
+  /// the value is retained as a local draft without dispatching partial
+  /// keystrokes or snapping a cleared input back to schema defaults.
+  void updateTextFieldDraft(
+    String binding,
+    String text, {
+    bool dispatch = true,
+  }) {
+    final canonical = _canonicalParameterBindingKey(binding);
+    _userEditedTextBindings.add(canonical);
+    if (!dispatch) {
+      _unsentTextDraftBindings.add(canonical);
+    }
+
+    if (binding.startsWith('device.parameters.') ||
+        binding.startsWith('state.parameters.') ||
+        binding.startsWith('parameters.')) {
+      final key = parameterKeyForBinding(binding);
+      final useRawDraft = !dispatch || text.trim().isEmpty;
+      if (useRawDraft) {
+        if (dispatch && !_isBindingWritable(binding)) {
+          logDebug(
+            '[DEVICE ACCESS] blocked write to read-only binding=$binding',
+          );
+          return;
+        }
+        final same = _parameters[key] == text;
+        _locallyChangedAt['device.parameters.$key'] = DateTime.now();
+        if (!same) {
+          _parameters[key] = text;
+          _notifyParameterChanged(key, originBinding: binding);
+          logDebug('[SDUI] draft $binding = $text');
+          _scheduleParameterPersist();
+        }
+        if (dispatch && _isValidValue(binding, text, throwOnError: false)) {
+          _scheduleControlAction(binding);
+        }
+        return;
+      }
+    }
+
+    setBinding(binding, text, dispatch: dispatch);
   }
 
   /// Updates local state immediately and schedules the control's declared
@@ -5431,6 +5510,40 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Shows a brief success toast in the nearest [ScaffoldMessenger].
+  void _showCommandSuccess(String message) {
+    final messengerState = _messengerKey?.currentState;
+    if (messengerState == null) return;
+    final scheme = Theme.of(messengerState.context).colorScheme;
+    messengerState.hideCurrentSnackBar();
+    messengerState.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: scheme.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        content: Row(
+          children: [
+            Icon(Icons.check_circle_outline, color: scheme.onPrimary, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Rolls back a binding to its previous value after a failed command.
   void _rollbackBinding(String binding, dynamic previous) {
     if (!binding.startsWith('device.parameters.')) return;
@@ -5457,6 +5570,9 @@ class AppState extends ChangeNotifier {
     }
 
     final value = resolveBinding(binding);
+    final canonical = _canonicalParameterBindingKey(binding);
+    _unsentTextDraftBindings.remove(canonical);
+    _locallyChangedAt[canonical] = DateTime.now();
     final hadOptimisticPrevious = _optimisticPrevious.containsKey(binding);
     final previous = _optimisticPrevious.remove(binding);
     final isAccordionToggle = AppState.frameRevealsResponseRows(control) ||
@@ -5494,6 +5610,15 @@ class AppState extends ChangeNotifier {
           '[DEVICE RESULT] control=${control['id']} binding=$binding '
           'status=${result.status} response=${result.responseBody ?? result.rawResponse ?? "<none>"}',
         );
+        // Confirm a Send Data (writable text field) dispatch to the user.
+        // Gated to textfield + non-accordion so switches/sliders/accordions
+        // don't spam a toast.
+        final isTextSend =
+            (control['componentType']?.toString().toLowerCase() ?? '') ==
+                'textfield';
+        if (isTextSend && !isAccordionToggle) {
+          _showCommandSuccess('Data sent');
+        }
       }
     } finally {
       _pendingBindings.remove(binding);

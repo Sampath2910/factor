@@ -275,19 +275,206 @@ String notificationTapDedupKey(Map<String, dynamic> data) {
   return [fcm, conv, msg, action].where((s) => s.isNotEmpty).join('|');
 }
 
-/// Checks whether an FCM push payload represents a Professional Space (GRID) event.
-bool isProfessionalSpacePush(Map<String, dynamic> data) {
-  if (GridChatMessage.isGridChatMessage(data)) return false;
+/// Notification category for Professional Space / GRID payloads.
+enum ProfessionalSpaceNotificationKind { dm, team, activity }
+
+/// Resolved presentation and deep-link contract for a Professional Space push.
+class ProfessionalSpaceNotificationSpec {
+  const ProfessionalSpaceNotificationSpec({
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.subText,
+    required this.targetUrl,
+    required this.tag,
+    required this.notificationId,
+    required this.payloadMap,
+  });
+
+  final ProfessionalSpaceNotificationKind kind;
+  final String title;
+  final String body;
+  final String? subText;
+  final String targetUrl;
+  final String tag;
+  final int notificationId;
+  final Map<String, dynamic> payloadMap;
+}
+
+/// Classifies an FCM payload as Professional Space DM, GRID Team, or generic
+/// Professional Space activity, prioritizing explicit `source`/`destination`
+/// markers before generic fallbacks.
+ProfessionalSpaceNotificationKind? classifyProfessionalSpaceNotification(
+  Map<String, dynamic> data,
+) {
+  final source = (data['source'] ?? '').toString().trim().toLowerCase();
+  final destination =
+      (data['destination'] ?? '').toString().trim().toLowerCase();
+
+  for (final marker in <String>[source, destination]) {
+    if (marker == 'grid_dm' || marker == 'professional_dm') {
+      return ProfessionalSpaceNotificationKind.dm;
+    }
+    if (marker == 'grid_team' || marker == 'team') {
+      return ProfessionalSpaceNotificationKind.team;
+    }
+  }
+
+  if (GridChatMessage.isGridChatMessage(data)) return null;
+
   final type = (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
-  if (type == 'PROFESSIONAL_SPACE_EVENT') return true;
+  if (type == 'PROFESSIONAL_SPACE_EVENT') {
+    return ProfessionalSpaceNotificationKind.activity;
+  }
   final channel = (data['channel'] ?? '').toString().toLowerCase();
-  if (channel == 'grid_activity') return true;
+  if (channel == 'grid_activity') {
+    return ProfessionalSpaceNotificationKind.activity;
+  }
   final targetUrl =
       (data['target_url'] ?? data['targetUrl'] ?? '').toString().trim();
   if (targetUrl.contains('/grid') && !targetUrl.contains('/grid-chat')) {
-    return true;
+    return ProfessionalSpaceNotificationKind.activity;
   }
-  return false;
+  return null;
+}
+
+/// Checks whether an FCM push payload represents a Professional Space (GRID) event.
+bool isProfessionalSpacePush(Map<String, dynamic> data) =>
+    classifyProfessionalSpaceNotification(data) != null;
+
+/// Normalizes and validates a Professional Space notification `target_url`.
+/// Returns an empty string when no valid `efactor.tech` URL is present.
+String resolveProfessionalSpaceTargetUrl(Map<String, dynamic> data) {
+  final normalized = Map<String, dynamic>.from(data);
+  normalizeRelativeNotificationUrls(normalized);
+  final raw = (normalized['target_url'] ??
+          normalized['targetUrl'] ??
+          normalized['url'] ??
+          '')
+      .toString()
+      .trim();
+  if (raw.isEmpty || !isSafeEfactorUrl(raw)) {
+    return '';
+  }
+  return raw;
+}
+
+/// Builds the notification display metadata, safe deep link, and tag for a
+/// Professional Space / Team / DM payload.
+ProfessionalSpaceNotificationSpec buildProfessionalSpaceNotificationSpec(
+  Map<String, dynamic> data, {
+  RemoteNotification? notification,
+}) {
+  final normalized = Map<String, dynamic>.from(data);
+  normalizeRelativeNotificationUrls(normalized);
+
+  final kind = classifyProfessionalSpaceNotification(normalized) ??
+      ProfessionalSpaceNotificationKind.activity;
+  final rawTitle = (notification?.title ??
+          normalized['title'] ??
+          normalized['actor_name'] ??
+          'Professional Space')
+      .toString()
+      .trim();
+  final title = rawTitle.isNotEmpty ? rawTitle : 'Professional Space';
+  final body = (notification?.body ??
+          normalized['body'] ??
+          normalized['text'] ??
+          normalized['message'] ??
+          '')
+      .toString()
+      .trim();
+
+  final rawDestinationLabel =
+      (normalized['destination_label'] ?? '').toString().trim();
+  final subText = rawDestinationLabel.isNotEmpty ? rawDestinationLabel : null;
+
+  final targetUrl = resolveProfessionalSpaceTargetUrl(normalized);
+
+  final explicitTag = (normalized['tag'] ?? '').toString().trim();
+  final String tag;
+  if (explicitTag.isNotEmpty) {
+    tag = explicitTag;
+  } else if (kind == ProfessionalSpaceNotificationKind.dm) {
+    final convId =
+        (normalized['conversation_id'] ?? normalized['conversationId'] ?? '')
+            .toString()
+            .trim();
+    tag = convId.isNotEmpty ? 'grid_dm_$convId' : 'grid_dm';
+  } else if (kind == ProfessionalSpaceNotificationKind.team) {
+    final teamId = (normalized['team_id'] ??
+            normalized['workspace_id'] ??
+            normalized['workspaceId'] ??
+            '')
+        .toString()
+        .trim();
+    final channelId =
+        (normalized['channel_id'] ?? normalized['channelId'] ?? '')
+            .toString()
+            .trim();
+    final senderId =
+        (normalized['sender_id'] ?? normalized['senderId'] ?? '')
+            .toString()
+            .trim();
+    final parts = <String>[
+      if (teamId.isNotEmpty) teamId,
+      if (channelId.isNotEmpty) channelId,
+      if (senderId.isNotEmpty) senderId,
+    ];
+    tag = parts.isNotEmpty ? 'grid_team_${parts.join('_')}' : 'grid_team';
+  } else {
+    final postId =
+        (normalized['post_id'] ?? normalized['postId'] ?? '').toString().trim();
+    tag = postId.isNotEmpty ? 'grid_post_$postId' : 'grid_activity';
+  }
+
+  final payloadMap = <String, dynamic>{
+    ...normalized,
+    if ((normalized['type'] ?? '').toString().trim().isEmpty)
+      'type': 'PROFESSIONAL_SPACE_EVENT',
+    'target_url': targetUrl,
+    'targetUrl': targetUrl,
+    'url': targetUrl,
+    'tag': tag,
+  };
+
+  return ProfessionalSpaceNotificationSpec(
+    kind: kind,
+    title: title,
+    body: body,
+    subText: subText,
+    targetUrl: targetUrl,
+    tag: tag,
+    notificationId: tag.hashCode.abs(),
+    payloadMap: payloadMap,
+  );
+}
+
+/// Routes a tapped Professional Space / Team / DM notification payload through
+/// `isSafeEfactorUrl()` validation. Returns `true` when the payload belonged to
+/// Professional Space (even if rejected due to an unsafe URL) so it never falls
+/// through into Circle Connect chat routing.
+Future<bool> routeProfessionalSpaceNotificationTap(
+  Map<String, dynamic> data, {
+  Future<bool> Function(String url)? loadTargetUrl,
+}) async {
+  final normalized = Map<String, dynamic>.from(data);
+  normalizeRelativeNotificationUrls(normalized);
+
+  final type =
+      (normalized['type'] ?? normalized['event'] ?? '').toString().toUpperCase();
+  final isProfSpace =
+      type == 'PROFESSIONAL_SPACE_EVENT' || isProfessionalSpacePush(normalized);
+  if (!isProfSpace) {
+    return false;
+  }
+
+  final effectiveUrl = resolveProfessionalSpaceTargetUrl(normalized);
+  if (effectiveUrl.isNotEmpty) {
+    final loader = loadTargetUrl ?? GridInAppWebViewPage.loadTargetUrl;
+    unawaited(loader(effectiveUrl));
+  }
+  return true;
 }
 
 /// Darwin notification categories providing interactive action buttons on iOS
@@ -593,7 +780,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final targetUrl =
       (data['url'] ?? data['target_url'] ?? data['targetUrl'])?.toString();
 
-  final isMessagePush = convId.isNotEmpty &&
+  final isProfSpace = isProfessionalSpacePush(data);
+  final isMessagePush = !isProfSpace &&
+      convId.isNotEmpty &&
       msgId.isNotEmpty &&
       (GridChatMessage.isGridChatMessage(data) ||
           type == 'NEW_MESSAGE' ||
@@ -611,8 +800,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       : null;
 
   // Explicit, un-swallowable terminal diagnostic banner
-  // ignore: avoid_print
-  print('''
+  logDebug('''
 ========================================================================
 [FCM_DEBUG] >>> BACKGROUND FCM MESSAGE ARRIVED ON ANDROID! <<<
 Message ID: ${message.messageId}
@@ -687,7 +875,7 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
     }
   }());
 
-  if (isMessagePush || GridChatMessage.isGridChatMessage(data)) {
+  if (!isProfSpace && (isMessagePush || GridChatMessage.isGridChatMessage(data))) {
     // 2. Present notification locally without waiting for HTTP
     await GridChatMessageNotifications.instance.present(
       plugin,
@@ -699,19 +887,16 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
     if (deliveryFuture != null) {
       try {
         final ok = await deliveryFuture;
-        // ignore: avoid_print
-        print('[FCM_DEBUG] Background sendDelivered completed: success=$ok');
+        logDebug('[FCM_DEBUG] Background sendDelivered completed: success=$ok');
       } catch (e) {
-        // ignore: avoid_print
-        print('[FCM_DEBUG] Background sendDelivered error: $e');
+        logDebug('[FCM_DEBUG] Background sendDelivered error: $e');
       }
     }
     return;
   }
 
   if (type == 'ACTIVITY') {
-    // ignore: avoid_print
-    print(
+    logDebug(
       '[FCM_DEBUG] ACTIVITY push received in background; rendering notification: $data',
     );
     await showActivityNotificationOnPlugin(plugin, data);
@@ -723,16 +908,14 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
       // Professional Space (GRID) visible block: Android/iOS OS system notification tray
       // automatically displays the notification using the notification block.
       // Do NOT build a duplicate notification in onBackgroundMessage.
-      // ignore: avoid_print
-      print(
+      logDebug(
         '[FCM_DEBUG] Professional Space push has system notification block; OS tray handles display.',
       );
       return;
     }
     // Option B: Server sent data-only message (message.notification == null).
     // The app builds the ONE visible GRID notification itself.
-    // ignore: avoid_print
-    print(
+    logDebug(
       '[FCM_DEBUG] Professional Space data-only push received in background; rendering single GRID notification: $data',
     );
     await showProfessionalSpaceNotification(plugin, data: data);
@@ -746,8 +929,7 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
   // If endTypes contains type: stop the ring, cancel notification for this call_id,
   // and show "Missed call" only for MISSED_CALL.
   if (CallLifecycleTracker.kEndCallTypes.contains(type)) {
-    // ignore: avoid_print
-    print(
+    logDebug(
         '[FCM_DEBUG] End call event ($type) received in background for callId: $callId');
     if (callId.isNotEmpty) {
       await CallLifecycleTracker.markCallFinished(callId);
@@ -771,23 +953,20 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
     // A2. Never ring again for a call that's already over.
     if (callId.isNotEmpty &&
         await CallLifecycleTracker.isCallFinished(callId)) {
-      // ignore: avoid_print
-      print(
+      logDebug(
           '[FCM_DEBUG] Suppressing background incoming call: callId $callId is already finished.');
       return;
     }
 
     // A2. While OngoingCallService has an active call, don't start the ring and don't post a ringing notification.
     if (await CallLifecycleTracker.isOngoingCallActive()) {
-      // ignore: avoid_print
-      print(
+      logDebug(
           '[FCM_DEBUG] Suppressing background incoming call: an ongoing call is currently active.');
       return;
     }
 
     final call = IncomingCallData.fromJson(data);
-    // ignore: avoid_print
-    print(
+    logDebug(
         '[FCM_DEBUG] Rendering background incoming call notification for caller: ${call.callerName} (callId: ${call.callId})');
     if (call.actionToken.isNotEmpty) {
       unawaited(IncomingCallService.postNativeAction(
@@ -801,8 +980,7 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
   }
 
   // Chat message or notification payload
-  // ignore: avoid_print
-  print('[FCM_DEBUG] Rendering chat message notification: $data');
+  logDebug('[FCM_DEBUG] Rendering chat message notification: $data');
   await showMessageNotificationOnPlugin(plugin, data,
       notification: message.notification);
 }
@@ -1511,6 +1689,9 @@ class PushNotificationBootstrap {
         await IncomingCallService.instance.recordNotificationAnswer(call);
         return;
       }
+      if (isProfessionalSpacePush(data)) {
+        return;
+      }
       if (GridChatMessage.isGridChatMessage(data)) {
         final conversationId =
             (data['conversation_id'] ?? data['conversationId'] ?? '')
@@ -1524,8 +1705,7 @@ class PushNotificationBootstrap {
         );
       }
     } catch (e) {
-      // ignore: avoid_print
-      print('[CALL] cold-start answer capture failed error=$e');
+      logDebug('[CALL] cold-start answer capture failed error=$e');
     }
   }
 
@@ -1708,8 +1888,7 @@ class PushNotificationBootstrap {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {
         IncomingCallService.instance.setDeviceToken(token);
-        // ignore: avoid_print
-        print('''
+        logDebug('''
 ========================================================================
 [FCM_DEBUG] DEVICE FCM TOKEN ACQUIRED FOR USER: $userId
 Token: $token
@@ -1721,12 +1900,10 @@ Token: $token
           tokenOverride: token,
         );
       } else {
-        // ignore: avoid_print
-        print('[FCM_DEBUG] No FCM token returned from Firebase after login.');
+        logDebug('[FCM_DEBUG] No FCM token returned from Firebase after login.');
       }
     } catch (e) {
-      // ignore: avoid_print
-      print('[FCM_DEBUG] ensureTokenSynced failed: $e');
+      logDebug('[FCM_DEBUG] ensureTokenSynced failed: $e');
     }
   }
 
@@ -1744,13 +1921,11 @@ Token: $token
       final token = await messaging.getToken();
       if (token != null && token.isNotEmpty) {
         IncomingCallService.instance.setDeviceToken(token);
-        // ignore: avoid_print
-        print(
+        logDebug(
             '[FCM_DEBUG] Startup FCM token captured (${token.length} chars): $token');
       }
     } catch (e) {
-      // ignore: avoid_print
-      print('[FCM_DEBUG] Startup getToken failed: $e');
+      logDebug('[FCM_DEBUG] Startup getToken failed: $e');
     }
   }
 
@@ -1819,8 +1994,7 @@ Token: $token
     final data = Map<String, dynamic>.from(message.data);
     final type = (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
 
-    // ignore: avoid_print
-    print('''
+    logDebug('''
 ========================================================================
 [FCM_DEBUG] >>> FOREGROUND FCM RECEIVED! <<<
 Message ID: ${message.messageId}
@@ -1878,8 +2052,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       if (callId.isNotEmpty &&
           (CallLifecycleTracker.isCallFinishedSync(callId) ||
               await CallLifecycleTracker.isCallFinished(callId))) {
-        // ignore: avoid_print
-        print(
+        logDebug(
             '[FCM_DEBUG] Suppressing foreground incoming call: callId $callId is already finished.');
         return;
       }
@@ -1887,8 +2060,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       // A2. While OngoingCallService has an active call, don't start the ring and don't post a ringing notification.
       if (OngoingCallService.instance.isCallActive ||
           await CallLifecycleTracker.isOngoingCallActive()) {
-        // ignore: avoid_print
-        print(
+        logDebug(
             '[FCM_DEBUG] Suppressing foreground incoming call: an ongoing call is currently active.');
         return;
       }
@@ -1902,6 +2074,23 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
         ));
       }
       IncomingCallService.instance.handleIncomingPayload(data);
+      return;
+    }
+
+    if (isProfessionalSpacePush(data)) {
+      if (message.notification != null) {
+        debugPrint(
+          '[PushBootstrap] Professional Space push in foreground has notification block; skipping duplicate local notification.',
+        );
+        return;
+      }
+      unawaited(
+        showProfessionalSpaceNotification(
+          _local,
+          data: data,
+          notification: message.notification,
+        ),
+      );
       return;
     }
 
@@ -2003,22 +2192,6 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       unawaited(showActivityNotificationOnPlugin(_local, data));
       return;
     }
-    if (isProfessionalSpacePush(data)) {
-      if (message.notification != null) {
-        debugPrint(
-          '[PushBootstrap] Professional Space push in foreground has notification block; skipping duplicate local notification.',
-        );
-        return;
-      }
-      unawaited(
-        showProfessionalSpaceNotification(
-          _local,
-          data: data,
-          notification: message.notification,
-        ),
-      );
-      return;
-    }
     unawaited(showMessageNotificationOnPlugin(_local, data,
         notification: message.notification));
   }
@@ -2116,8 +2289,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
             (data['call_id'] ?? data['callId'] ?? '').toString();
         if (IncomingCallService.instance
             .shouldIgnoreNotificationBodyTap(tappedCallId)) {
-          // ignore: avoid_print
-          print(
+          logDebug(
             '[CALL] ignored notification dismiss call_id=$tappedCallId',
           );
           return;
@@ -2236,7 +2408,13 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
           return;
         }
       } else {
-        // Professional Space event or target_url tap
+        // Check explicit Professional Space / Team / DM classification before
+        // Circle Connect fallback so DM/Team pushes route to exact target_url.
+        if (await routeProfessionalSpaceNotificationTap(data)) {
+          return;
+        }
+
+        // Generic safe target_url tap
         final targetUrl =
             (data['target_url'] ?? data['targetUrl'] ?? '').toString().trim();
         if (type == 'PROFESSIONAL_SPACE_EVENT' ||
@@ -2250,6 +2428,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
             unawaited(GridInAppWebViewPage.loadTargetUrl(effectiveUrl));
             return;
           }
+          return;
         }
 
         // Message notification tap
@@ -2301,9 +2480,17 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       }
     }
 
+    // Check Professional Space / Team / DM pushes before Circle Connect chat
+    // classification so `grid_dm` with `conversation_id` does not route into
+    // Circle Connect.
+    if (isProfessionalSpacePush(data) || type == 'PROFESSIONAL_SPACE_EVENT') {
+      unawaited(routeProfessionalSpaceNotificationTap(data));
+      return;
+    }
+
     // Circle Connect chat pushes carry a conversation_id (and may also carry a
     // generic /grid-chat target_url). They must route to the chat, not be
-    // swallowed by the Professional Space / target_url branch below.
+    // swallowed by the generic target_url branch below.
     final isChatPush =
         (data['conversation_id'] ?? data['conversationId'] ?? '')
                 .toString()
@@ -2311,7 +2498,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
                 .isNotEmpty ||
             GridChatMessage.isGridChatMessage(data);
 
-    // Professional Space event or target_url tap
+    // Generic target_url tap
     final targetUrl =
         (data['target_url'] ?? data['targetUrl'] ?? '').toString().trim();
     if (!isChatPush &&
@@ -2328,6 +2515,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
         unawaited(GridInAppWebViewPage.loadTargetUrl(effectiveUrl));
         return;
       }
+      return;
     }
 
     final convId =

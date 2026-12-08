@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
+import '../services/json_http.dart';
 
 /// Status of an SDUI user tap interaction.
 enum TapDiagnosticStatus {
@@ -239,16 +240,14 @@ class TapDiagnosticInspector {
     latestReportNotifier.value = report;
 
     // 5. High-visibility console log
-    // ignore: avoid_print
-    print(report.toFormattedString());
+    logDebug(report.toFormattedString());
 
     // 6. Execute callback only if permitted
     if (status == TapDiagnosticStatus.dispatched) {
       try {
         onDispatched?.call();
       } catch (e, stack) {
-        // ignore: avoid_print
-        print('[SDUI TAP DISPATCH ERROR] Failed to execute callback: $e\n$stack');
+        logDebug('[SDUI TAP DISPATCH ERROR] Failed to execute callback: $e\n$stack');
       }
     }
 
