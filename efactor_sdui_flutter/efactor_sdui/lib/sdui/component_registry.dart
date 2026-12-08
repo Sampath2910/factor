@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -1363,6 +1364,27 @@ class ComponentRegistry {
         fontSize: fontSize,
         fontWeight: fontWeight,
       );
+
+      // Backend "Send Data" contract: props.inputMode (or uiParts contains
+      // "inputMode") adds a Hexa/Text selector above the field. Text mode
+      // converts typed text to UTF-8 hex on send ("Hi" -> "4869"); Hexa mode
+      // is the existing behaviour (frame builder already normalizes hex).
+      final uiParts = props['uiParts'];
+      final inputModeCfg = props['inputMode'] is Map
+          ? Map<String, dynamic>.from(props['inputMode'] as Map)
+          : (uiParts is List && uiParts.contains('inputMode')
+              ? const <String, dynamic>{}
+              : null);
+      if (inputModeCfg != null && !readOnly) {
+        return _SendDataModeField(
+          field: field,
+          send: props['sendButton'],
+          binding: binding,
+          state: state,
+          renderer: renderer,
+          inputMode: inputModeCfg,
+        );
+      }
 
       return _wrapTextFieldSendButton(
         context: context,
@@ -3927,6 +3949,8 @@ Widget _wrapTextFieldSendButton({
   required AppState state,
   required SduiRenderer renderer,
   bool readOnly = false,
+  String Function()? modeGetter,
+  Map<String, dynamic>? inputMode,
 }) {
   // A read-only field is a display. The Display console publishes
   // sendButton as {visible, label} only, and catalog `cmd` has no
@@ -3997,6 +4021,12 @@ Widget _wrapTextFieldSendButton({
       onTap: actionBinding.isEmpty
           ? null
           : () async {
+              _maybeEncodeTextToHex(
+                state: state,
+                binding: actionBinding,
+                mode: modeGetter?.call(),
+                inputMode: inputMode,
+              );
               if (actionMap.isNotEmpty) {
                 await ActionRegistry.instance.dispatch(
                   context: context,
@@ -4046,6 +4076,112 @@ Widget _wrapTextFieldSendButton({
       sendWidget,
     ],
   );
+}
+
+/// Converts the UTF-8 bytes of [text] to an uppercase hex string, e.g. "Hi" ->
+/// "4869". Returns "" for empty input.
+@visibleForTesting
+String encodeTextToHex(String text) => utf8
+    .encode(text)
+    .map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase())
+    .join();
+
+/// Send Data "Text" mode: rewrite the binding's typed text to its hex form so
+/// the existing send path transmits the converted hex (not the raw text).
+/// No-op unless mode is "Text" and the contract opts in.
+void _maybeEncodeTextToHex({
+  required AppState state,
+  required String binding,
+  required String? mode,
+  required Map<String, dynamic>? inputMode,
+}) {
+  if (binding.isEmpty || inputMode == null) return;
+  if (mode?.trim().toLowerCase() != 'text') return;
+  if (inputMode['encodeTextToHex'] == false ||
+      inputMode['convertOnSend'] == false) {
+    return;
+  }
+  final current = state.resolveBinding(binding)?.toString() ?? '';
+  if (current.isEmpty) return;
+  state.setBinding(binding, encodeTextToHex(current), dispatch: false);
+}
+
+/// Renders the Hexa/Text selector above a writable Send Data field and owns the
+/// selected mode (UI-only state; the mode is not a device parameter).
+class _SendDataModeField extends StatefulWidget {
+  const _SendDataModeField({
+    required this.field,
+    required this.send,
+    required this.binding,
+    required this.state,
+    required this.renderer,
+    required this.inputMode,
+  });
+
+  final Widget field;
+  final dynamic send;
+  final String binding;
+  final AppState state;
+  final SduiRenderer renderer;
+  final Map<String, dynamic> inputMode;
+
+  @override
+  State<_SendDataModeField> createState() => _SendDataModeFieldState();
+}
+
+class _SendDataModeFieldState extends State<_SendDataModeField> {
+  late String _mode;
+
+  List<String> get _options {
+    final opts = widget.inputMode['options'];
+    if (opts is List && opts.isNotEmpty) {
+      return opts.map((o) => o.toString()).toList();
+    }
+    return const ['Hexa', 'Text'];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.inputMode['value']?.toString();
+    _mode = (initial != null && _options.contains(initial))
+        ? initial
+        : _options.first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final opt in _options)
+              ChoiceChip(
+                label: Text(opt),
+                selected: _mode == opt,
+                onSelected: (_) => setState(() => _mode = opt),
+                selectedColor: theme.colorScheme.primary.withValues(alpha: 0.18),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _wrapTextFieldSendButton(
+          context: context,
+          field: widget.field,
+          send: widget.send,
+          binding: widget.binding,
+          state: widget.state,
+          renderer: widget.renderer,
+          modeGetter: () => _mode,
+          inputMode: widget.inputMode,
+        ),
+      ],
+    );
+  }
 }
 
 class _GaugeNeedlePainter extends CustomPainter {
