@@ -3913,6 +3913,12 @@ Error: $error
       await HrmsFieldTracker.instance.stop();
       return;
     }
+    if (action == 'open_settings') {
+      // HRMS "Retry native GPS"/background-permission guide routes here so the
+      // user can grant "Allow all the time" (Android 11+ needs Settings).
+      await HrmsFieldTracker.instance.openLocationSettings();
+      return;
+    }
     if (action != 'start') return;
     if (sessionId == null) {
       _emitFieldTrackerStatus(HrmsTrackerStatus.failed,
