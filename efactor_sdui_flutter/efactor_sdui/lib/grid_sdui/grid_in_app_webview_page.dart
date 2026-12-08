@@ -35,6 +35,7 @@ import 'grid_offline_shell_service.dart';
 import 'grid_offline_outbox_service.dart';
 import 'grid_shell_pool.dart';
 import 'grid_web_snapshot.dart';
+import '../services/json_http.dart';
 
 /// Transition detected across `Connectivity().onConnectivityChanged` updates.
 enum GridConnectivityTransition { none, lost, restored }
@@ -751,8 +752,7 @@ class GridInAppWebViewPage extends StatefulWidget {
       final delivered = text == 'true' || text == '1';
       if (!delivered) return false;
       if (!IncomingCallService.instance.claimAnswerJs(id)) {
-        // ignore: avoid_print
-        print('[CALL] blocked duplicate gridChatCallAction answer call_id=$id');
+        logDebug('[CALL] blocked duplicate gridChatCallAction answer call_id=$id');
         return false;
       }
       IncomingCallService.callTrace('gridChatCallAction injected', id);
@@ -1824,8 +1824,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
           onPageStarted: (url) {
             debugPrint('[GridInAppWebView] onPageStarted: $url');
             _loadStartAt = DateTime.now();
-            // ignore: avoid_print  (diagnostic: debugPrint is a no-op in profile)
-            print('[LOADTIME] $_moduleLabel start at '
+            logDebug('[LOADTIME] $_moduleLabel start at '
                 '${_loadStartAt!.toIso8601String()} url=$url');
             if (!mounted) return;
             _webCallUiReady = false;
@@ -1868,8 +1867,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
             final loadMs = _loadStartAt == null
                 ? -1
                 : DateTime.now().difference(_loadStartAt!).inMilliseconds;
-            // ignore: avoid_print  (diagnostic: debugPrint is a no-op in profile)
-            print('[LOADTIME] $_moduleLabel finished in ${loadMs}ms url=$url');
+            logDebug('[LOADTIME] $_moduleLabel finished in ${loadMs}ms url=$url');
             if (!mounted) return;
             // Re-assert the gridReady listener (SPA route changes re-run JS) and
             // lift the cover as a fallback if gridReady never arrived.
@@ -3267,8 +3265,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         final name = data['name']?.toString() ?? '';
         final callId = data['callId']?.toString() ?? '';
         final t = DateTime.now().millisecondsSinceEpoch;
-        // ignore: avoid_print
-        print('[CALL] call_id=$callId event=$name t=$t');
+        logDebug('[CALL] call_id=$callId event=$name t=$t');
         if (name == 'CALL_ACCEPTED') {
           IncomingCallService.callTrace('CALL_ACCEPTED observed', callId);
         }
@@ -3276,16 +3273,14 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         final hasTurn = data['hasTurn'] == true;
         final servers = data['servers']?.toString() ?? '';
         final status = data['status']?.toString() ?? '';
-        // ignore: avoid_print
-        print(
+        logDebug(
           '[CALL] live/ice status=$status hasTurn=$hasTurn servers=$servers',
         );
       } else if (action == 'outboundCallAttempt') {
         final url = data['url']?.toString() ?? '';
         final method = data['method']?.toString() ?? 'POST';
         final payload = data['payload']?.toString() ?? '';
-        // ignore: avoid_print
-        print('''
+        logDebug('''
 ========================================================================
 [CALL_OUTBOUND] >>> OUTGOING CALL INITIATED FROM MOBILE A <<<
 Target Server Route: $url
@@ -3298,8 +3293,7 @@ Payload Parameters: $payload
         final status = data['status'];
         final ok = data['ok'] == true;
         final responseBody = data['responseBody']?.toString() ?? '';
-        // ignore: avoid_print
-        print('''
+        logDebug('''
 ========================================================================
 [CALL_OUTBOUND_RESULT] Server Response from $url:
 Status: $status | Success: $ok
@@ -3310,8 +3304,7 @@ ${ok ? ">>> Server ACCEPTED the call request! FCM push dispatched to Mobile B! <
       } else if (action == 'outboundCallError') {
         final url = data['url']?.toString() ?? '';
         final error = data['error']?.toString() ?? '';
-        // ignore: avoid_print
-        print('''
+        logDebug('''
 ========================================================================
 [CALL_OUTBOUND_ERROR] Call request to $url failed!
 Error: $error

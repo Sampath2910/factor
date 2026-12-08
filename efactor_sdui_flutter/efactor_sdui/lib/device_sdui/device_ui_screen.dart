@@ -1182,8 +1182,7 @@ class _DeviceContentScreenState extends State<_DeviceContentScreen>
     }
 
     if (_verboseRemoteRaw) {
-      // ignore: avoid_print
-      print('[DEVICE_SDUI][REMOTE_RAW] matched node=$targetNode msg=$message');
+      logDebug('[DEVICE_SDUI][REMOTE_RAW] matched node=$targetNode msg=$message');
     }
     _state.ingestCloudPayload(message, nodeId: widget.nodeId);
   }

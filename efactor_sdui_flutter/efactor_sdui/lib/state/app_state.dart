@@ -1250,8 +1250,7 @@ class AppState extends ChangeNotifier {
 
   void _logRemoteSync(String message) {
     if (!_verboseRemoteSync) return;
-    // ignore: avoid_print
-    print(message);
+    logDebug(message);
   }
 
   /// Attempts to apply a live parameter against current parameters, declared
