@@ -333,6 +333,16 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     if (hadSession) _emit(HrmsTrackerStatus.stopped);
   }
 
+  /// Opens the OS app-settings page so the user can grant "Allow all the time".
+  /// Wired to HRMS's background-permission guide / "Retry native GPS" button via
+  /// the bridge `{action:'open_settings'}` message (Android 11+ can only grant
+  /// background location from Settings, not a prompt).
+  Future<void> openLocationSettings() async {
+    try {
+      await Geolocator.openAppSettings();
+    } catch (_) {/* best-effort */}
+  }
+
   void _startGps() {
     _gpsSub?.cancel();
     _gpsSub = gps
@@ -561,9 +571,14 @@ class HrmsFieldTracker with WidgetsBindingObserver {
       }
       _permState = 'granted';
       if (p != LocationPermission.always) {
-        // whileInUse: foreground tracking works, but locked/background needs
-        // the user to grant "Allow all the time". Tell the web so it can guide.
-        _emit(HrmsTrackerStatus.backgroundPermissionNeeded);
+        // Foreground is granted; background/locked GPS needs "Always". Try to
+        // upgrade: iOS surfaces the "Allow all the time" prompt on a second
+        // request; Android 11+ can only grant it from Settings (open_settings).
+        p = await Geolocator.requestPermission();
+        if (p != LocationPermission.always) {
+          _emit(HrmsTrackerStatus.backgroundPermissionNeeded,
+              code: 'needs_always');
+        }
       }
       return true;
     } catch (e) {
