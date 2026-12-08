@@ -54,16 +54,25 @@ void main() {
       expect(r.failed, {'c': 'capture_outside_session'});
     });
 
-    test('reports no acks for a legacy (un-upgraded) response', () {
-      final r = parseBatchAcks('{"success":true,"message":"ok"}');
-      expect(r.hasAcks, isFalse);
-      expect(r.acked, isEmpty);
-      expect(r.failed, isEmpty);
+    test('falls back to message when a failure has no reason code', () {
+      const body = '''
+      {"data":{"acknowledgments":[
+        {"client_uuid":"x","success":false,"message":"session closed"}
+      ]}}''';
+      expect(parseBatchAcks(body).failed, {'x': 'session closed'});
     });
 
-    test('malformed body is treated as legacy, not a crash', () {
+    test('legacy response surfaces saved/failed counts, no acks', () {
+      final r = parseBatchAcks('{"data":{"saved":5,"failed":0}}');
+      expect(r.hasAcks, isFalse);
+      expect(r.savedCount, 5);
+      expect(r.failedCount, 0);
+    });
+
+    test('malformed body is treated as legacy with unknown counts', () {
       final r = parseBatchAcks('not json');
       expect(r.hasAcks, isFalse);
+      expect(r.savedCount, isNull);
     });
   });
 
