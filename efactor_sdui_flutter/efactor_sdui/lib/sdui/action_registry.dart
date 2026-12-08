@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/alexa_link_service.dart';
 import '../services/efactor_cloud_diagnostic_sheet.dart';
 import '../services/push_diagnostic_sheet.dart';
 import '../state/app_state.dart';
@@ -248,6 +249,94 @@ class ActionRegistry {
       }
     });
 
+    // Alexa account linking (server-orchestrated). The server runs the full
+    // OAuth; these actions only read status, open the Custom Tab/ASWebAuth
+    // linking URL, and unlink. The conditional Link/Unlink UI is schema-driven
+    // off the status binding (default state.alexa.linkStatus:
+    // LOADING|LINKED|UNLINKED|UNKNOWN). URLs are overridable from the action.
+    register('alexaLinkStatus', ({
+      context,
+      required state,
+      required action,
+      parameters,
+    }) async {
+      final binding = _alexaStatusBinding(action);
+      state.setBinding(binding, 'LOADING');
+      final s = await AlexaLinkService.instance.fetchStatus(
+        token: state.accessToken,
+        url: _alexaUrl(action, 'statusUrl'),
+      );
+      state.setBinding(binding, _alexaStatusValue(s));
+    });
+
+    register('alexaLink', ({
+      context,
+      required state,
+      required action,
+      parameters,
+    }) async {
+      final binding = _alexaStatusBinding(action);
+      state.setBinding(binding, 'LOADING');
+      final ok = await AlexaLinkService.instance.link(
+        token: state.accessToken,
+        url: _alexaUrl(action, 'linkUrl'),
+      );
+      // Server is the source of truth: re-read status regardless of callback.
+      final s = await AlexaLinkService.instance.fetchStatus(
+        token: state.accessToken,
+        url: _alexaUrl(action, 'statusUrl'),
+      );
+      state.setBinding(binding, _alexaStatusValue(s));
+      if (context != null && context.mounted) {
+        final linked = ok && s == AlexaLinkStatus.linked;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(linked ? 'Alexa linked' : 'Alexa linking not completed'),
+          ),
+        );
+      }
+    });
+
+    register('alexaUnlink', ({
+      context,
+      required state,
+      required action,
+      parameters,
+    }) async {
+      final binding = _alexaStatusBinding(action);
+      if (context != null) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(action['confirmTitle']?.toString() ?? 'Unlink Alexa?'),
+            content: Text(action['confirmMessage']?.toString() ??
+                'This will disconnect your Alexa account.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Unlink'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+      state.setBinding(binding, 'LOADING');
+      await AlexaLinkService.instance.unlink(
+        token: state.accessToken,
+        url: _alexaUrl(action, 'unlinkUrl'),
+      );
+      final s = await AlexaLinkService.instance.fetchStatus(
+        token: state.accessToken,
+        url: _alexaUrl(action, 'statusUrl'),
+      );
+      state.setBinding(binding, _alexaStatusValue(s));
+    });
+
     // API action
     register('api', ({
       context,
@@ -488,5 +577,30 @@ class ActionRegistry {
     }
 
     debugPrint('[SDUI] Action not registered: $type ($value)');
+  }
+}
+
+/// Status binding the schema reads to toggle Link vs Unlink; overridable via
+/// the action's `statusBinding`/`binding`, else a conventional default.
+String _alexaStatusBinding(Map<String, dynamic> action) {
+  final b = (action['statusBinding'] ?? action['binding'])?.toString().trim();
+  return (b != null && b.isNotEmpty) ? b : 'state.alexa.linkStatus';
+}
+
+/// A URL field from the action (schema-driven), or null to use the service
+/// default.
+String? _alexaUrl(Map<String, dynamic> action, String key) {
+  final u = (action[key] ?? action['url'])?.toString().trim();
+  return (u != null && u.isNotEmpty) ? u : null;
+}
+
+String _alexaStatusValue(AlexaLinkStatus s) {
+  switch (s) {
+    case AlexaLinkStatus.linked:
+      return 'LINKED';
+    case AlexaLinkStatus.unlinked:
+      return 'UNLINKED';
+    case AlexaLinkStatus.unknown:
+      return 'UNKNOWN';
   }
 }
