@@ -810,8 +810,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       : null;
 
   // Explicit, un-swallowable terminal diagnostic banner
-  // ignore: avoid_print
-  print('''
+  logDebug('''
 ========================================================================
 [FCM_DEBUG] >>> BACKGROUND FCM MESSAGE ARRIVED ON ANDROID! <<<
 Message ID: ${message.messageId}
@@ -898,19 +897,16 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
     if (deliveryFuture != null) {
       try {
         final ok = await deliveryFuture;
-        // ignore: avoid_print
-        print('[FCM_DEBUG] Background sendDelivered completed: success=$ok');
+        logDebug('[FCM_DEBUG] Background sendDelivered completed: success=$ok');
       } catch (e) {
-        // ignore: avoid_print
-        print('[FCM_DEBUG] Background sendDelivered error: $e');
+        logDebug('[FCM_DEBUG] Background sendDelivered error: $e');
       }
     }
     return;
   }
 
   if (type == 'ACTIVITY') {
-    // ignore: avoid_print
-    print(
+    logDebug(
       '[FCM_DEBUG] ACTIVITY push received in background; rendering notification: $data',
     );
     await showActivityNotificationOnPlugin(plugin, data);
@@ -922,16 +918,14 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
       // Professional Space (GRID) visible block: Android/iOS OS system notification tray
       // automatically displays the notification using the notification block.
       // Do NOT build a duplicate notification in onBackgroundMessage.
-      // ignore: avoid_print
-      print(
+      logDebug(
         '[FCM_DEBUG] Professional Space push has system notification block; OS tray handles display.',
       );
       return;
     }
     // Option B: Server sent data-only message (message.notification == null).
     // The app builds the ONE visible GRID notification itself.
-    // ignore: avoid_print
-    print(
+    logDebug(
       '[FCM_DEBUG] Professional Space data-only push received in background; rendering single GRID notification: $data',
     );
     await showProfessionalSpaceNotification(plugin, data: data);
@@ -945,8 +939,7 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
   // If endTypes contains type: stop the ring, cancel notification for this call_id,
   // and show "Missed call" only for MISSED_CALL.
   if (CallLifecycleTracker.kEndCallTypes.contains(type)) {
-    // ignore: avoid_print
-    print(
+    logDebug(
         '[FCM_DEBUG] End call event ($type) received in background for callId: $callId');
     if (callId.isNotEmpty) {
       await CallLifecycleTracker.markCallFinished(callId);
@@ -970,23 +963,20 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
     // A2. Never ring again for a call that's already over.
     if (callId.isNotEmpty &&
         await CallLifecycleTracker.isCallFinished(callId)) {
-      // ignore: avoid_print
-      print(
+      logDebug(
           '[FCM_DEBUG] Suppressing background incoming call: callId $callId is already finished.');
       return;
     }
 
     // A2. While OngoingCallService has an active call, don't start the ring and don't post a ringing notification.
     if (await CallLifecycleTracker.isOngoingCallActive()) {
-      // ignore: avoid_print
-      print(
+      logDebug(
           '[FCM_DEBUG] Suppressing background incoming call: an ongoing call is currently active.');
       return;
     }
 
     final call = IncomingCallData.fromJson(data);
-    // ignore: avoid_print
-    print(
+    logDebug(
         '[FCM_DEBUG] Rendering background incoming call notification for caller: ${call.callerName} (callId: ${call.callId})');
     if (call.actionToken.isNotEmpty) {
       unawaited(IncomingCallService.postNativeAction(
@@ -1000,8 +990,7 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
   }
 
   // Chat message or notification payload
-  // ignore: avoid_print
-  print('[FCM_DEBUG] Rendering chat message notification: $data');
+  logDebug('[FCM_DEBUG] Rendering chat message notification: $data');
   await showMessageNotificationOnPlugin(plugin, data,
       notification: message.notification);
 }
@@ -1764,8 +1753,7 @@ class PushNotificationBootstrap {
         );
       }
     } catch (e) {
-      // ignore: avoid_print
-      print('[CALL] cold-start answer capture failed error=$e');
+      logDebug('[CALL] cold-start answer capture failed error=$e');
     }
   }
 
@@ -1948,8 +1936,7 @@ class PushNotificationBootstrap {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {
         IncomingCallService.instance.setDeviceToken(token);
-        // ignore: avoid_print
-        print('''
+        logDebug('''
 ========================================================================
 [FCM_DEBUG] DEVICE FCM TOKEN ACQUIRED FOR USER: $userId
 Token: $token
@@ -1961,12 +1948,10 @@ Token: $token
           tokenOverride: token,
         );
       } else {
-        // ignore: avoid_print
-        print('[FCM_DEBUG] No FCM token returned from Firebase after login.');
+        logDebug('[FCM_DEBUG] No FCM token returned from Firebase after login.');
       }
     } catch (e) {
-      // ignore: avoid_print
-      print('[FCM_DEBUG] ensureTokenSynced failed: $e');
+      logDebug('[FCM_DEBUG] ensureTokenSynced failed: $e');
     }
   }
 
@@ -1984,13 +1969,11 @@ Token: $token
       final token = await messaging.getToken();
       if (token != null && token.isNotEmpty) {
         IncomingCallService.instance.setDeviceToken(token);
-        // ignore: avoid_print
-        print(
+        logDebug(
             '[FCM_DEBUG] Startup FCM token captured (${token.length} chars): $token');
       }
     } catch (e) {
-      // ignore: avoid_print
-      print('[FCM_DEBUG] Startup getToken failed: $e');
+      logDebug('[FCM_DEBUG] Startup getToken failed: $e');
     }
   }
 
@@ -2059,8 +2042,7 @@ Token: $token
     final data = Map<String, dynamic>.from(message.data);
     final type = (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
 
-    // ignore: avoid_print
-    print('''
+    logDebug('''
 ========================================================================
 [FCM_DEBUG] >>> FOREGROUND FCM RECEIVED! <<<
 Message ID: ${message.messageId}
@@ -2118,8 +2100,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       if (callId.isNotEmpty &&
           (CallLifecycleTracker.isCallFinishedSync(callId) ||
               await CallLifecycleTracker.isCallFinished(callId))) {
-        // ignore: avoid_print
-        print(
+        logDebug(
             '[FCM_DEBUG] Suppressing foreground incoming call: callId $callId is already finished.');
         return;
       }
@@ -2127,8 +2108,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       // A2. While OngoingCallService has an active call, don't start the ring and don't post a ringing notification.
       if (OngoingCallService.instance.isCallActive ||
           await CallLifecycleTracker.isOngoingCallActive()) {
-        // ignore: avoid_print
-        print(
+        logDebug(
             '[FCM_DEBUG] Suppressing foreground incoming call: an ongoing call is currently active.');
         return;
       }
@@ -2311,8 +2291,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
             (data['call_id'] ?? data['callId'] ?? '').toString();
         if (IncomingCallService.instance
             .shouldIgnoreNotificationBodyTap(tappedCallId)) {
-          // ignore: avoid_print
-          print(
+          logDebug(
             '[CALL] ignored notification dismiss call_id=$tappedCallId',
           );
           return;
