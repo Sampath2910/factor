@@ -624,10 +624,17 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
       onRequestHide: _hideProfessionalSpace,
       revealSignal: _professionalSpaceReveal,
       // Session timeout shows the sign-in page: restore chrome (bars) while it
-      // is up, re-hide when the web app returns to its own surface.
-      onChromeVisibilityChanged: (showChrome) =>
-          widget.onFullscreenChanged?.call(!showChrome),
+      // is up, re-hide when the web app returns to its own surface. Ignore
+      // events once hidden — the webview emits a chrome change during teardown
+      // that would otherwise re-assert fullscreen and strand the bottom bar.
+      onChromeVisibilityChanged: (showChrome) {
+        debugPrint('[BOTBAR_DIAG] PS.onChromeVisibility(showChrome=$showChrome) '
+            'psRevealed=$_professionalSpaceRevealed ccRevealed=$_circleConnectRevealed');
+        if (!_professionalSpaceRevealed) return;
+        widget.onFullscreenChanged?.call(!showChrome);
+      },
     );
+    debugPrint('[BOTBAR_DIAG] _revealProfessionalSpace');
     _circleConnectRevealed = false;
     _circleConnectReveal.value = false;
     setState(() => _professionalSpaceRevealed = true);
@@ -638,6 +645,7 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
   /// Hides the Professional Space host (keeps it mounted/alive). Called by the
   /// page's back/exit path via onRequestHide.
   void _hideProfessionalSpace() {
+    debugPrint('[BOTBAR_DIAG] _hideProfessionalSpace mounted=$mounted');
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _professionalSpaceRevealed = false);
@@ -659,10 +667,17 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
       onRequestHide: _hideCircleConnect,
       revealSignal: _circleConnectReveal,
       // Session timeout shows the sign-in page: restore chrome (bars) while it
-      // is up, re-hide when the web app returns to its own surface.
-      onChromeVisibilityChanged: (showChrome) =>
-          widget.onFullscreenChanged?.call(!showChrome),
+      // is up, re-hide when the web app returns to its own surface. Ignore
+      // events once hidden — the webview emits a chrome change during teardown
+      // that would otherwise re-assert fullscreen and strand the bottom bar.
+      onChromeVisibilityChanged: (showChrome) {
+        debugPrint('[BOTBAR_DIAG] CC.onChromeVisibility(showChrome=$showChrome) '
+            'psRevealed=$_professionalSpaceRevealed ccRevealed=$_circleConnectRevealed');
+        if (!_circleConnectRevealed) return;
+        widget.onFullscreenChanged?.call(!showChrome);
+      },
     );
+    debugPrint('[BOTBAR_DIAG] _revealCircleConnect');
     _professionalSpaceRevealed = false;
     _professionalSpaceReveal.value = false;
     setState(() => _circleConnectRevealed = true);
@@ -675,6 +690,7 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
   /// (_safeExitToGrid): it will not invoke this while a call is active, so a
   /// live call's camera/mic is never orphaned by an Offstage hide.
   void _hideCircleConnect() {
+    debugPrint('[BOTBAR_DIAG] _hideCircleConnect mounted=$mounted');
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _circleConnectRevealed = false);
