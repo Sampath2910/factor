@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/responsive_util.dart';
 import '../core/theme_controller.dart';
+import '../services/alexa_link_service.dart';
 import '../services/json_http.dart';
 import '../sdui/schema_guard.dart';
 import '../sdui/schema_pull_to_refresh.dart';
@@ -1038,6 +1039,28 @@ class IotSduiRenderer {
     );
   }
 
+  bool _isAlexaManagedItem(Map<String, dynamic> item) {
+    final onTap = _map(item['onTap']);
+    final action = (onTap?['action'] ?? onTap?['type'])?.toString().trim();
+    if (action == 'alexaLink' ||
+        action == 'alexaUnlink' ||
+        action == 'alexaLinkStatus') {
+      return true;
+    }
+    if (item['statusUrl'] != null ||
+        item['linkUrl'] != null ||
+        item['unlinkUrl'] != null ||
+        onTap?['statusUrl'] != null ||
+        onTap?['linkUrl'] != null ||
+        onTap?['unlinkUrl'] != null) {
+      return true;
+    }
+    final url = (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
+    if (url.contains('/alexa/link')) return true;
+    final id = item['id']?.toString().trim().toLowerCase() ?? '';
+    return id == 'alexa' && url.isEmpty;
+  }
+
   Future<void> _showVoiceAssistantSheet(
     BuildContext context,
     Map<String, dynamic> component,
@@ -1098,275 +1121,42 @@ class IotSduiRenderer {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return Container(
-          decoration: BoxDecoration(
-            color: sheetBg,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(sheetRadius),
-            ),
-            border: Border(
-              top: BorderSide(
-                color: Colors.white.withValues(alpha: sheetIsDark ? 0.08 : 0.12),
-              ),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: subtitleColor.withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: IconButton(
-                          visualDensity: VisualDensity.compact,
-                          tooltip: 'Close',
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: Icon(
-                            Icons.close,
-                            size: 20,
-                            color: subtitleColor,
-                          ),
-                        ),
-                      ),
-                    ],
+        return _VoiceAssistantSheetBody(
+          state: state,
+          items: items,
+          isAlexaManagedItem: _isAlexaManagedItem,
+          onOpenExternalUrl: _openExternalUrl,
+          cssColor: _cssColor,
+          asNumber: _number,
+          asMap: _map,
+          buildHeroIcon: heroIcon == null
+              ? null
+              : () => _buildSchemaIconWidget(
+                    sheetContext,
+                    heroIcon,
+                    size: 28,
                   ),
-                  if (heroIcon != null) ...<Widget>[
-                    const SizedBox(height: 4),
-                    Center(
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: accentColor.withValues(alpha: 0.28),
-                          ),
-                        ),
-                        child: _buildSchemaIconWidget(
-                          sheetContext,
-                          heroIcon,
-                          size: 28,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: titleColor,
-                    ),
-                  ),
-                  if (subtitle.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 6),
-                    Text(
-                      subtitle,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.4,
-                        color: subtitleColor,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  for (var i = 0; i < items.length; i++) ...<Widget>[
-                    if (i > 0) const SizedBox(height: 10),
-                    _buildVoiceAssistantSheetRow(
-                      sheetContext,
-                      item: items[i],
-                      sheetIsDark: sheetIsDark,
-                      titleColor: titleColor,
-                      subtitleColor: subtitleColor,
-                      defaultStatus: defaultStatus,
-                      defaultActionLabel: defaultActionLabel,
-                      defaultActionStyle: defaultActionStyle,
-                    ),
-                  ],
-                  if (footer.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 18),
-                    Text(
-                      footer,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: footerColor,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+          buildRowIcon: (iconName) => _icons.buildNamed(
+            sheetContext,
+            name: iconName,
+            width: 32,
+            height: 32,
           ),
+          sheetBg: sheetBg,
+          sheetIsDark: sheetIsDark,
+          sheetRadius: sheetRadius,
+          titleColor: titleColor,
+          subtitleColor: subtitleColor,
+          footerColor: footerColor,
+          accentColor: accentColor,
+          title: title,
+          subtitle: subtitle,
+          footer: footer,
+          defaultStatus: defaultStatus,
+          defaultActionLabel: defaultActionLabel,
+          defaultActionStyle: defaultActionStyle,
         );
       },
-    );
-  }
-
-  Widget _buildVoiceAssistantSheetRow(
-    BuildContext sheetContext, {
-    required Map<String, dynamic> item,
-    required bool sheetIsDark,
-    required Color titleColor,
-    required Color subtitleColor,
-    required String defaultStatus,
-    required String defaultActionLabel,
-    required Map<String, dynamic> defaultActionStyle,
-  }) {
-    final rowBg =
-        _cssColor(
-          sheetIsDark
-              ? (item['backgroundDark'] ?? item['background'])
-              : (item['background'] ?? item['backgroundDark']),
-        ) ??
-        (sheetIsDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9));
-    final labelColor =
-        _cssColor(
-          sheetIsDark
-              ? (item['labelColorDark'] ?? item['labelColor'])
-              : (item['labelColor'] ?? item['labelColorDark']),
-        ) ??
-        titleColor;
-
-    final iconName = item['icon']?.toString().trim() ?? '';
-    final label = item['label']?.toString().trim() ?? '';
-    final statusLabel =
-        item['statusLabel']?.toString().trim() ?? defaultStatus;
-    final actionLabel =
-        item['actionLabel']?.toString().trim() ?? defaultActionLabel;
-
-    final actionStyle = _map(item['actionStyle']) ?? defaultActionStyle;
-    final variant =
-        actionStyle['variant']?.toString().trim().toLowerCase() ?? 'outline';
-    final btnColor =
-        _cssColor(actionStyle['color']) ?? const Color(0xFF34D399);
-    final btnBorderColor =
-        _cssColor(actionStyle['borderColor']) ?? btnColor.withValues(alpha: 0.55);
-    final btnRadius = _number(actionStyle['borderRadius']) ?? 12.0;
-
-    final onTap = _map(item['onTap']);
-    final url = (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
-
-    void handleTap() {
-      if (url.isNotEmpty) {
-        Navigator.of(sheetContext).pop();
-        _openExternalUrl(url);
-        return;
-      }
-      if (onTap != null && state.canExecuteAction(onTap)) {
-        Navigator.of(sheetContext).pop();
-        state.executeAction(onTap);
-      }
-    }
-
-    final actionButton = variant == 'filled'
-        ? FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: btnColor,
-              foregroundColor: sheetIsDark ? const Color(0xFF0F172A) : Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(btnRadius),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            onPressed: handleTap,
-            child: Text(actionLabel),
-          )
-        : OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: btnColor,
-              side: BorderSide(color: btnBorderColor, width: 1.2),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(btnRadius),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            onPressed: handleTap,
-            child: Text(actionLabel),
-          );
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: rowBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: sheetIsDark ? 0.08 : 0.06),
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          if (iconName.isNotEmpty) ...<Widget>[
-            _icons.buildNamed(
-              sheetContext,
-              name: iconName,
-              width: 32,
-              height: 32,
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: labelColor,
-                  ),
-                ),
-                if (statusLabel.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 2),
-                  Text(
-                    statusLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: subtitleColor,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          actionButton,
-        ],
-      ),
     );
   }
 
@@ -3780,6 +3570,465 @@ class _IotSearchBarWidgetState extends State<_IotSearchBarWidget> {
                 widget.state.clearSearchQuery();
               },
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VoiceAssistantSheetBody extends StatefulWidget {
+  const _VoiceAssistantSheetBody({
+    required this.state,
+    required this.items,
+    required this.isAlexaManagedItem,
+    required this.onOpenExternalUrl,
+    required this.cssColor,
+    required this.asNumber,
+    required this.asMap,
+    required this.buildHeroIcon,
+    required this.buildRowIcon,
+    required this.sheetBg,
+    required this.sheetIsDark,
+    required this.sheetRadius,
+    required this.titleColor,
+    required this.subtitleColor,
+    required this.footerColor,
+    required this.accentColor,
+    required this.title,
+    required this.subtitle,
+    required this.footer,
+    required this.defaultStatus,
+    required this.defaultActionLabel,
+    required this.defaultActionStyle,
+  });
+
+  final IotSduiState state;
+  final List<Map<String, dynamic>> items;
+  final bool Function(Map<String, dynamic> item) isAlexaManagedItem;
+  final Future<void> Function(String url) onOpenExternalUrl;
+  final Color? Function(dynamic value) cssColor;
+  final double? Function(dynamic value) asNumber;
+  final Map<String, dynamic>? Function(dynamic value) asMap;
+  final Widget Function()? buildHeroIcon;
+  final Widget Function(String iconName) buildRowIcon;
+  final Color sheetBg;
+  final bool sheetIsDark;
+  final double sheetRadius;
+  final Color titleColor;
+  final Color subtitleColor;
+  final Color footerColor;
+  final Color accentColor;
+  final String title;
+  final String subtitle;
+  final String footer;
+  final String defaultStatus;
+  final String defaultActionLabel;
+  final Map<String, dynamic> defaultActionStyle;
+
+  @override
+  State<_VoiceAssistantSheetBody> createState() =>
+      _VoiceAssistantSheetBodyState();
+}
+
+class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
+  String? _statusMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final item in widget.items) {
+      if (widget.isAlexaManagedItem(item)) {
+        final onTap = widget.asMap(item['onTap']);
+        final statusUrl =
+            (item['statusUrl'] ?? onTap?['statusUrl'])?.toString().trim();
+        scheduleMicrotask(() {
+          if (!mounted) return;
+          widget.state.refreshAlexaLinkStatus(
+            statusUrl: (statusUrl != null && statusUrl.isNotEmpty)
+                ? statusUrl
+                : null,
+          );
+        });
+        break;
+      }
+    }
+  }
+
+  Future<void> _handleAlexaAction(
+    BuildContext context,
+    Map<String, dynamic> item,
+  ) async {
+    final onTap = widget.asMap(item['onTap']);
+    final statusUrl = _nonEmpty(item['statusUrl'] ?? onTap?['statusUrl']);
+    final linkUrl = _nonEmpty(
+      item['linkUrl'] ?? onTap?['linkUrl'] ?? onTap?['url'] ?? item['url'],
+    );
+    final unlinkUrl = _nonEmpty(item['unlinkUrl'] ?? onTap?['unlinkUrl']);
+
+    if (widget.state.alexaLinkStatus == AlexaLinkStatus.linked) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(item['confirmTitle']?.toString() ?? 'Unlink Alexa?'),
+          content: Text(
+            item['confirmMessage']?.toString() ??
+                'This will disconnect your Alexa account.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Unlink'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final ok = await widget.state.unlinkAlexaAccount(
+        unlinkUrl: unlinkUrl,
+        statusUrl: statusUrl,
+      );
+      if (!mounted) return;
+      setState(() {
+        _statusMessage =
+            ok ? 'Alexa account unlinked' : 'Failed to unlink Alexa account';
+      });
+      return;
+    }
+
+    final outcome = await widget.state.startAlexaLinking(
+      linkUrl: linkUrl,
+      statusUrl: statusUrl,
+    );
+    if (!mounted) return;
+    final linked = outcome.linked &&
+        widget.state.alexaLinkStatus == AlexaLinkStatus.linked;
+    setState(() {
+      if (linked) {
+        _statusMessage = 'Alexa account linked';
+      } else if (outcome.errorMessage != null &&
+          outcome.errorMessage!.isNotEmpty) {
+        _statusMessage = outcome.errorMessage;
+      } else if (!outcome.cancelled) {
+        _statusMessage = 'Alexa linking not completed';
+      }
+    });
+  }
+
+  String? _nonEmpty(dynamic value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.state,
+      builder: (context, _) {
+        return Container(
+          decoration: BoxDecoration(
+            color: widget.sheetBg,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(widget.sheetRadius),
+            ),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withValues(
+                  alpha: widget.sheetIsDark ? 0.08 : 0.12,
+                ),
+              ),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: widget.subtitleColor.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: Icon(
+                            Icons.close,
+                            size: 20,
+                            color: widget.subtitleColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (widget.buildHeroIcon != null) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Center(
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: widget.accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: widget.accentColor.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: widget.buildHeroIcon!(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: widget.titleColor,
+                    ),
+                  ),
+                  if (widget.subtitle.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.subtitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: widget.subtitleColor,
+                      ),
+                    ),
+                  ],
+                  if (_statusMessage != null &&
+                      _statusMessage!.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: widget.accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _statusMessage!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: widget.titleColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  for (var i = 0; i < widget.items.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(height: 10),
+                    _buildRow(context, widget.items[i]),
+                  ],
+                  if (widget.footer.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 18),
+                    Text(
+                      widget.footer,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: widget.footerColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRow(BuildContext sheetContext, Map<String, dynamic> item) {
+    final rowBg =
+        widget.cssColor(
+          widget.sheetIsDark
+              ? (item['backgroundDark'] ?? item['background'])
+              : (item['background'] ?? item['backgroundDark']),
+        ) ??
+        (widget.sheetIsDark
+            ? const Color(0xFF1E293B)
+            : const Color(0xFFF1F5F9));
+    final labelColor =
+        widget.cssColor(
+          widget.sheetIsDark
+              ? (item['labelColorDark'] ?? item['labelColor'])
+              : (item['labelColor'] ?? item['labelColorDark']),
+        ) ??
+        widget.titleColor;
+
+    final isAlexaManaged = widget.isAlexaManagedItem(item);
+    final isLinked =
+        isAlexaManaged && widget.state.alexaLinkStatus == AlexaLinkStatus.linked;
+    final isBusy = isAlexaManaged && widget.state.isAlexaBusy;
+
+    final iconName = item['icon']?.toString().trim() ?? '';
+    final label = item['label']?.toString().trim() ?? '';
+    final statusLabel = isAlexaManaged
+        ? (isBusy
+            ? 'Checking...'
+            : (isLinked
+                ? (item['linkedStatusLabel']?.toString().trim() ?? 'Linked')
+                : (item['statusLabel']?.toString().trim() ??
+                    widget.defaultStatus)))
+        : (item['statusLabel']?.toString().trim() ?? widget.defaultStatus);
+    final actionLabel = isAlexaManaged
+        ? (isLinked
+            ? (item['unlinkLabel']?.toString().trim() ?? 'Unlink')
+            : (item['actionLabel']?.toString().trim() ??
+                widget.defaultActionLabel))
+        : (item['actionLabel']?.toString().trim() ?? widget.defaultActionLabel);
+
+    final actionStyle = widget.asMap(item['actionStyle']) ?? widget.defaultActionStyle;
+    final variant =
+        actionStyle['variant']?.toString().trim().toLowerCase() ?? 'outline';
+    final btnColor =
+        widget.cssColor(actionStyle['color']) ?? const Color(0xFF34D399);
+    final btnBorderColor =
+        widget.cssColor(actionStyle['borderColor']) ??
+        btnColor.withValues(alpha: 0.55);
+    final btnRadius = widget.asNumber(actionStyle['borderRadius']) ?? 12.0;
+
+    final onTap = widget.asMap(item['onTap']);
+    final url = (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
+
+    void handleTap() {
+      if (isAlexaManaged) {
+        if (!isBusy) {
+          _handleAlexaAction(sheetContext, item);
+        }
+        return;
+      }
+      if (url.isNotEmpty) {
+        Navigator.of(sheetContext).pop();
+        widget.onOpenExternalUrl(url);
+        return;
+      }
+      if (onTap != null && widget.state.canExecuteAction(onTap)) {
+        Navigator.of(sheetContext).pop();
+        widget.state.executeAction(onTap);
+      }
+    }
+
+    final Widget buttonChild = isBusy
+        ? SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(btnColor),
+            ),
+          )
+        : Text(actionLabel);
+
+    final actionButton = variant == 'filled'
+        ? FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: btnColor,
+              foregroundColor:
+                  widget.sheetIsDark ? const Color(0xFF0F172A) : Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(btnRadius),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: isBusy ? null : handleTap,
+            child: buttonChild,
+          )
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: btnColor,
+              side: BorderSide(color: btnBorderColor, width: 1.2),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(btnRadius),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: isBusy ? null : handleTap,
+            child: buttonChild,
+          );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(
+        color: rowBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: widget.sheetIsDark ? 0.08 : 0.06),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          if (iconName.isNotEmpty) ...<Widget>[
+            widget.buildRowIcon(iconName),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: labelColor,
+                  ),
+                ),
+                if (statusLabel.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    statusLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: widget.subtitleColor,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          actionButton,
         ],
       ),
     );

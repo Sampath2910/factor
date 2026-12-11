@@ -277,7 +277,7 @@ class ActionRegistry {
     }) async {
       final binding = _alexaStatusBinding(action);
       state.setBinding(binding, 'LOADING');
-      final ok = await AlexaLinkService.instance.link(
+      final outcome = await AlexaLinkService.instance.linkWithOutcome(
         token: state.accessToken,
         url: _alexaUrl(action, 'linkUrl'),
       );
@@ -288,11 +288,15 @@ class ActionRegistry {
       );
       state.setBinding(binding, _alexaStatusValue(s));
       if (context != null && context.mounted) {
-        final linked = ok && s == AlexaLinkStatus.linked;
+        // A tab closed without the callback (cancel) still counts as linked
+        // when the server reports LINKED; an explicit error never does.
+        final linked = s == AlexaLinkStatus.linked &&
+            (outcome.linked || outcome.cancelled);
+        final msg = linked
+            ? 'Alexa linked'
+            : (outcome.errorMessage ?? 'Alexa linking not completed');
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(linked ? 'Alexa linked' : 'Alexa linking not completed'),
-          ),
+          SnackBar(content: Text(msg)),
         );
       }
     });

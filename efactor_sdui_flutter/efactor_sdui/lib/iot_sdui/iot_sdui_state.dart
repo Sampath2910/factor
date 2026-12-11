@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme_controller.dart';
+import '../services/alexa_link_service.dart';
 import '../services/efactor_cloud_service.dart';
 import '../services/json_http.dart';
 import '../services/schema_patch.dart';
@@ -72,9 +73,125 @@ class IotSduiState extends ChangeNotifier {
   List<Map<String, dynamic>>? _liveDevices;
   bool _searchVisible = false;
   String _searchQuery = '';
+  AlexaLinkStatus _alexaLinkStatus = AlexaLinkStatus.unknown;
+  bool _alexaBusy = false;
+  String? _alexaFeedbackMessage;
 
   bool get isSearchVisible => _searchVisible;
   String get searchQuery => _searchQuery;
+  AlexaLinkStatus get alexaLinkStatus => _alexaLinkStatus;
+  bool get isAlexaBusy => _alexaBusy;
+  String? get alexaFeedbackMessage => _alexaFeedbackMessage;
+
+  String _alexaStatusString(AlexaLinkStatus status) {
+    switch (status) {
+      case AlexaLinkStatus.linked:
+        return 'LINKED';
+      case AlexaLinkStatus.unlinked:
+        return 'UNLINKED';
+      case AlexaLinkStatus.unknown:
+        return 'UNKNOWN';
+    }
+  }
+
+  /// Fetches the current Alexa account link status using `iot_access_token`.
+  Future<AlexaLinkStatus> refreshAlexaLinkStatus({
+    String? statusUrl,
+    bool showLoading = true,
+  }) async {
+    if (showLoading) {
+      _alexaBusy = true;
+      writeRuntime('state.alexa.linkStatus', 'LOADING');
+    }
+    try {
+      final status = await AlexaLinkService.instance.fetchStatus(
+        token: accessToken,
+        url: statusUrl,
+      );
+      _alexaLinkStatus = status;
+      writeRuntime('state.alexa.linkStatus', _alexaStatusString(status));
+      return status;
+    } finally {
+      _alexaBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Opens the server-driven Chrome Custom Tab / ASWebAuthenticationSession
+  /// Alexa linking flow, waits for `efactorapp://alexa/...`, then refreshes status.
+  Future<AlexaLinkOutcome> startAlexaLinking({
+    String? linkUrl,
+    String? statusUrl,
+  }) async {
+    _alexaBusy = true;
+    _alexaFeedbackMessage = null;
+    writeRuntime('state.alexa.linkStatus', 'LOADING');
+    try {
+      var outcome = await AlexaLinkService.instance.linkWithOutcome(
+        token: accessToken,
+        url: linkUrl,
+      );
+      final refreshed = await AlexaLinkService.instance.fetchStatus(
+        token: accessToken,
+        url: statusUrl,
+      );
+      _alexaLinkStatus = refreshed;
+      writeRuntime('state.alexa.linkStatus', _alexaStatusString(refreshed));
+      // Tab closed without tapping "Return to app": linking completes
+      // server-side before the success page renders, so the status API is
+      // the source of truth. An explicit error callback is never overridden.
+      if (outcome.cancelled && refreshed == AlexaLinkStatus.linked) {
+        outcome = const AlexaLinkOutcome(linked: true);
+      }
+      if (outcome.linked && refreshed == AlexaLinkStatus.linked) {
+        _alexaFeedbackMessage = 'Alexa account linked';
+      } else if (outcome.errorMessage != null &&
+          outcome.errorMessage!.isNotEmpty) {
+        _alexaFeedbackMessage = outcome.errorMessage;
+      } else if (!outcome.cancelled) {
+        _alexaFeedbackMessage = 'Alexa linking not completed';
+      }
+      return outcome;
+    } finally {
+      _alexaBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Unlinks the Alexa account via POST `alexaUnlink` and updates status.
+  Future<bool> unlinkAlexaAccount({
+    String? unlinkUrl,
+    String? statusUrl,
+  }) async {
+    _alexaBusy = true;
+    _alexaFeedbackMessage = null;
+    writeRuntime('state.alexa.linkStatus', 'LOADING');
+    try {
+      final ok = await AlexaLinkService.instance.unlink(
+        token: accessToken,
+        url: unlinkUrl,
+      );
+      final refreshed = await AlexaLinkService.instance.fetchStatus(
+        token: accessToken,
+        url: statusUrl,
+      );
+      if (refreshed == AlexaLinkStatus.unknown && ok) {
+        _alexaLinkStatus = AlexaLinkStatus.unlinked;
+      } else {
+        _alexaLinkStatus = refreshed;
+      }
+      writeRuntime(
+        'state.alexa.linkStatus',
+        _alexaStatusString(_alexaLinkStatus),
+      );
+      _alexaFeedbackMessage =
+          ok ? 'Alexa account unlinked' : 'Failed to unlink Alexa account';
+      return ok;
+    } finally {
+      _alexaBusy = false;
+      notifyListeners();
+    }
+  }
 
   void _initSearchFromSchema() {
     final search = _map(page['header']?['search']);
@@ -665,6 +782,12 @@ class IotSduiState extends ChangeNotifier {
       return target != null && target.isNotEmpty;
     }
 
+    if (type == 'alexaLinkStatus' ||
+        type == 'alexaLink' ||
+        type == 'alexaUnlink') {
+      return true;
+    }
+
     if ((type == null || type.isEmpty) &&
         action['method'] != null &&
         action['url'] != null) {
@@ -768,6 +891,26 @@ class IotSduiState extends ChangeNotifier {
         writeRuntime(target, val);
         notifyListeners();
         return val;
+      }
+
+      if (type == 'alexaLinkStatus') {
+        return await refreshAlexaLinkStatus(
+          statusUrl: _nonEmptyString(action['statusUrl'] ?? action['url']),
+        );
+      }
+
+      if (type == 'alexaLink') {
+        return await startAlexaLinking(
+          linkUrl: _nonEmptyString(action['linkUrl'] ?? action['url']),
+          statusUrl: _nonEmptyString(action['statusUrl']),
+        );
+      }
+
+      if (type == 'alexaUnlink') {
+        return await unlinkAlexaAccount(
+          unlinkUrl: _nonEmptyString(action['unlinkUrl'] ?? action['url']),
+          statusUrl: _nonEmptyString(action['statusUrl']),
+        );
       }
 
       if ((type == null || type.isEmpty) &&
@@ -2174,6 +2317,11 @@ class IotSduiState extends ChangeNotifier {
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item.cast<dynamic, dynamic>()))
         .toList(growable: false);
+  }
+
+  String? _nonEmptyString(dynamic value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
   }
 
   Map<String, dynamic>? _map(dynamic value) {
