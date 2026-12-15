@@ -251,7 +251,10 @@ class ParameterCard extends StatelessWidget {
     ) ?? (embedded ? const Color(0xFF64748B) : null);
     final labelSize = _number(fieldLabel['fontSize']) ?? (embedded ? 12.0 : null);
     final labelWeight = _fontWeight(fieldLabel['fontWeight']) ?? (embedded ? FontWeight.w600 : null);
-    final uppercase = embedded ? false : (fieldLabel['uppercase'] == true);
+    // designSystem parameterCard.parts.label.uppercase (or the control's own
+    // cardStyle.fieldLabel) applies inside groups too — web paints grouped
+    // captions as RESISTANCE / TIMER, not Resistance / Timer.
+    final uppercase = fieldLabel['uppercase'] == true;
     final valueColor = SduiStyle.color(
       (fieldValue['color'] ??
               styles['textColor'] ??
@@ -571,8 +574,20 @@ class ParameterCard extends StatelessWidget {
         // Read-only text/value rows (voltage, current, rpm, name, …) show the
         // bound reading itself. The catalog TextField is often missing colors
         // and would replace the reading with a schema error.
+        // When the schema itself publishes a styled TextField child (fill
+        // color for the field box), web paints that read-only box. Render the
+        // schema child instead of collapsing the reading into the header.
+        final hasSchemaFieldBox = bodyChildren.any((child) {
+          if (_normalizedType(child['type']) != 'textfield') return false;
+          final properties = child['properties'];
+          final childProps = properties is Map ? properties['props'] : null;
+          if (childProps is! Map) return false;
+          return SduiStyle.color(childProps['fillColor']) != null ||
+              SduiStyle.color(childProps['backgroundColor']) != null;
+        });
         final isHeaderOnlyValue = !isTerminalConsole &&
             !isResponseText &&
+            !hasSchemaFieldBox &&
             ((bodyChildren.isEmpty &&
                 (normalizedComponentType == 'value' ||
                     normalizedComponentType == 'text' ||
@@ -693,8 +708,28 @@ class ParameterCard extends StatelessWidget {
         // Give every non-flex row accessory a *loose* finite allocation. Compact
         // controls keep their intrinsic size; width-sensitive controls can use
         // the remaining width. Existing schema Flex wrappers are preserved.
+        final accessoryTrack =
+            gridColumns.length >= 3 ? gridColumns[2] : 'auto';
+        final accessoryTrackKind = _gridTrackKind(accessoryTrack);
+        final trailingNodeType = bodyChildren.length == 1
+            ? _normalizedType(bodyChildren.first['type'])
+            : '';
+        final isIntrinsicTrailingControl = !rowComponentHasSchemaIssue &&
+            (normalizedComponentType == 'switch' ||
+                normalizedComponentType == 'toggleswitch' ||
+                normalizedComponentType == 'powerbutton' ||
+                trailingNodeType == 'switch' ||
+                trailingNodeType == 'toggleswitch' ||
+                trailingNodeType == 'powerbutton');
         Widget constrainRowAccessory(Widget child) {
           if (child is Flexible) return child;
+          if (accessoryTrackKind == 'fixed') {
+            return _wrapGridTrack(track: accessoryTrack, child: child);
+          }
+          if ((accessoryTrackKind == 'auto' || accessoryTrackKind == null) &&
+              isIntrinsicTrailingControl) {
+            return child;
+          }
           return Flexible(fit: FlexFit.loose, child: child);
         }
 
@@ -727,6 +762,25 @@ class ParameterCard extends StatelessWidget {
             caption = treeLabel;
           }
         }
+        // Schema visibility flags for the card caption and header value.
+        // They are read from the card props (component.widgetTree props) and
+        // the component props, and apply to every control type.
+        final compRaw = control['component'];
+        final compPropsRaw = compRaw is Map ? compRaw['props'] : null;
+        final visibilitySources = <Map>[
+          _cardProps,
+          if (compPropsRaw is Map) compPropsRaw,
+        ];
+        bool schemaFlag(String key, bool expected) => visibilitySources
+            .any((source) => _boolOrNull(source[key]) == expected);
+        final schemaHidesLabel =
+            schemaFlag('hideLabel', true) || schemaFlag('showTitle', false);
+        final schemaHidesValue = schemaFlag('hideValue', true) ||
+            schemaFlag('showValue', false) ||
+            schemaFlag('hideRawValue', true);
+        if (schemaHidesLabel) {
+          caption = '';
+        }
         final showCaption = caption.isNotEmpty &&
             caption.toLowerCase() != displayValue.toLowerCase() &&
             !_isUiComponentTypeName(caption);
@@ -744,7 +798,8 @@ class ParameterCard extends StatelessWidget {
         final showHeaderValue = !isTerminalConsole &&
             !isTrigger &&
             displayValue.isNotEmpty &&
-            (explicitHeaderValue ?? !controlAlreadyShowsValue);
+            (explicitHeaderValue ??
+                (!controlAlreadyShowsValue && !schemaHidesValue));
 
         var iconName = control['icon']?.toString() ?? '';
         if (iconName.isEmpty) {
@@ -772,7 +827,7 @@ class ParameterCard extends StatelessWidget {
                 padding,
               );
 
-        return Container(
+        return _wrapRevealTap(control, Container(
           constraints: BoxConstraints(minHeight: embedded ? 0 : minHeight!),
           clipBehavior: embedded ? Clip.none : clipBehavior,
           decoration: embedded
@@ -876,7 +931,25 @@ class ParameterCard extends StatelessWidget {
                         ],
                       )
                     : effectiveLayout == 'stacked'
-                        ? Row(
+                        ? (embedded &&
+                                (normalizedComponentType == 'slider' ||
+                                    normalizedComponentType == 'schemaslider' ||
+                                    control['flutterWidget']
+                                            ?.toString()
+                                            .trim()
+                                            .toLowerCase() ==
+                                        'slider' ||
+                                    control['controlType']
+                                            ?.toString()
+                                            .trim()
+                                            .toLowerCase() ==
+                                        'slider') &&
+                                !showCaption &&
+                                !showHeaderValue &&
+                                metaChipNode == null &&
+                                !isHeaderOnlyValue)
+                            ? componentWidget
+                            : Row(
                             crossAxisAlignment: _crossAxisAlignmentFromSchema(
                               gridAlignItems,
                             )!,
@@ -1123,8 +1196,75 @@ class ParameterCard extends StatelessWidget {
                 ),
             ],
           ),
-        );
+        ));
       },
+    );
+  }
+
+  /// A command whose schema publishes `revealBinding` (on the control, its
+  /// props or component.props) together with an onTap/onPressed/onClick
+  /// `update` action on that same binding opens and closes its response
+  /// rows when the card is tapped (web Get Status behaviour). Taps on an
+  /// inner interactive widget (slider, button) still go to that widget.
+  /// Every other card is returned unchanged.
+  Widget _wrapRevealTap(Map<String, dynamic> control, Widget child) {
+    dynamic prop(String key) {
+      final direct = control[key];
+      if (direct != null) return direct;
+      final props = control['props'];
+      if (props is Map && props[key] != null) return props[key];
+      final component = control['component'];
+      final componentProps = component is Map ? component['props'] : null;
+      if (componentProps is Map) return componentProps[key];
+      return null;
+    }
+
+    final revealBinding = prop('revealBinding')?.toString().trim() ?? '';
+    if (revealBinding.isEmpty) return child;
+
+    // Use the first event list that declares a tap; the same list is often
+    // copied to control.events and component.events, so do not merge them.
+    final component = control['component'];
+    final eventSources = <dynamic>[
+      control['events'],
+      if (component is Map) component['events'],
+    ];
+    Map? tapAction;
+    for (final source in eventSources) {
+      if (source is! List) continue;
+      for (final event in source) {
+        if (event is! Map) continue;
+        final name = event['event']?.toString().trim().toLowerCase() ?? '';
+        if (name != 'ontap' && name != 'onpressed' && name != 'onclick') {
+          continue;
+        }
+        final action = event['action'];
+        if (action is! Map) continue;
+        final type = action['type']?.toString().trim().toLowerCase() ?? '';
+        final target = action['binding']?.toString().trim() ?? '';
+        if (type == 'update' && target == revealBinding) {
+          tapAction = action;
+          break;
+        }
+      }
+      if (tapAction != null) break;
+    }
+    if (tapAction == null) return child;
+    final action = tapAction;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        final isToggle = action['toggle'] == true ||
+            action['toggle']?.toString().toLowerCase() == 'true';
+        if (isToggle) {
+          final on = AppState.telemetryIsOn(state.resolveBinding(revealBinding));
+          state.setBinding(revealBinding, !on);
+        } else if (action['value'] != null) {
+          state.setBinding(revealBinding, action['value']);
+        }
+      },
+      child: child,
     );
   }
 
@@ -1670,11 +1810,19 @@ class ParameterCard extends StatelessWidget {
             ? Map<String, dynamic>.from(
                 sourceControl['component']['props'] as Map)
             : <String, dynamic>{};
-    final controlProps = hasConflictingCopiedComponent
+    final rawControlProps = hasConflictingCopiedComponent
         ? const <String, dynamic>{}
         : sourceControl['props'] is Map
             ? Map<String, dynamic>.from(sourceControl['props'] as Map)
             : <String, dynamic>{};
+    final childType = _normalizedType(result['type']);
+    final controlProps =
+        (childType == 'schemaslider' || childType == 'slider')
+            ? (Map<String, dynamic>.from(rawControlProps)
+              ..remove('valueColor')
+              ..remove('textColor')
+              ..remove('color'))
+            : rawControlProps;
 
     // Merge from broad defaults to the concrete child. This preserves nested
     // style.parts.track.gradient, thumb styling, labels, and containers.
@@ -1752,7 +1900,6 @@ class ParameterCard extends StatelessWidget {
       }
     }
 
-    final childType = _normalizedType(result['type']);
     if (props['options'] != null ||
         childType == 'dropdown' ||
         childType == 'dropdownbutton' ||
@@ -1876,6 +2023,15 @@ class ParameterCard extends StatelessWidget {
 
     // Sliders already paint the number on the track. Text, value, and
     // read-only fields do not — the header is the reading.
+    if (normalized == 'slider' ||
+        normalized == 'schemaslider' ||
+        control['flutterWidget']?.toString().trim().toLowerCase() ==
+            'slider' ||
+        control['controlType']?.toString().trim().toLowerCase() == 'slider' ||
+        control['catalogComponentType']?.toString().trim().toLowerCase() ==
+            'slider') {
+      return '';
+    }
     final widgetTree = control['component']?['widgetTree'];
     final children = widgetTree is Map ? widgetTree['children'] : null;
     if (children is List && children.isNotEmpty) {

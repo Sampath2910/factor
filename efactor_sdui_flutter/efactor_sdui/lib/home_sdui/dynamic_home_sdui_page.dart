@@ -1156,17 +1156,15 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
             // back bar, no bottom nav) exactly like the old pushed-route did —
             // the warm WebView stays mounted/alive underneath.
             appBar: chromeHiddenForGrid ? null : appBar,
-            body: _TabSwipeDetector(
+            body: TabSwipeDetector(
               // Swipe only while the bottom bar is shown (bottomId != null),
-              // never in Grid fullscreen, never on a non-tab surface
-              // (activeTabIndex == -1, e.g. a pushed device-detail page), and
-              // never on the Grid tab so interactive cards respond to single taps
-              // without horizontal drag gesture arena contention.
+              // never in Grid fullscreen, and never on a non-tab surface
+              // (activeTabIndex == -1, e.g. a pushed device-detail page).
+              // Card taps are safe: the recognizer only claims a drag past
+              // _swipeTouchSlop, well after a tap has won or been cancelled.
               enabled: !chromeHiddenForGrid &&
                   bottomId != null &&
-                  state.activeTabIndex != -1 &&
-                  !state.shouldEmbedLiveGrid() &&
-                  state.activeTabIndex != 2,
+                  state.activeTabIndex != -1,
               state: state,
               child: _buildShellBody(
                 context,
@@ -1380,8 +1378,10 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
 /// Gesture safety: this is an ancestor horizontal-drag recognizer, so inner
 /// horizontal scrollers (carousels, device pagers) win the gesture arena and
 /// keep working; vertical scrolling is a different axis and is untouched.
-class _TabSwipeDetector extends StatefulWidget {
-  const _TabSwipeDetector({
+@visibleForTesting
+class TabSwipeDetector extends StatefulWidget {
+  const TabSwipeDetector({
+    super.key,
     required this.enabled,
     required this.state,
     required this.child,
@@ -1392,10 +1392,10 @@ class _TabSwipeDetector extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_TabSwipeDetector> createState() => _TabSwipeDetectorState();
+  State<TabSwipeDetector> createState() => _TabSwipeDetectorState();
 }
 
-class _TabSwipeDetectorState extends State<_TabSwipeDetector> {
+class _TabSwipeDetectorState extends State<TabSwipeDetector> {
   // Minimum horizontal fling speed (logical px/s) that counts as a tab swipe.
   static const double _velocityThreshold = 320;
   bool _switching = false;
@@ -1407,12 +1407,12 @@ class _TabSwipeDetectorState extends State<_TabSwipeDetector> {
 
     final current = widget.state.activeTabIndex;
     if (current < 0) return;
-    final tabCount = widget.state.bottomNavTabs.length;
 
     // Swipe left (negative velocity) → next tab; swipe right → previous tab.
-    // Clamp at the ends so there is no wrap past Home / Profile.
-    final target = velocity < 0 ? current + 1 : current - 1;
-    if (target < 0 || target >= tabCount || target == current) return;
+    // Null at the ends, so there is no wrap past Home / Profile.
+    final target =
+        widget.state.swipeTargetFrom(current, forward: velocity < 0);
+    if (target == null) return;
 
     _switching = true;
     try {
@@ -1430,11 +1430,12 @@ class _TabSwipeDetectorState extends State<_TabSwipeDetector> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    // Keep the same tree when disabled: dropping the detector would remount the
+    // child and reload the live IoT/Grid surfaces (e.g. on Grid fullscreen).
     return RawGestureDetector(
       behavior: HitTestBehavior.translucent,
       gestures: <Type, GestureRecognizerFactory>{
-        HorizontalDragGestureRecognizer:
+        if (widget.enabled) HorizontalDragGestureRecognizer:
             GestureRecognizerFactoryWithHandlers<
                 HorizontalDragGestureRecognizer>(
           () => HorizontalDragGestureRecognizer(),

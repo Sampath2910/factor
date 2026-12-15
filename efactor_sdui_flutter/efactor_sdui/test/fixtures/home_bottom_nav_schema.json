@@ -1,0 +1,344 @@
+{
+ "state": {},
+ "navigation": {
+  "initialRouteId": "home",
+  "unknownRouteActionId": "show-route-error",
+  "backBehavior": "history",
+  "preservePageState": true,
+  "preserveRouteOnSchemaReload": true,
+  "restoreLastRoute": true,
+  "resetToInitialRouteOnReload": false,
+  "maximumHistoryEntries": 20,
+  "activeRouteBinding": {
+   "$state": "navigation.activeRouteId"
+  },
+  "items": [
+   {
+    "id": "nav-home",
+    "slot": "home",
+    "fixed": true,
+    "label": "Home",
+    "iconToken": "home",
+    "routeId": "home",
+    "actionId": "navigate-home"
+   },
+   {
+    "id": "nav-devices",
+    "slot": "iot",
+    "fixed": true,
+    "label": "IoT",
+    "iconToken": "devices",
+    "routeId": "devices",
+    "actionId": "navigate-devices"
+   },
+   {
+    "id": "nav-applications",
+    "slot": "applications",
+    "fixed": true,
+    "label": "Explore",
+    "iconToken": "layers",
+    "routeId": "applications",
+    "actionId": "navigate-applications",
+    "elevated": true,
+    "variant": "elevated",
+    "style": "elevatedCenter",
+    "hideLabel": false,
+    "appearance": {
+     "backgroundColor": "#2563eb",
+     "backgroundColorLight": "#2563eb",
+     "backgroundColorDark": "#2563eb",
+     "iconColor": "#ffffff",
+     "iconColorLight": "#ffffff",
+     "iconColorDark": "#ffffff",
+     "labelColor": "#2563eb",
+     "size": "large",
+     "iconSize": 28,
+     "diameter": 58,
+     "elevated": true,
+     "shape": "circle"
+    }
+   },
+   {
+    "id": "nav-grid",
+    "slot": "grid",
+    "fixed": true,
+    "label": "Grid",
+    "iconToken": "grid",
+    "routeId": "grid",
+    "actionId": "navigate-grid"
+   },
+   {
+    "id": "nav-profile",
+    "slot": "profile",
+    "fixed": true,
+    "label": "Profile",
+    "iconToken": "profile",
+    "routeId": "profile",
+    "actionId": "navigate-profile"
+   }
+  ]
+ },
+ "appShell": {
+  "type": "appShell",
+  "persistent": true,
+  "persistsAcrossRoutes": true,
+  "persistOnRouteChange": true,
+  "replaceOnNestedSchema": false,
+  "bodySlot": "active-page",
+  "bottomNavigationComponentId": "main-bottom-navigation",
+  "floatingActionComponentId": null,
+  "bottomNavigationOutsidePageScroll": true,
+  "bottomNavigationFixed": true,
+  "bottomNavigationPosition": "fixed",
+  "bottomNavigationOverlay": false,
+  "contentAvoidsBottomNavigation": true,
+  "reservedBottomInset": 136,
+  "visibleOnRouteIds": [
+   "home",
+   "devices",
+   "applications",
+   "grid",
+   "profile",
+   "category",
+   "alerts",
+   "reports",
+   "rooms"
+  ],
+  "hideOnRouteIds": [
+   "login"
+  ],
+  "bottomNavigationVisibleWhen": {
+   "equals": [
+    {
+     "$state": "preferences.showBottomNav"
+    },
+    true
+   ]
+  }
+ },
+ "routes": {
+  "home": {
+   "path": "/home",
+   "pageId": "home",
+   "public": false,
+   "requiresAuthentication": true,
+   "requiredPermissions": [
+    "dashboard.read"
+   ],
+   "deepLinks": [
+    "efactor://home"
+   ],
+   "transition": "fade",
+   "restoreState": true
+  },
+  "devices": {
+   "path": "/devices",
+   "pageId": "devices",
+   "public": false,
+   "requiresAuthentication": true,
+   "requiredPermissions": [
+    "devices.read"
+   ],
+   "deepLinks": [
+    "efactor://devices"
+   ],
+   "transition": "fade",
+   "restoreState": true
+  },
+  "applications": {
+   "path": "/applications",
+   "pageId": "applications",
+   "public": false,
+   "requiresAuthentication": true,
+   "requiredPermissions": [
+    "dashboard.read"
+   ],
+   "deepLinks": [
+    "efactor://applications"
+   ],
+   "transition": "fade",
+   "restoreState": true
+  },
+  "grid": {
+   "path": "/grid",
+   "pageId": "grid",
+   "public": false,
+   "requiresAuthentication": true,
+   "requiredPermissions": [
+    "dashboard.read"
+   ],
+   "deepLinks": [
+    "efactor://grid"
+   ],
+   "transition": "fade",
+   "restoreState": true
+  },
+  "profile": {
+   "path": "/profile",
+   "pageId": "profile",
+   "public": false,
+   "requiresAuthentication": true,
+   "requiredPermissions": [
+    "profile.read"
+   ],
+   "deepLinks": [
+    "efactor://profile"
+   ],
+   "transition": "fade",
+   "restoreState": true
+  }
+ },
+ "pages": {
+  "home": {
+   "id": "home",
+   "routeId": "home",
+   "rootComponentId": "home-page",
+   "presentationStates": {
+    "loadingComponentId": "home-loading",
+    "errorComponentId": "home-error",
+    "offlineComponentId": "offline-banner"
+   },
+   "usesAppShell": true,
+   "keepBottomNavigation": true,
+   "bottomNavigationVisible": true,
+   "hideBottomNavigation": false,
+   "bottomNavigationComponentId": "main-bottom-navigation",
+   "chrome": "appShell"
+  },
+  "devices": {
+   "id": "devices",
+   "routeId": "devices",
+   "rootComponentId": "devices-page",
+   "presentationStates": {
+    "loadingComponentId": "devices-loading",
+    "emptyComponentId": "devices-empty",
+    "errorComponentId": "devices-error",
+    "offlineComponentId": "offline-banner"
+   },
+   "usesAppShell": true,
+   "keepBottomNavigation": true,
+   "bottomNavigationVisible": true,
+   "hideBottomNavigation": false,
+   "bottomNavigationComponentId": "main-bottom-navigation",
+   "chrome": "appShell",
+   "onEnterActions": [
+    {
+     "actionId": "refresh-devices-data-source"
+    }
+   ],
+   "dataSources": [
+    "devices"
+   ]
+  },
+  "applications": {
+   "id": "applications",
+   "routeId": "applications",
+   "rootComponentId": "applications-page",
+   "presentationStates": {
+    "offlineComponentId": "offline-banner"
+   },
+   "usesAppShell": true,
+   "keepBottomNavigation": true,
+   "bottomNavigationVisible": true,
+   "hideBottomNavigation": false,
+   "bottomNavigationComponentId": "main-bottom-navigation",
+   "chrome": "appShell"
+  },
+  "grid": {
+   "id": "grid",
+   "routeId": "grid",
+   "rootComponentId": "grid-page",
+   "presentationStates": {
+    "loadingComponentId": "grid-loading",
+    "emptyComponentId": "grid-empty",
+    "errorComponentId": "grid-error",
+    "offlineComponentId": "offline-banner"
+   },
+   "dataSourceId": "grid",
+   "usesAppShell": true,
+   "keepBottomNavigation": true,
+   "bottomNavigationVisible": true,
+   "hideBottomNavigation": false,
+   "bottomNavigationComponentId": "main-bottom-navigation",
+   "chrome": "appShell"
+  },
+  "profile": {
+   "id": "profile",
+   "routeId": "profile",
+   "rootComponentId": "profile-page",
+   "usesAppShell": true,
+   "keepBottomNavigation": true,
+   "bottomNavigationVisible": true,
+   "hideBottomNavigation": false,
+   "bottomNavigationComponentId": "main-bottom-navigation",
+   "chrome": "appShell"
+  }
+ },
+ "actionRegistry": {
+  "navigate-home": {
+   "type": "navigate",
+   "destination": {
+    "routeId": "home"
+   }
+  },
+  "navigate-devices": {
+   "type": "host-action",
+   "actionId": "open-iot"
+  },
+  "navigate-applications": {
+   "type": "open-url",
+   "url": "https://example.test/explore",
+   "openIn": "inAppWebView"
+  },
+  "navigate-grid": {
+   "type": "navigate",
+   "destination": {
+    "routeId": "grid"
+   }
+  },
+  "navigate-profile": {
+   "type": "navigate",
+   "destination": {
+    "routeId": "profile"
+   }
+  },
+  "open-grid": {
+   "type": "host-action",
+   "actionId": "open-grid"
+  },
+  "open-grid-module": {
+   "type": "navigate",
+   "destination": {
+    "routeId": "grid"
+   }
+  },
+  "open-iot-app": {
+   "type": "host-action",
+   "actionId": "open-iot"
+  }
+ },
+ "components": {
+  "home-page": {
+   "id": "home-page",
+   "type": "scrollPage"
+  },
+  "devices-page": {
+   "id": "devices-page",
+   "type": "scrollPage"
+  },
+  "applications-page": {
+   "id": "applications-page",
+   "type": "scrollPage"
+  },
+  "grid-page": {
+   "id": "grid-page",
+   "type": "scrollPage",
+   "dataSourceId": "grid",
+   "style": "gridNetwork"
+  },
+  "profile-page": {
+   "id": "profile-page",
+   "type": "scrollPage"
+  }
+ }
+}

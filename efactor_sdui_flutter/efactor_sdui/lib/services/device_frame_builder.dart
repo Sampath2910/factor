@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 /// Result of converting a schema control + runtime value into the final
 /// hexadecimal payload expected by the eFactor device transport.
@@ -51,6 +52,8 @@ class DeviceFrameBuilder {
   static DeviceFrameBuildResult build({
     required Map<String, dynamic> control,
     required dynamic runtimeValue,
+    Map<int, String>? settingHex,
+    int? ownFieldIndex,
   }) {
     final controlId = control['id']?.toString() ?? '<unknown>';
     final frame = Map<String, dynamic>.from(
@@ -58,15 +61,17 @@ class DeviceFrameBuilder {
           control['protocolMeta']?['frame'] as Map? ??
           const <String, dynamic>{},
     );
-    final commands = List<Map<String, dynamic>>.from(
-      (frame['commands'] as List? ?? const <dynamic>[])
-          .whereType<Map>()
-          .map(Map<String, dynamic>.from)
-          .where((field) =>
-              !_isEmptyCommandSlot(field) &&
-              !_isNonPayloadTriggerSlot(field) &&
-              !_isZeroWidthPayloadSlot(field)),
-    );
+    final commands = <Map<String, dynamic>>[];
+    final schemaIndexes = <int>[];
+    final rawCommands = frame['commands'] as List? ?? const <dynamic>[];
+    for (var index = 0; index < rawCommands.length; index++) {
+      final raw = rawCommands[index];
+      if (raw is! Map) continue;
+      final field = Map<String, dynamic>.from(raw);
+      if (!_isPayloadSlot(field)) continue;
+      commands.add(field);
+      schemaIndexes.add(index);
+    }
     if (commands.isEmpty) {
       return DeviceFrameBuildResult.failure(
         'controls[id="$controlId"].deviceFrame.commands is empty; '
@@ -149,11 +154,23 @@ class DeviceFrameBuilder {
             field['initial_value'];
       }
 
-      final mapping = _mapRuntimeValue(
-        control: control,
-        field: field,
-        runtimeValue: runtimeValue,
-      );
+      final schemaIndex = schemaIndexes[index];
+      final _MappedValue mapping;
+      if (settingHex == null) {
+        mapping = _mapRuntimeValue(
+          control: control,
+          field: field,
+          runtimeValue: runtimeValue,
+        );
+      } else {
+        // Several settings share this frame: each field takes only its own
+        // value, and fields without one keep the byte the schema declares.
+        final own = settingHex[schemaIndex];
+        if (own != null) rawValue = own;
+        mapping = own != null && schemaIndex == ownFieldIndex
+            ? _MappedValue(true, own)
+            : const _MappedValue(false, null);
+      }
       if (mapping.matched) {
         rawValue = mapping.value;
         mappedProtocolValue ??= mapping.value;
@@ -161,7 +178,8 @@ class DeviceFrameBuilder {
           runtimeValue,
           protocolValue: mapping.value,
         );
-      } else if (!_looksLikeCommandId(normalizedName) &&
+      } else if (settingHex == null &&
+          !_looksLikeCommandId(normalizedName) &&
           !_looksLikeFunctionCode(normalizedName) &&
           !_looksLikeActionId(normalizedName) &&
           !_looksLikeTerminator(normalizedName)) {
@@ -233,6 +251,192 @@ class DeviceFrameBuilder {
       numericValue: mappedNumericValue,
     );
   }
+
+  static bool _isPayloadSlot(Map<String, dynamic> field) =>
+      !_isEmptyCommandSlot(field) &&
+      !_isNonPayloadTriggerSlot(field) &&
+      !_isZeroWidthPayloadSlot(field);
+
+  /// True when [field] carries a value the user can set, as opposed to fixed
+  /// frame structure (CommandId, Terminator, `ui_type: None`) or a button.
+  static bool isSettingField(Map<String, dynamic> field) {
+    if (!_isPayloadSlot(field)) return false;
+    if (_positiveInt(field['byte_start_position']) == null ||
+        _positiveInt(field['no_of_bytes']) == null) {
+      return false;
+    }
+    final name = (field['default_name'] ?? field['Field_description'])
+            ?.toString()
+            .trim()
+            .toLowerCase() ??
+        '';
+    if (_looksLikeCommandId(name) ||
+        _looksLikeFunctionCode(name) ||
+        _looksLikeActionId(name) ||
+        _looksLikeTerminator(name)) {
+      return false;
+    }
+    final uiType = field['ui_type']?.toString().trim().toLowerCase() ?? '';
+    return uiType.isNotEmpty &&
+        uiType != 'none' &&
+        uiType != 'button' &&
+        !uiType.contains('trigger');
+  }
+
+  /// True when one frame carries two or more settings, so a value must go to
+  /// its own field only. Bit-packed frames are excluded.
+  static bool hasMultipleSettings(List<dynamic> commands) {
+    var count = 0;
+    for (final raw in commands.whereType<Map>()) {
+      final field = Map<String, dynamic>.from(raw);
+      final level = field['field_level']?.toString().trim().toLowerCase() ?? '';
+      if (level.isNotEmpty && level != 'bytewise') return false;
+      if (isSettingField(field)) count++;
+    }
+    return count > 1;
+  }
+
+  static final RegExp _plainNumber = RegExp(r'^[+-]?\d+(\.\d+)?$');
+
+  static bool _isFloatField(Map<String, dynamic> field) {
+    final type = field['data_type']?.toString().trim().toLowerCase() ?? '';
+    return type.startsWith('float') || type == 'double';
+  }
+
+  /// Protocol hex of one setting, following the field's own `data_type`,
+  /// `no_of_bytes` and the control's options. Null when [value] is not valid
+  /// for the field; nothing is rounded, truncated or guessed.
+  static String? encodeSetting({
+    required Map<String, dynamic> control,
+    required Map<String, dynamic> field,
+    required dynamic value,
+  }) {
+    final byteCount = _positiveInt(field['no_of_bytes']);
+    if (byteCount == null || _isBlank(value)) return null;
+
+    if (!_takesNumber(control)) {
+      final mapped = _optionProtocolValue(control, field, value);
+      return _isBlank(mapped)
+          ? null
+          : _explicitProtocolHex(mapped, byteCount: byteCount);
+    }
+
+    if (value is! num && value is! String) return null;
+    final text = value.toString().trim();
+    final number =
+        value is num ? value : (_plainNumber.hasMatch(text) ? num.parse(text) : null);
+    if (number == null || !number.isFinite) return null;
+
+    if (_isFloatField(field)) {
+      final data = ByteData(byteCount == 8 ? 8 : 4);
+      if (byteCount == 4) {
+        data.setFloat32(0, number.toDouble());
+        if (!data.getFloat32(0).isFinite) return null;
+      } else if (byteCount == 8) {
+        data.setFloat64(0, number.toDouble());
+      } else {
+        return null;
+      }
+      return data.buffer
+          .asUint8List()
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
+          .join();
+    }
+
+    final type = field['data_type']?.toString().trim().toLowerCase() ?? '';
+    if (type.isNotEmpty && !type.contains('int')) return null;
+    final isSlider =
+        control['componentType']?.toString().trim().toLowerCase() == 'slider';
+    final whole = isSlider ? number.round() : number.toInt();
+    if (!isSlider && whole != number) return null;
+    final signed = type.contains('int') && !type.startsWith('u');
+    final range = BigInt.one << (byteCount * 8);
+    final big = BigInt.from(whole);
+    final low = signed ? -(range >> 1) : BigInt.zero;
+    final high = (signed ? range >> 1 : range) - BigInt.one;
+    if (big < low || big > high) return null;
+    return (big.isNegative ? big + range : big)
+        .toRadixString(16)
+        .padLeft(byteCount * 2, '0')
+        .toUpperCase();
+  }
+
+  /// The bytes the schema already publishes in `field.value`, when they are a
+  /// complete hexadecimal value (and a known option for a choice control).
+  static String? declaredSettingHex({
+    required Map<String, dynamic>? control,
+    required Map<String, dynamic> field,
+  }) {
+    final byteCount = _positiveInt(field['no_of_bytes']);
+    final text = field['value']?.toString().trim().toUpperCase() ?? '';
+    if (byteCount == null ||
+        text.length != byteCount * 2 ||
+        !RegExp(r'^[0-9A-F]+$').hasMatch(text)) {
+      return null;
+    }
+    if (control != null &&
+        !_takesNumber(control) &&
+        _isBlank(_optionProtocolValue(control, field, text))) {
+      return null;
+    }
+    return text;
+  }
+
+  /// Reads protocol bytes back as the number they stand for.
+  static num? decodeSettingNumber(Map<String, dynamic> field, String hex) {
+    final bits = BigInt.tryParse(hex, radix: 16);
+    if (bits == null) return null;
+    if (_isFloatField(field)) {
+      if (hex.length != 8) return null;
+      return (ByteData(4)..setUint32(0, bits.toInt())).getFloat32(0);
+    }
+    return bits.bitLength > 52 ? null : bits.toInt();
+  }
+
+  static bool _takesNumber(Map<String, dynamic> control) {
+    final type =
+        control['componentType']?.toString().trim().toLowerCase() ?? '';
+    return type == 'slider' || type == 'textfield';
+  }
+
+  static dynamic _optionProtocolValue(
+    Map<String, dynamic> control,
+    Map<String, dynamic> field,
+    dynamic value,
+  ) {
+    final labels = _bracketTokens(field['asperui']);
+    final values = _bracketTokens(field['asperui_values']);
+    if (labels.isNotEmpty && labels.length == values.length) {
+      for (final candidates in <List<String>>[values, labels]) {
+        final index = candidates.indexWhere(
+          (candidate) => _sameChoice(candidate, value),
+        );
+        if (index >= 0) return values[index];
+      }
+      if (value is bool && values.length == 2) {
+        var onIndex = labels.indexWhere(_isOnLabel);
+        if (onIndex < 0) onIndex = 1;
+        return values[value ? onIndex : 1 - onIndex];
+      }
+    }
+    final options = control['options'];
+    if (options is List) {
+      for (final item in options.whereType<Map>()) {
+        if (_sameChoice(item['value'], value) ||
+            _sameChoice(item['runtimeValue'], value) ||
+            _sameChoice(item['label'], value)) {
+          return item['value'];
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Text match only: protocol values such as `0000FF` are not decimals.
+  static bool _sameChoice(dynamic a, dynamic b) =>
+      a != null &&
+      b != null &&
+      a.toString().trim().toLowerCase() == b.toString().trim().toLowerCase();
 
   static _MappedValue _mapRuntimeValue({
     required Map<String, dynamic> control,

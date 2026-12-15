@@ -83,6 +83,11 @@ class AppState extends ChangeNotifier {
     'updatedAt': null,
   };
   final Map<String, Timer> _sendDebounce = <String, Timer>{};
+
+  /// Drag-send pacing (slider `onChanged → send`): one frame per
+  /// interaction.debounceMs window while the finger moves.
+  final Map<String, Timer> _dragSendCooldown = <String, Timer>{};
+  final Set<String> _dragSendPending = <String>{};
   final Set<String> _pendingBindings = <String>{};
   final Map<String, dynamic> _optimisticPrevious = <String, dynamic>{};
   final Map<String, dynamic> _runtimeState = <String, dynamic>{};
@@ -116,6 +121,14 @@ class AppState extends ChangeNotifier {
   // and unsent drafts (before pressing sendButton) survive background polls.
   final Set<String> _userEditedTextBindings = <String>{};
   final Set<String> _unsentTextDraftBindings = <String>{};
+
+  /// Reading each unsent draft replaced, so another setting in the same frame
+  /// never sends text the user is still typing.
+  final Map<String, dynamic> _draftBaselines = <String, dynamic>{};
+
+  /// Set when a frame was held back because another setting is not known yet.
+  /// The user's choice then stays on screen instead of being rolled back.
+  bool _heldForUnknownSetting = false;
 
   static String _canonicalParameterBindingKey(String binding) {
     if (binding.startsWith('device.parameters.') ||
@@ -646,6 +659,53 @@ class AppState extends ChangeNotifier {
     return pages[_activePageIndex.clamp(0, pages.length - 1)];
   }
 
+  /// Looks up [key] in `localization.locales[<defaultLocale|fallbackLocale>].keys`.
+  String? localizedString(String? key) {
+    final lookup = key?.trim() ?? '';
+    if (lookup.isEmpty) return null;
+    final localization = _schema['localization'];
+    if (localization is! Map) return null;
+    final locales = localization['locales'];
+    if (locales is! Map) return null;
+    for (final locale in <dynamic>{
+      localization['defaultLocale'],
+      localization['fallbackLocale'],
+    }) {
+      final entry = locale == null ? null : locales[locale.toString()];
+      final keys = entry is Map ? entry['keys'] : null;
+      final text = keys is Map ? keys[lookup]?.toString().trim() : null;
+      if (text != null && text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
+  /// Display title for [page]: the localized string its navigation route names
+  /// via `titleKey` (web shows `Page 2. Configure.Config`), else `page.title`.
+  /// `page['title']` itself stays the protocol page name used for frame lookup.
+  String? displayPageTitle(Map<dynamic, dynamic> page) {
+    String? titleKey = page['titleKey']?.toString();
+    if (titleKey == null || titleKey.trim().isEmpty) {
+      final graph = _schema['navigation'] is Map
+          ? (_schema['navigation'] as Map)['graph']
+          : null;
+      final routes = graph is Map ? graph['routes'] : null;
+      if (routes is List) {
+        final id = page['id']?.toString();
+        final pageNo = page['pageNo']?.toString();
+        for (final route in routes) {
+          if (route is! Map) continue;
+          final sameId = id != null && route['id']?.toString() == id;
+          final samePageNo =
+              pageNo != null && route['pageNo']?.toString() == pageNo;
+          if (!sameId && !samePageNo) continue;
+          titleKey = route['titleKey']?.toString();
+          break;
+        }
+      }
+    }
+    return localizedString(titleKey) ?? page['title']?.toString();
+  }
+
   bool isBindingPending(String binding) => _pendingBindings.contains(binding);
 
   void _initialize(Map<String, dynamic> schema) {
@@ -1054,7 +1114,7 @@ class AppState extends ChangeNotifier {
         return _activePageIndex;
       case 'state.activePageName':
       case 'navigation.activePage.title':
-        return activePage['title'];
+        return activePage.isEmpty ? null : displayPageTitle(activePage);
       case 'state.activePageSubtitle':
         return activePage['subtitle'];
       case 'state.activePageNo':
@@ -2581,9 +2641,13 @@ class AppState extends ChangeNotifier {
       }
     }
 
-    // Check declared control placeholders
+    // Check declared control placeholders. A numeric control `value` is the
+    // schema's decoded reading (tuning Resistance 0.1 / Frequence 5000), not
+    // a field name; treating it as a placeholder made seeding fall through to
+    // the raw frame hex (`3DCCCCCC`).
+    final declaredValue = control['value'];
     for (final raw in <dynamic>[
-      control['value'],
+      if (!_isNumericReading(declaredValue)) declaredValue,
       control['label'],
       control['parameter'],
       control['parameterName'],
@@ -2594,6 +2658,12 @@ class AppState extends ChangeNotifier {
 
     return false;
   }
+
+  /// A numeric control `value` (0.1, 5000, "01", 0) is the schema's decoded
+  /// reading, never a field-name placeholder.
+  static bool _isNumericReading(dynamic value) =>
+      value is num ||
+      (value != null && num.tryParse(value.toString().trim()) != null);
 
   /// True when [value] is still the protocol field name rather than a reading.
   static bool isCommandFieldNamePlaceholder(
@@ -2831,8 +2901,9 @@ class AppState extends ChangeNotifier {
 
   bool _responseReadingIsPlaceholder(Map<String, dynamic> control, String text) {
     if (text.trim().isEmpty || isUnsetTelemetryValue(text)) return true;
+    final declaredValue = control['value'];
     for (final raw in <dynamic>[
-      control['value'],
+      if (!_isNumericReading(declaredValue)) declaredValue,
       control['label'],
       control['parameter'],
       control['parameterName'],
@@ -2851,6 +2922,7 @@ class AppState extends ChangeNotifier {
     final key = parameterKeyForBinding(binding);
     final canonical = _canonicalParameterBindingKey(binding);
     if (_unsentTextDraftBindings.contains(canonical)) {
+      _draftBaselines[canonical] = value;
       return true;
     }
     if (_keyIsLogGate(key)) {
@@ -3078,8 +3150,8 @@ class AppState extends ChangeNotifier {
   }) {
     final canonical = _canonicalParameterBindingKey(binding);
     _userEditedTextBindings.add(canonical);
-    if (!dispatch) {
-      _unsentTextDraftBindings.add(canonical);
+    if (!dispatch && _unsentTextDraftBindings.add(canonical)) {
+      _draftBaselines[canonical] = resolveBinding(binding);
     }
 
     if (binding.startsWith('device.parameters.') ||
@@ -3278,6 +3350,33 @@ class AppState extends ChangeNotifier {
 
   bool isBindingWritable(String binding) => _isBindingWritable(binding);
 
+  /// True when the control bound to [binding] declares `onChanged → send` in
+  /// control.events or component.events. A slider with this event writes to
+  /// the device while it is dragged; without it the slider writes only on
+  /// release (onChangeEnd / onValueCommitted).
+  bool controlSendsOnChange(String binding) {
+    final control = controlForBinding(binding);
+    if (control == null) return false;
+    final component = control['component'];
+    for (final source in <dynamic>[
+      control['events'],
+      if (component is Map) component['events'],
+    ]) {
+      if (source is! List) continue;
+      for (final event in source) {
+        if (event is! Map) continue;
+        final name = event['event']?.toString().trim().toLowerCase();
+        final action = event['action'];
+        if (name == 'onchanged' &&
+            action is Map &&
+            action['type']?.toString().trim().toLowerCase() == 'send') {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   bool _isControlWritable(Map<String, dynamic> control) {
     if (control['writable'] == false || control['readOnly'] == true) {
       return false;
@@ -3294,6 +3393,59 @@ class AppState extends ChangeNotifier {
     if (access == null) return control['interactive'] != false;
     final normalized = access.toLowerCase().replaceAll(' ', '');
     return normalized.contains('write');
+  }
+
+  /// Pacing for drag sends: control.interaction.debounceMs, else
+  /// component.interaction.debounceMs. settings.interaction is not read.
+  int _dragSendIntervalMs(Map<String, dynamic> control) {
+    for (final source in <dynamic>[
+      control['interaction'],
+      (control['component'] is Map)
+          ? (control['component'] as Map)['interaction']
+          : null,
+    ]) {
+      if (source is! Map) continue;
+      final raw = source['debounceMs'];
+      final ms = raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '');
+      if (ms != null && ms > 0) return ms;
+    }
+    return 0;
+  }
+
+  /// Slider drag with `onChanged → send`: update locally on every tick and
+  /// send at most one frame per debounceMs window. The first tick sends at
+  /// once; ticks inside the window send the latest value when it closes.
+  void sendWhileDragging(String binding, dynamic value) {
+    setBinding(binding, value, dispatch: false);
+    final control = controlForBinding(binding);
+    if (control == null || !_isControlWritable(control)) return;
+    if (_dragSendCooldown[binding]?.isActive ?? false) {
+      _dragSendPending.add(binding);
+      return;
+    }
+    _sendDragFrame(binding, _dragSendIntervalMs(control));
+  }
+
+  void _sendDragFrame(String binding, int intervalMs) {
+    _dragSendPending.remove(binding);
+    unawaited(sendBinding(binding));
+    if (intervalMs <= 0) return;
+    _dragSendCooldown[binding] = Timer(
+      Duration(milliseconds: intervalMs),
+      () {
+        _dragSendCooldown.remove(binding);
+        if (_dragSendPending.contains(binding)) {
+          _sendDragFrame(binding, intervalMs);
+        }
+      },
+    );
+  }
+
+  /// Finger lifted: drop any queued drag frame so the release send
+  /// (onChangeEnd / onValueCommitted) is the single final frame.
+  void endDragSend(String binding) {
+    _dragSendCooldown.remove(binding)?.cancel();
+    _dragSendPending.remove(binding);
   }
 
   static final RegExp _protocolByte = RegExp(r'^[0-9a-f]{1,2}$');
@@ -5273,6 +5425,198 @@ class AppState extends ChangeNotifier {
     return value != null && value > 0 ? value : null;
   }
 
+  /// Position of the control's own field in `deviceFrame.commands`, from
+  /// `protocolMeta.field_index` or the schema id (`…:command-N-…`).
+  static int? _commandFieldIndexFor(Map<String, dynamic> control) {
+    final meta = control['protocolMeta'];
+    final declared = meta is Map ? meta['field_index'] : null;
+    final index = int.tryParse(declared?.toString() ?? '');
+    if (index != null && index >= 0) return index;
+    final match = _commandControlId.firstMatch(control['id']?.toString() ?? '');
+    return int.tryParse(match?.group(1) ?? '');
+  }
+
+  /// Builds the frame for [control]. When the frame carries several settings,
+  /// only the control's own field takes [value]; the others are sent with
+  /// their current readings. Returns null after telling the user why when a
+  /// value is not valid or another setting is not known yet.
+  DeviceFrameBuildResult? _buildDeviceFrame({
+    required Map<String, dynamic> control,
+    required Map<String, dynamic> effectiveControl,
+    required dynamic value,
+  }) {
+    final frame = effectiveControl['deviceFrame'];
+    final commands = frame is Map ? frame['commands'] : null;
+    final ownIndex = _commandFieldIndexFor(control);
+    if (commands is! List ||
+        commands.isEmpty ||
+        ownIndex == null ||
+        !isCommandControl(control) ||
+        !DeviceFrameBuilder.hasMultipleSettings(commands)) {
+      return DeviceFrameBuilder.build(
+        control: effectiveControl,
+        runtimeValue: value,
+      );
+    }
+
+    // A schema may list the same frame twice; ids then continue past the
+    // frame length, so each copy is kept to its own rows.
+    final ownField = ownIndex % commands.length;
+    final copy = ownIndex ~/ commands.length;
+    final siblings = <int, Map<String, dynamic>>{};
+    final frameName = control['deviceFrame']?['name']?.toString();
+    for (final candidate in controls) {
+      if (!isCommandControl(candidate) ||
+          candidate['pageNo']?.toString() != control['pageNo']?.toString() ||
+          candidate['parameterName']?.toString() !=
+              control['parameterName']?.toString() ||
+          candidate['deviceFrame']?['name']?.toString() != frameName) {
+        continue;
+      }
+      final index = _commandFieldIndexFor(candidate);
+      if (index == null || index ~/ commands.length != copy) continue;
+      siblings.putIfAbsent(index % commands.length, () => candidate);
+    }
+
+    final ownType =
+        '${control['componentType']} ${control['valueType']}'.toLowerCase();
+    final ownRaw = commands[ownField];
+    if (!ownType.contains('button') &&
+        !ownType.contains('trigger') &&
+        (ownRaw is! Map ||
+            !DeviceFrameBuilder.isSettingField(
+              Map<String, dynamic>.from(ownRaw.cast<dynamic, dynamic>()),
+            ))) {
+      return DeviceFrameBuildResult.failure(
+        'controls[id="${control['id']}"] does not point to a setting in '
+        'deviceFrame.commands.',
+      );
+    }
+
+    final settingHex = <int, String>{};
+    final unknown = <String>[];
+    for (var index = 0; index < commands.length; index++) {
+      final raw = commands[index];
+      if (raw is! Map) continue;
+      final field = Map<String, dynamic>.from(raw.cast<dynamic, dynamic>());
+      if (!DeviceFrameBuilder.isSettingField(field)) continue;
+      final fieldName = field['default_name']?.toString().trim() ?? '';
+
+      if (index == ownField) {
+        final hex = _untouchedRawReading(control, field, value) ??
+            DeviceFrameBuilder.encodeSetting(
+              control: control,
+              field: field,
+              value: value,
+            );
+        if (hex == null) {
+          _showCommandError(
+            'Not sent: "$value" is not a valid value for '
+            '${fieldName.isEmpty ? 'this setting' : fieldName}.',
+          );
+          return null;
+        }
+        settingHex[index] = hex;
+        continue;
+      }
+
+      final hex = _currentSettingHex(siblings[index], field);
+      if (hex == null) {
+        unknown.add(fieldName.isEmpty ? 'setting ${index + 1}' : fieldName);
+      } else {
+        settingHex[index] = hex;
+      }
+    }
+
+    if (unknown.isNotEmpty) {
+      _heldForUnknownSetting = true;
+      _showCommandError(
+        'Not sent yet. These settings go together and need a value first: '
+        '${unknown.join(', ')}.',
+      );
+      return null;
+    }
+
+    return DeviceFrameBuilder.build(
+      control: effectiveControl,
+      runtimeValue: value,
+      settingHex: settingHex,
+      ownFieldIndex: ownField,
+    );
+  }
+
+  /// A text field can still hold the frame's own hexadecimal (`0000012C`) when
+  /// the schema publishes no decoded reading. Those bytes are sent unchanged.
+  /// Once the user has edited the field, only zero-padded text still counts as
+  /// hexadecimal; `1200` is then the number they typed.
+  String? _untouchedRawReading(
+    Map<String, dynamic> control,
+    Map<String, dynamic> field,
+    dynamic value,
+  ) {
+    if (value is! String || !isUnsetTelemetryValue(field['asperui_value'])) {
+      return null;
+    }
+    final declared = DeviceFrameBuilder.declaredSettingHex(
+      control: control,
+      field: field,
+    );
+    if (declared == null || declared != value.trim().toUpperCase()) return null;
+    final edited = _userEditedTextBindings.contains(
+      _canonicalParameterBindingKey(control['binding']?.toString() ?? ''),
+    );
+    final padded = declared.length > 2 && declared.startsWith('0');
+    final hasLetter = RegExp('[A-F]').hasMatch(declared);
+    return !edited || padded || hasLetter ? declared : null;
+  }
+
+  /// Current bytes of another setting in the same frame, or null when it is
+  /// not reliably known.
+  String? _currentSettingHex(
+    Map<String, dynamic>? control,
+    Map<String, dynamic> field,
+  ) {
+    final declared = DeviceFrameBuilder.declaredSettingHex(
+      control: control,
+      field: field,
+    );
+    if (control == null) return declared;
+
+    final binding = control['binding']?.toString() ?? '';
+    final canonical = _canonicalParameterBindingKey(binding);
+    final current = _unsentTextDraftBindings.contains(canonical)
+        ? _draftBaselines[canonical]
+        : resolveBinding(binding);
+
+    final decoded = field['asperui_value'];
+    if (_untouchedRawReading(control, field, current) == null) {
+      for (final reading in <dynamic>[current, decoded]) {
+        if (isUnsetTelemetryValue(reading)) continue;
+        final hex = DeviceFrameBuilder.encodeSetting(
+          control: control,
+          field: field,
+          value: reading,
+        );
+        if (hex != null) return hex;
+      }
+    }
+
+    // Only the frame's own bytes are left. Do not trust them when the same
+    // schema shows a different number on the control.
+    if (declared == null) return null;
+    final accessory = control['rightAccessory'];
+    final shown = num.tryParse(
+      (accessory is Map ? accessory['value'] : null)?.toString().trim() ?? '',
+    );
+    final stored = DeviceFrameBuilder.decodeSettingNumber(field, declared);
+    if (shown != null &&
+        stored != null &&
+        (shown - stored).abs() > 1e-6 * math.max(1, shown.abs())) {
+      return null;
+    }
+    return declared;
+  }
+
   DeviceCommandRequest? _buildCommandRequest({
     required Map<String, dynamic> control,
     required String binding,
@@ -5314,10 +5658,12 @@ class AppState extends ChangeNotifier {
       'appValue=$value protocolValue=${mappedProtocolValue ?? "<unmapped>"}',
     );
 
-    final frameBuild = DeviceFrameBuilder.build(
-      control: effectiveControl,
-      runtimeValue: value,
+    final frameBuild = _buildDeviceFrame(
+      control: control,
+      effectiveControl: effectiveControl,
+      value: value,
     );
+    if (frameBuild == null) return null;
     if (!frameBuild.ok) {
       _showCommandError(
         '[Device Command] Schema frame is incomplete/invalid.\n'
@@ -5572,6 +5918,7 @@ class AppState extends ChangeNotifier {
     final value = resolveBinding(binding);
     final canonical = _canonicalParameterBindingKey(binding);
     _unsentTextDraftBindings.remove(canonical);
+    _draftBaselines.remove(canonical);
     _locallyChangedAt[canonical] = DateTime.now();
     final hadOptimisticPrevious = _optimisticPrevious.containsKey(binding);
     final previous = _optimisticPrevious.remove(binding);
@@ -5583,7 +5930,9 @@ class AppState extends ChangeNotifier {
       value: value,
     );
     if (request == null) {
-      if (hadOptimisticPrevious && !isAccordionToggle) {
+      final held = _heldForUnknownSetting;
+      _heldForUnknownSetting = false;
+      if (hadOptimisticPrevious && !isAccordionToggle && !held) {
         _rollbackBinding(binding, previous);
       }
       return;
@@ -5933,6 +6282,9 @@ class AppState extends ChangeNotifier {
     // Flush any pending parameter write so the last toggle/slider isn't lost.
     unawaited(_persistParametersNow());
     for (final timer in _sendDebounce.values) {
+      timer.cancel();
+    }
+    for (final timer in _dragSendCooldown.values) {
       timer.cancel();
     }
     for (final tick in _bindingTicks.values) {

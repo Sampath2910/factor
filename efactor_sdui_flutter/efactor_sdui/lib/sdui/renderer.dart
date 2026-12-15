@@ -2813,6 +2813,25 @@ class _ApiControlGroup extends StatelessWidget {
     final resolvedChipFontWeight = chipFontWeight;
     final resolvedAccentWidth = accentVisible ? (accentWidth ?? 0.0) : 0.0;
 
+    final firstProps = _map(first['props']);
+    final firstTreeProps = _map(
+      first['component']?['widgetTree']?['properties']?['props'],
+    );
+    final showGroupCount = !(firstProps['hideGroupCount'] == true ||
+        firstTreeProps['hideGroupCount'] == true ||
+        firstProps['showGroupCount'] == false ||
+        firstTreeProps['showGroupCount'] == false ||
+        metaStyle['visible'] == false);
+    final showHeaderDot = labelStyle['dotVisible'] != false &&
+        firstProps['showDot'] != false &&
+        groupMap['showDot'] != false;
+    // Header dot geometry: schema (labelStyle.dotSize / dotGap / dotColor)
+    // wins; the previous built-in values remain only as the fallback.
+    final headerDotSize = _number(labelStyle['dotSize']) ?? 7.0;
+    final headerDotGap = _number(labelStyle['dotGap']) ?? 8.0;
+    final headerDotColor =
+        SduiStyle.color(labelStyle['dotColor']?.toString()) ?? themeAccent;
+
     final chipText = SchemaRuntime.parameterGroupChipLabel(
       count: controls.length,
       metaChipStyle: metaStyle,
@@ -2852,6 +2871,17 @@ class _ApiControlGroup extends StatelessWidget {
                 if (label.isNotEmpty) ...[
                   Row(
                     children: [
+                      if (showHeaderDot) ...[
+                        Container(
+                          width: headerDotSize,
+                          height: headerDotSize,
+                          decoration: BoxDecoration(
+                            color: headerDotColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        SizedBox(width: headerDotGap),
+                      ],
                       Expanded(
                         child: Text(
                           labelStyle['uppercase'] == true
@@ -2866,30 +2896,31 @@ class _ApiControlGroup extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Container(
-                        constraints: BoxConstraints(
-                          minWidth: resolvedChipMinWidth,
-                          minHeight: resolvedChipHeight,
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: resolvedChipPadding,
-                        ),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: resolvedChipBackground,
-                          borderRadius: BorderRadius.circular(
-                            resolvedChipHeight / 2,
+                      if (showGroupCount)
+                        Container(
+                          constraints: BoxConstraints(
+                            minWidth: resolvedChipMinWidth,
+                            minHeight: resolvedChipHeight,
+                          ),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: resolvedChipPadding,
+                          ),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: resolvedChipBackground,
+                            borderRadius: BorderRadius.circular(
+                              resolvedChipHeight / 2,
+                            ),
+                          ),
+                          child: Text(
+                            chipText,
+                            style: TextStyle(
+                              color: resolvedChipColor,
+                              fontSize: resolvedChipFontSize,
+                              fontWeight: resolvedChipFontWeight,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          chipText,
-                          style: TextStyle(
-                            color: resolvedChipColor,
-                            fontSize: resolvedChipFontSize,
-                            fontWeight: resolvedChipFontWeight,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                   SizedBox(height: stackedGap),
@@ -2935,11 +2966,36 @@ Widget _responseRows({
   required SduiRenderer renderer,
   required double spacing,
 }) {
+  // The schema may publish revealsResponse / revealBinding on the control
+  // itself, on control.props, or on control.component.props.
+  dynamic revealProp(Map<String, dynamic> control, String key) {
+    final direct = control[key];
+    if (direct != null) return direct;
+    final props = control['props'];
+    if (props is Map && props[key] != null) return props[key];
+    final component = control['component'];
+    final componentProps = component is Map ? component['props'] : null;
+    if (componentProps is Map && componentProps[key] != null) {
+      return componentProps[key];
+    }
+    return null;
+  }
+
+  bool revealsRows(Map<String, dynamic> control) =>
+      AppState.frameRevealsResponseRows(control) ||
+      revealProp(control, 'revealsResponse') == true ||
+      revealProp(control, 'revealBinding') != null;
+
+  // The opener is the command control. Response rows can carry the same
+  // frame flags, so one is used only when the group has no command opener.
   Map<String, dynamic>? trigger;
   for (final control in controls) {
-    if (!AppState.frameRevealsResponseRows(control)) continue;
-    trigger = control;
-    break;
+    if (!revealsRows(control)) continue;
+    if (!AppState.isResponseControl(control)) {
+      trigger = control;
+      break;
+    }
+    trigger ??= control;
   }
 
   Widget column(List<Map<String, dynamic>> visible) {
@@ -2958,7 +3014,14 @@ Widget _responseRows({
   if (trigger == null) return column(controls);
 
   final binding = trigger['binding']?.toString() ?? '';
-  final revealBinding = trigger['revealBinding']?.toString().trim();
+  final topLevelReveal = trigger['revealBinding']?.toString().trim();
+  final revealBinding = revealProp(trigger, 'revealBinding')?.toString().trim();
+  // A revealBinding published only in props is the tap toggle
+  // (onTap → update revealBinding, toggle:true). The command value itself
+  // (e.g. the timer seconds) must not hold the rows open in that case.
+  final revealOnly = (topLevelReveal == null || topLevelReveal.isEmpty) &&
+      revealBinding != null &&
+      revealBinding.isNotEmpty;
   final triggerId = trigger['id']?.toString();
 
   final listenables = <Listenable>[
@@ -2978,8 +3041,10 @@ Widget _responseRows({
       final revealVal = (revealBinding != null && revealBinding.isNotEmpty)
           ? state.resolveBinding(revealBinding)
           : null;
-      final open = (revealVal != null && AppState.telemetryIsOn(revealVal)) ||
-          AppState.telemetryIsOn(bindingVal);
+      final revealOn = revealVal != null && AppState.telemetryIsOn(revealVal);
+      final open = revealOnly
+          ? revealOn
+          : revealOn || AppState.telemetryIsOn(bindingVal);
       final visible = open
           ? controls
           : controls

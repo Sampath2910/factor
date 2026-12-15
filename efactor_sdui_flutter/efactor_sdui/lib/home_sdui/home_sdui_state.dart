@@ -431,6 +431,39 @@ class HomeSduiState extends ChangeNotifier {
     return -1;
   }
 
+  /// Whether a swipe may land on this bottom-nav item. An explicit schema
+  /// `swipeable` flag wins; otherwise the raised centre button
+  /// (`elevated: true`, e.g. Explore) is tap-only and swipes pass over it.
+  static bool _isSwipeTarget(Map item) {
+    bool? flag(dynamic value) {
+      if (value is bool) return value;
+      final text = value?.toString().trim().toLowerCase();
+      if (text == 'true') return true;
+      if (text == 'false') return false;
+      return null;
+    }
+
+    return flag(item['swipeable']) ?? flag(item['elevated']) != true;
+  }
+
+  /// Index in [bottomNavTabs] that a swipe from [current] lands on, or `null`
+  /// at either end. Tap-only items are passed over, but a swipe can still
+  /// start from one (opened by tapping).
+  int? swipeTargetFrom(int current, {required bool forward}) {
+    final items = schema['navigation']?['items'];
+    final tabs = bottomNavTabs;
+    if (items is! List || current < 0 || current >= tabs.length) return null;
+    final blocked = <String>{
+      for (final raw in items)
+        if (raw is Map && !_isSwipeTarget(raw)) raw['routeId'].toString(),
+    };
+    final step = forward ? 1 : -1;
+    for (var i = current + step; i >= 0 && i < tabs.length; i += step) {
+      if (!blocked.contains(tabs[i]['routeId'])) return i;
+    }
+    return null;
+  }
+
   /// Switches to the tab at [index] exactly as tapping its bottom-nav item does:
   /// dispatches the item's own action when present (so IoT/Grid still run their
   /// `open-iot` / `open-grid` host actions and permission/auth checks), falling

@@ -279,10 +279,10 @@ void main() {
 
       // Initially collapsed: Only the trigger button row is rendered (1 parameterCard)
       expect(find.text('COMMAND GET STATUS'), findsWidgets);
-      // Response rows (Speed, Direction, etc.) should not be visible when collapsed
-      expect(find.text('Speed'), findsNothing);
-      expect(find.text('Direction'), findsNothing);
-      expect(find.text('Voltage'), findsNothing);
+      // Response rows (SPEED, DIRECTION, etc.; schema label.uppercase) should not be visible when collapsed
+      expect(find.text('SPEED'), findsNothing);
+      expect(find.text('DIRECTION'), findsNothing);
+      expect(find.text('VOLTAGE'), findsNothing);
 
       // Tap to expand (toggling trigger to ON)
       appState.setBinding('device.parameters.3_command_get_status_command_3_button', 'ON');
@@ -290,26 +290,26 @@ void main() {
 
 
       // Now expanded: All 16 response fields are rendered
-      expect(find.text('Speed'), findsOneWidget);
-      expect(find.text('Direction'), findsOneWidget);
-      expect(find.text('Buzzer'), findsOneWidget);
-      expect(find.text('Voltage'), findsOneWidget);
+      expect(find.text('SPEED'), findsOneWidget);
+      expect(find.text('DIRECTION'), findsOneWidget);
+      expect(find.text('BUZZER'), findsOneWidget);
+      expect(find.text('VOLTAGE'), findsOneWidget);
 
       // Verify that sendBinding in offline mode does NOT roll back or collapse accordion
       await appState.sendBinding('device.parameters.3_command_get_status_command_3_button');
       await tester.pumpAndSettle();
 
       // Still expanded!
-      expect(find.text('Speed'), findsOneWidget);
-      expect(find.text('Voltage'), findsOneWidget);
+      expect(find.text('SPEED'), findsOneWidget);
+      expect(find.text('VOLTAGE'), findsOneWidget);
 
       // Tap again to collapse (toggling trigger to OFF)
       appState.setBinding('device.parameters.3_command_get_status_command_3_button', 'OFF');
       await tester.pumpAndSettle();
 
       // Collapsed again!
-      expect(find.text('Speed'), findsNothing);
-      expect(find.text('Voltage'), findsNothing);
+      expect(find.text('SPEED'), findsNothing);
+      expect(find.text('VOLTAGE'), findsNothing);
 
       appState.dispose();
     });

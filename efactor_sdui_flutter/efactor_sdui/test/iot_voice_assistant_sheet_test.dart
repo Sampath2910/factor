@@ -1,8 +1,11 @@
 import 'package:efactor_sdui/iot_sdui/iot_sdui_renderer.dart';
 import 'package:efactor_sdui/iot_sdui/iot_sdui_state.dart';
+import 'package:efactor_sdui/services/alexa_link_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 Map<String, dynamic> _buildIotSchema({String? displayMode}) {
   const waveformSvg =
@@ -224,6 +227,88 @@ void main() {
 
     expect(launchedUrls, <String>['https://efactor.tech/alexa-link']);
     expect(find.text('Voice Assistants'), findsNothing);
+  });
+
+  testWidgets(
+      'voiceAssistantSheet checks alexaLinkStatus on load, links via Custom Tab, and unlinks after confirmation',
+      (WidgetTester tester) async {
+    var serverState = 'UNLINKED';
+    final requests = <String>[];
+    AlexaLinkService.testHttpClient = MockClient((request) async {
+      requests.add('${request.method} ${request.url.queryParameters['action']}');
+      final action = request.url.queryParameters['action'];
+      if (action == 'alexaLinkStatus') {
+        return http.Response('{"success":true,"state":"$serverState"}', 200);
+      }
+      if (action == 'alexaUnlink' && request.method == 'POST') {
+        serverState = 'UNLINKED';
+        return http.Response('{"success":true,"state":"UNLINKED"}', 200);
+      }
+      return http.Response('{"success":false}', 404);
+    });
+    AlexaLinkService.testAuthenticate = (url, callbackScheme) async {
+      expect(url, 'https://efactor.tech/alexa/link/?token=test-token');
+      expect(callbackScheme, 'efactorapp');
+      serverState = 'LINKED';
+      return 'efactorapp://alexa/linked';
+    };
+    addTearDown(() {
+      AlexaLinkService.testHttpClient = null;
+      AlexaLinkService.testAuthenticate = null;
+    });
+
+    final schema = _buildIotSchema(displayMode: 'voiceAssistantSheet');
+    final components = schema['page']['components'] as List;
+    final items = components[0]['items'] as List;
+    items[0] = <String, dynamic>{
+      'id': 'alexa',
+      'label': 'Alexa',
+      'icon': 'alexaBrand',
+      'url': 'https://efactor.tech/alexa/link/',
+    };
+
+    final state = IotSduiState(schema: schema, accessToken: 'test-token');
+    final renderer = IotSduiRenderer(state);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SafeArea(child: Builder(builder: renderer.build)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Opening sheet fetches alexaLinkStatus -> UNLINKED -> "Link account".
+    await tester.tap(find.byTooltip('Voice assistants'));
+    await tester.pumpAndSettle();
+    expect(requests, <String>['GET alexaLinkStatus']);
+    expect(find.text('Link account'), findsNWidgets(2));
+
+    // Tap Alexa's "Link account" -> runs Custom Tab flow -> re-checks status -> shows "Unlink".
+    await tester.tap(find.text('Link account').first);
+    await tester.pumpAndSettle();
+    expect(requests, <String>['GET alexaLinkStatus', 'GET alexaLinkStatus']);
+    expect(find.text('Linked'), findsOneWidget);
+    expect(find.text('Unlink'), findsOneWidget);
+
+    // Tap "Unlink" -> confirmation dialog -> confirm -> POST alexaUnlink -> "Link account".
+    await tester.tap(find.text('Unlink'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unlink Alexa?'), findsOneWidget);
+
+    await tester.tap(find.text('Unlink').last);
+    await tester.pumpAndSettle();
+    expect(
+      requests,
+      <String>[
+        'GET alexaLinkStatus',
+        'GET alexaLinkStatus',
+        'POST alexaUnlink',
+        'GET alexaLinkStatus',
+      ],
+    );
+    expect(find.text('Link account'), findsNWidgets(2));
   });
 
   testWidgets(

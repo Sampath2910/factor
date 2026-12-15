@@ -3686,7 +3686,7 @@ class HomeSduiRenderer {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   FaIconAdapter(
-                    icon: icons.resolve(raw['iconToken']?.toString()),
+                    icon: icons.resolveSolid(raw['iconToken']?.toString()),
                     size: iconSize,
                     color: color,
                   ),

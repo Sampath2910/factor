@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
 import 'action_registry.dart';
@@ -1330,7 +1331,7 @@ class ComponentRegistry {
       final effectiveTextColor =
           variant == 'terminal' && promptColor != null ? promptColor : textColor;
 
-      Widget field = _SchemaBoundTextField(
+      Widget buildField({_EditGate? gate}) => _SchemaBoundTextField(
         binding: binding,
         value: value,
         state: state,
@@ -1338,6 +1339,7 @@ class ComponentRegistry {
         readOnly: readOnly,
         enabled: enabled,
         hasSendButton: hasSendButton,
+        gate: gate,
         disabledBorderColor: SduiStyle.color(props['disabledBorderColor']),
         disabledOpacity: _asDouble(props['disabledOpacity']) ??
             _asDouble((props['style'] as Map?)?['disabled']?['opacity']),
@@ -1364,6 +1366,7 @@ class ComponentRegistry {
         fontSize: fontSize,
         fontWeight: fontWeight,
       );
+      final field = buildField();
 
       // Backend "Send Data" contract: props.inputMode (or uiParts contains
       // "inputMode") adds a Hexa/Text selector above the field. Text mode
@@ -1383,6 +1386,25 @@ class ComponentRegistry {
           state: state,
           renderer: renderer,
           inputMode: inputModeCfg,
+        );
+      }
+
+      // Enter Text edit gate: commitMode / sendButton.mode = editDone. The
+      // field opens locked, Edit unlocks it, Done (or Enter) is the only write.
+      final editGate = hasSendButton ? _EditGateConfig.from(props) : null;
+      if (editGate != null) {
+        return _EditGateScope(
+          startLocked: editGate.startLocked,
+          builder: (gate) => _wrapTextFieldSendButton(
+            context: context,
+            field: buildField(gate: gate),
+            send: props['sendButton'],
+            binding: binding,
+            state: state,
+            renderer: renderer,
+            gate: gate,
+            gateConfig: editGate,
+          ),
         );
       }
 
@@ -2310,7 +2332,7 @@ class ComponentRegistry {
         inactiveTickMarkColor: showTickMarks == true
             ? inactiveColor
             : Colors.transparent,
-        thumbColor: activeColor,
+        thumbColor: SduiStyle.color(effectiveProps['thumbColor']) ?? activeColor,
         trackHeight: trackHeight,
         trackShape: gradientColors.length >= 2
             ? _SchemaGradientSliderTrackShape(
@@ -2324,7 +2346,7 @@ class ComponentRegistry {
             : null,
         thumbShape: _SchemaRoundThumbShape(
           radius: thumbRadius!,
-          fillColor: activeColor!,
+          fillColor: SduiStyle.color(effectiveProps['thumbColor']) ?? activeColor!,
           borderColor: thumbBorderColor!,
           borderWidth: thumbBorderWidth!,
         ),
@@ -2335,11 +2357,17 @@ class ComponentRegistry {
         min: safeMin,
         max: safeMax,
         divisions: divisions > 0 ? divisions : null,
+        // Schema `onChanged → send` (colour controls) writes while dragging,
+        // at most one frame per interaction.debounceMs. Other sliders only
+        // update locally here and send on release below.
         onChanged: state.isBindingWritable(binding)
-            ? (next) => state.setBinding(binding, next, dispatch: false)
+            ? (next) => state.controlSendsOnChange(binding)
+                ? state.sendWhileDragging(binding, next)
+                : state.setBinding(binding, next, dispatch: false)
             : null,
         onChangeEnd: state.isBindingWritable(binding)
             ? (committed) {
+                state.endDragSend(binding);
                 // Drag/tap already wrote the value via onChanged. A second
                 // setBinding with the same number used to return before send.
                 // Schema onValueCommitted must still emit the device frame.
@@ -2384,6 +2412,10 @@ class ComponentRegistry {
 
     String displayNumber(num number) =>
         '${_formatSchemaNumber(number)}$valueSuffix';
+    // Range captions published by the schema (e.g. "Start" / "End"). The
+    // range row is uppercase, matching the existing MIN / MAX captions.
+    final schemaMinLabel = effectiveProps['minLabel']?.toString().trim() ?? '';
+    final schemaMaxLabel = effectiveProps['maxLabel']?.toString().trim() ?? '';
 
     final content = LayoutBuilder(
       builder: (context, constraints) {
@@ -2394,7 +2426,9 @@ class ComponentRegistry {
           final minimumLabel = Text(
             isTimerVariant
                 ? displayNumber(safeMin)
-                : 'MIN ${_formatSchemaNumber(safeMin)}',
+                : schemaMinLabel.isNotEmpty
+                    ? schemaMinLabel.toUpperCase()
+                    : 'MIN ${_formatSchemaNumber(safeMin)}',
             style: TextStyle(
               color: labelColor,
               fontSize: rangeFontSize,
@@ -2402,9 +2436,7 @@ class ComponentRegistry {
             ),
           );
           final currentLabel = Text(
-            isTimerVariant
-                ? displayNumber(clampedValue)
-                : _formatSchemaNumber(clampedValue),
+            displayNumber(clampedValue),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: valueColor,
@@ -2415,7 +2447,9 @@ class ComponentRegistry {
           final maximumLabel = Text(
             isTimerVariant
                 ? displayNumber(safeMax)
-                : 'MAX ${_formatSchemaNumber(safeMax)}',
+                : schemaMaxLabel.isNotEmpty
+                    ? schemaMaxLabel.toUpperCase()
+                    : 'MAX ${_formatSchemaNumber(safeMax)}',
             style: TextStyle(
               color: labelColor,
               fontSize: rangeFontSize,
@@ -2518,6 +2552,7 @@ class ComponentRegistry {
     }
 
     final resolved = Map<String, dynamic>.from(props);
+    final visual = mapOf(props['visual']);
     final parts = mapOf(style['parts']);
     final trackPart = mapOf(parts['track']);
     final thumbPart = mapOf(parts['thumb']);
@@ -2573,6 +2608,31 @@ class ComponentRegistry {
       styleTrack['backgroundColor'],
       style['inactiveColor'],
     ]);
+    final inheritedDarkColors = <Color>{
+      const Color(0xFF0F172A),
+      const Color(0xFF1E293B),
+      const Color(0xFF111827),
+      if (SduiStyle.color(style['valueColor']) != null)
+        SduiStyle.color(style['valueColor'])!,
+      if (SduiStyle.color(style['textColor']) != null)
+        SduiStyle.color(style['textColor'])!,
+      if (SduiStyle.color(style['color']) != null)
+        SduiStyle.color(style['color'])!,
+    };
+    final currentValColor = SduiStyle.color(resolved['valueColor']);
+    if (currentValColor == null || inheritedDarkColors.contains(currentValColor)) {
+      resolved.remove('valueColor');
+    }
+    fillIfMissingColor('valueColor', [
+      visual['valueColor'],
+      resolved['activeColor'],
+    ]);
+    fillIfMissing('currentValueFontSize', [visual['currentValueFontSize']]);
+    fillIfMissing('currentValueFontWeight', [visual['currentValueFontWeight']]);
+    fillIfMissing('rangeFontSize', [visual['rangeFontSize']]);
+    fillIfMissing('rangeFontWeight', [visual['rangeFontWeight']]);
+    fillIfMissing('minLabel', [visual['minLabel']]);
+    fillIfMissing('maxLabel', [visual['maxLabel']]);
     fillIfMissing('trackHeight', [
       trackPart['height'],
       trackPart['thickness'],
@@ -2592,6 +2652,15 @@ class ComponentRegistry {
           : null,
       style['thumbRadius'],
       8.0,
+    ]);
+    fillIfMissingColor('thumbColor', [
+      visual['thumbColor'],
+      thumbPart['color'],
+      thumbPart['fillColor'],
+      thumbPart['backgroundColor'],
+      styleThumb['color'],
+      styleThumb['fillColor'],
+      styleThumb['backgroundColor'],
     ]);
     fillIfMissing('thumbBorderColor', [
       thumbPart['borderColor'],
@@ -2698,6 +2767,23 @@ class ComponentRegistry {
       }
     }
 
+    // The schema can publish the track gradient as a CSS string (the same
+    // value web uses). It is applied only when the schema declares
+    // trackMode "gradient"; "fill" sliders keep their active/inactive track.
+    if (colors.isEmpty &&
+        props['trackMode']?.toString().trim().toLowerCase() == 'gradient') {
+      for (final candidate in [props['trackGradient'], visual['trackGradient']]) {
+        if (candidate is! String) continue;
+        final css = _parseCssLinearGradient(candidate);
+        if (css == null) continue;
+        colors.addAll(css.colors);
+        if (css.stops != null) stops.addAll(css.stops!);
+        resolved['_trackGradientBegin'] = css.begin;
+        resolved['_trackGradientEnd'] = css.end;
+        break;
+      }
+    }
+
     if (colors.length >= 2) {
       resolved['_trackGradientColors'] = colors;
       if (stops.length == colors.length) {
@@ -2713,6 +2799,83 @@ class ComponentRegistry {
     }
     resolved['showTickMarks'] ??= false;
     return resolved;
+  }
+
+  /// Parses a CSS `linear-gradient(...)` string published by the schema.
+  ///
+  /// Returns null unless every color stop is a concrete color the app can
+  /// read (for example a stop using `var(--range-progress)` is rejected), so
+  /// an unreadable gradient leaves the slider exactly as it was.
+  static ({
+    List<Color> colors,
+    List<double>? stops,
+    Alignment begin,
+    Alignment end,
+  })? _parseCssLinearGradient(String value) {
+    final match = RegExp(
+      r'^\s*linear-gradient\(([\s\S]*)\)\s*$',
+      caseSensitive: false,
+    ).firstMatch(value);
+    if (match == null) return null;
+
+    // Split on commas that are not inside parentheses (rgba(...)).
+    final parts = <String>[];
+    var depth = 0;
+    var buffer = StringBuffer();
+    for (final char in match.group(1)!.split('')) {
+      if (char == '(') depth++;
+      if (char == ')') depth--;
+      if (char == ',' && depth == 0) {
+        parts.add(buffer.toString().trim());
+        buffer = StringBuffer();
+      } else {
+        buffer.write(char);
+      }
+    }
+    parts.add(buffer.toString().trim());
+    if (parts.isEmpty) return null;
+
+    // CSS default direction is "to bottom" (180deg).
+    var cssDegrees = 180.0;
+    final first = parts.first.toLowerCase();
+    final degMatch = RegExp(r'^(-?[\d.]+)deg$').firstMatch(first);
+    const sideDegrees = <String, double>{
+      'to top': 0,
+      'to right': 90,
+      'to bottom': 180,
+      'to left': 270,
+    };
+    if (degMatch != null) {
+      final parsed = double.tryParse(degMatch.group(1)!);
+      if (parsed == null) return null;
+      cssDegrees = parsed;
+      parts.removeAt(0);
+    } else if (sideDegrees.containsKey(first)) {
+      cssDegrees = sideDegrees[first]!;
+      parts.removeAt(0);
+    }
+
+    final colors = <Color>[];
+    final stops = <double>[];
+    for (final part in parts) {
+      if (part.isEmpty || part.contains('var(')) return null;
+      final stopMatch = RegExp(r'^(.*?)\s+(-?[\d.]+)%$').firstMatch(part);
+      final color = SduiStyle.color(stopMatch?.group(1) ?? part);
+      if (color == null) return null;
+      colors.add(color);
+      final position = double.tryParse(stopMatch?.group(2) ?? '');
+      if (position != null) stops.add(position / 100);
+    }
+    if (colors.length < 2) return null;
+
+    // CSS 0deg points up and grows clockwise; Flutter 0deg points right.
+    final (begin, end) = _alignmentsFromDegrees(cssDegrees - 90);
+    return (
+      colors: colors,
+      stops: stops.length == colors.length ? stops : null,
+      begin: begin,
+      end: end,
+    );
   }
 
   static (Alignment, Alignment) _alignmentsFromDegrees(double degrees) {
@@ -3649,6 +3812,7 @@ class _SchemaBoundTextField extends StatefulWidget {
     required this.fontWeight,
     this.disabledBorderColor,
     this.disabledOpacity,
+    this.gate,
   });
 
   final String binding;
@@ -3656,6 +3820,9 @@ class _SchemaBoundTextField extends StatefulWidget {
   final AppState state;
   final bool terminal;
   final bool readOnly;
+
+  /// Edit/Done gate (commitMode editDone). Null for every other text field.
+  final _EditGate? gate;
   final bool enabled;
   final bool hasSendButton;
   final Color? disabledBorderColor;
@@ -3685,16 +3852,56 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
   late final TextEditingController _controller;
   ScrollController? _scroll;
 
+  /// Text when Edit was tapped; Escape restores it.
+  String _beforeEdit = '';
+  bool _wasLocked = true;
+
+  bool get _locked => widget.gate?.locked ?? false;
+
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.value);
     if (widget.terminal) _scroll = ScrollController();
+    _wasLocked = _locked;
+    widget.gate?.addListener(_onGateChanged);
+  }
+
+  void _onGateChanged() {
+    if (!mounted) return;
+    final locked = _locked;
+    if (_wasLocked && !locked) {
+      _beforeEdit = _controller.text;
+      widget.gate?.focusNode.requestFocus();
+    }
+    _wasLocked = locked;
+    setState(() {});
+  }
+
+  /// Escape: put back the text from before Edit, lock again, no write.
+  void _cancelEdit() {
+    final gate = widget.gate;
+    if (gate == null || gate.locked) return;
+    _controller.value = TextEditingValue(
+      text: _beforeEdit,
+      selection: TextSelection.collapsed(offset: _beforeEdit.length),
+    );
+    widget.state.updateTextFieldDraft(
+      widget.binding,
+      _beforeEdit,
+      dispatch: false,
+    );
+    gate.lock();
   }
 
   @override
   void didUpdateWidget(covariant _SchemaBoundTextField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.gate != widget.gate) {
+      oldWidget.gate?.removeListener(_onGateChanged);
+      widget.gate?.addListener(_onGateChanged);
+      _wasLocked = _locked;
+    }
     if (widget.value != _controller.text && widget.value != oldWidget.value) {
       _controller.value = TextEditingValue(
         text: widget.value,
@@ -3712,6 +3919,7 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
 
   @override
   void dispose() {
+    widget.gate?.removeListener(_onGateChanged);
     _scroll?.dispose();
     _controller.dispose();
     super.dispose();
@@ -3719,12 +3927,16 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final gate = widget.gate;
     Widget field = Opacity(
       opacity: widget.enabled ? 1 : (widget.disabledOpacity ?? 1),
       child: TextField(
       controller: _controller,
-      readOnly: widget.readOnly,
+      focusNode: gate?.focusNode,
+      readOnly: widget.readOnly || _locked,
       enabled: widget.enabled,
+      // Enter = Done for the edit gate. Other fields keep their behaviour.
+      onSubmitted: gate == null ? null : (_) => gate.commit(),
       minLines: widget.maxLines == null ||
               (widget.minLines != null &&
                   widget.minLines! <= widget.maxLines!)
@@ -3870,6 +4082,14 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
       );
       return field;
     }
+    if (gate != null) {
+      field = CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): _cancelEdit,
+        },
+        child: field,
+      );
+    }
     if (widget.height != null) {
       field = SizedBox(height: widget.height, child: field);
     } else if (widget.minHeight != null) {
@@ -3951,6 +4171,8 @@ Widget _wrapTextFieldSendButton({
   bool readOnly = false,
   String Function()? modeGetter,
   Map<String, dynamic>? inputMode,
+  _EditGate? gate,
+  _EditGateConfig? gateConfig,
 }) {
   // A read-only field is a display. The Display console publishes
   // sendButton as {visible, label} only, and catalog `cmd` has no
@@ -4015,51 +4237,90 @@ Widget _wrapTextFieldSendButton({
     );
   }
 
-  final sendWidget = Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: actionBinding.isEmpty
-          ? null
-          : () async {
-              _maybeEncodeTextToHex(
-                state: state,
-                binding: actionBinding,
-                mode: modeGetter?.call(),
-                inputMode: inputMode,
-              );
-              if (actionMap.isNotEmpty) {
-                await ActionRegistry.instance.dispatch(
-                  context: context,
-                  state: state,
-                  action: actionMap,
-                );
-              } else {
-                await state.sendBinding(actionBinding);
-              }
-            },
-      borderRadius: BorderRadius.circular(radius!),
-      child: Ink(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(radius),
-        ),
-        child: Center(
-          child: renderer.build(context, <String, dynamic>{
-            'type': 'icon',
-            'properties': <String, dynamic>{
-              'name': iconName,
-              'size': iconSize,
-            },
-            'style': <String, dynamic>{
-              'color': send['iconColor'],
-            },
-          }),
+  Future<void> write() async {
+    _maybeEncodeTextToHex(
+      state: state,
+      binding: actionBinding,
+      mode: modeGetter?.call(),
+      inputMode: inputMode,
+    );
+    if (actionMap.isNotEmpty) {
+      await ActionRegistry.instance.dispatch(
+        context: context,
+        state: state,
+        action: actionMap,
+      );
+    } else {
+      await state.sendBinding(actionBinding);
+    }
+  }
+
+  Widget button({
+    required String icon,
+    required VoidCallback? onTap,
+    String? label,
+  }) {
+    Widget child = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(radius!),
+        child: Ink(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          child: Center(
+            child: renderer.build(context, <String, dynamic>{
+              'type': 'icon',
+              'properties': <String, dynamic>{
+                'name': icon,
+                'size': iconSize,
+              },
+              'style': <String, dynamic>{
+                'color': send['iconColor'],
+              },
+            }),
+          ),
         ),
       ),
-    ),
-  );
+    );
+    if (label != null && label.isNotEmpty) {
+      child = Tooltip(
+        message: label,
+        child: Semantics(button: true, label: label, child: child),
+      );
+    }
+    return child;
+  }
+
+  final Widget sendWidget;
+  if (gate != null && gateConfig != null) {
+    // Edit/Done: Edit only unlocks the field; Done (or Enter) writes, then
+    // the field locks again and the button goes back to Edit.
+    gate.onCommit = actionBinding.isEmpty ? null : write;
+    sendWidget = ListenableBuilder(
+      listenable: gate,
+      builder: (context, _) => gate.locked
+          ? button(
+              icon: gateConfig.idleIcon ?? iconName,
+              label: gateConfig.idleLabel,
+              onTap: gate.unlock,
+            )
+          : button(
+              icon: gateConfig.commitIcon ?? iconName,
+              label: gateConfig.commitLabel,
+              onTap: actionBinding.isEmpty ? null : gate.commit,
+            ),
+    );
+  } else {
+    sendWidget = button(
+      icon: iconName,
+      onTap: actionBinding.isEmpty ? null : write,
+    );
+  }
 
   final gap = _asDouble(send['gap'] ?? send['spacing']) ??
       _asDouble(
@@ -4076,6 +4337,133 @@ Widget _wrapTextFieldSendButton({
       sendWidget,
     ],
   );
+}
+
+/// Enter Text edit gate read from the schema:
+/// props.commitMode / sendButton.mode = "editDone",
+/// props.editGate.startLocked / sendButton.startLocked,
+/// sendButton.idleLabel|label / commitLabel (editGate.* as fallback),
+/// sendButton.idleIcon|icon / commitIcon.
+/// readOnly stays false in this contract; the lock is only the gate's.
+class _EditGateConfig {
+  const _EditGateConfig({
+    required this.startLocked,
+    this.idleLabel,
+    this.commitLabel,
+    this.idleIcon,
+    this.commitIcon,
+  });
+
+  final bool startLocked;
+  final String? idleLabel;
+  final String? commitLabel;
+  final String? idleIcon;
+  final String? commitIcon;
+
+  static _EditGateConfig? from(Map props) {
+    final send = props['sendButton'] is Map
+        ? props['sendButton'] as Map
+        : const <String, dynamic>{};
+    final gate = props['editGate'] is Map
+        ? props['editGate'] as Map
+        : const <String, dynamic>{};
+    String? text(dynamic value) {
+      final t = value?.toString().trim();
+      return t == null || t.isEmpty ? null : t;
+    }
+
+    bool isEditDone(dynamic value) => text(value)?.toLowerCase() == 'editdone';
+    bool? flag(dynamic value) {
+      if (value is bool) return value;
+      final t = text(value)?.toLowerCase();
+      if (t == 'true') return true;
+      if (t == 'false') return false;
+      return null;
+    }
+
+    if (!isEditDone(props['commitMode']) && !isEditDone(send['mode'])) {
+      return null;
+    }
+    return _EditGateConfig(
+      startLocked:
+          flag(gate['startLocked']) ?? flag(send['startLocked']) ?? false,
+      idleLabel: text(send['idleLabel']) ??
+          text(send['label']) ??
+          text(gate['idleLabel']),
+      commitLabel: text(send['commitLabel']) ?? text(gate['commitLabel']),
+      idleIcon: text(send['idleIcon']) ?? text(send['icon']),
+      commitIcon: text(send['commitIcon']),
+    );
+  }
+}
+
+/// Shared lock state between the text field and its Edit/Done button.
+class _EditGate extends ChangeNotifier {
+  _EditGate({required bool locked}) : _locked = locked;
+
+  bool _locked;
+  bool get locked => _locked;
+  final FocusNode focusNode = FocusNode();
+
+  /// The field's write (the sendButton action). Set by the button wrapper.
+  Future<void> Function()? onCommit;
+  bool _committing = false;
+
+  void unlock() {
+    if (!_locked) return;
+    _locked = false;
+    notifyListeners();
+  }
+
+  void lock() {
+    if (_locked) return;
+    _locked = true;
+    focusNode.unfocus();
+    notifyListeners();
+  }
+
+  /// Done / Enter: lock again and write once. Typing never writes.
+  Future<void> commit() async {
+    if (_locked || _committing) return;
+    final write = onCommit;
+    if (write == null) return;
+    _committing = true;
+    lock();
+    try {
+      await write();
+    } finally {
+      _committing = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    focusNode.dispose();
+    super.dispose();
+  }
+}
+
+class _EditGateScope extends StatefulWidget {
+  const _EditGateScope({required this.startLocked, required this.builder});
+
+  final bool startLocked;
+  final Widget Function(_EditGate gate) builder;
+
+  @override
+  State<_EditGateScope> createState() => _EditGateScopeState();
+}
+
+class _EditGateScopeState extends State<_EditGateScope> {
+  late final _EditGate _gate = _EditGate(locked: widget.startLocked);
+
+  @override
+  void dispose() {
+    _gate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_gate);
 }
 
 /// Converts the UTF-8 bytes of [text] to an uppercase hex string, e.g. "Hi" ->

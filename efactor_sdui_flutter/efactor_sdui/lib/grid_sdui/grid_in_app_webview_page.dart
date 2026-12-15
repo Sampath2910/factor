@@ -32,6 +32,7 @@ import 'dynamic_grid_sdui_page.dart';
 import 'circle_connect_file_service.dart';
 import 'grid_live_location_service.dart';
 import 'grid_media_cache_service.dart';
+import 'grid_chat_offline_backup.dart';
 import 'grid_offline_shell_service.dart';
 import 'grid_offline_outbox_service.dart';
 import 'grid_schema_repository.dart';
@@ -1079,6 +1080,10 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   /// per the GRID Chat offline contract §7 (marker must be set before page JS
   /// selects identity).
   bool _knownOffline = false;
+
+  /// True while the offline backup (live URL served by the Circle Connect
+  /// service worker) is loading and has not been checked yet.
+  bool _offlineBackupLoading = false;
   String? _error;
   Completer<void>? _navigationCompleter;
   StreamSubscription<OfflineOutboxAction>? _outboxSyncedSub;
@@ -1950,6 +1955,11 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
             if (_isCircleConnect) _ccFirstLoadAt ??= DateTime.now();
             IncomingCallService.instance.onCircleConnectReadinessChanged();
             _completeNavigation();
+            if (_offlineBackupLoading) {
+              unawaited(_verifyOfflineBackup());
+            } else if (_isCircleConnect && !_knownOffline) {
+              unawaited(_markCircleConnectOpenedOnline());
+            }
             if (GridInAppWebViewPage._pendingTargetUrl != null) {
               final pendingUrl = GridInAppWebViewPage._pendingTargetUrl!;
               GridInAppWebViewPage._pendingTargetUrl = null;
@@ -5155,8 +5165,28 @@ Error: $error
         return;
       }
 
-      // No shell or snapshot cached yet -> clean offline state rather than letting
-      // a shared domain Service Worker hijack the route to Professional Space.
+      // Android: let the Circle Connect service worker serve the page it cached
+      // itself. The result is checked in _verifyOfflineBackup, because the
+      // Professional Space service worker can answer this route instead.
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          await GridChatOfflineBackup.isAvailableFor(widget.userId)) {
+        if (!mounted) return;
+        debugPrint(
+          '[GridInAppWebView] Offline -> no stored shell; trying the Circle '
+          'Connect service worker cache',
+        );
+        _offlineBackupLoading = true;
+        _coverSafetyTimer?.cancel();
+        _coverSafetyTimer = Timer(
+          const Duration(seconds: 8),
+          () => unawaited(_verifyOfflineBackup()),
+        );
+        setState(() => _coverVisible = true);
+        await _controller.loadRequest(_effectiveUri, headers: headers);
+        return;
+      }
+
+      // Nothing usable is cached yet -> clean offline state.
       debugPrint(
         '[GridInAppWebView] Offline -> no cached Circle Connect shell or snapshot; '
         'showing offline state',
@@ -5171,6 +5201,61 @@ Error: $error
     _showingSnapshot = false;
     debugPrint('[GridInAppWebView] Online detected -> loading live URL: $_effectiveUri');
     await _controller.loadRequest(_effectiveUri, headers: headers);
+  }
+
+  /// Keeps the offline backup page only if it really is Circle Connect;
+  /// otherwise shows the normal offline screen.
+  Future<void> _verifyOfflineBackup() async {
+    if (!_offlineBackupLoading) return;
+    _offlineBackupLoading = false;
+    var isCircleConnectPage = false;
+    try {
+      isCircleConnectPage = GridChatOfflineBackup.isTrue(
+        await _controller
+            .runJavaScriptReturningResult(
+              GridChatOfflineBackup.isCircleConnectPageJs,
+            )
+            .timeout(const Duration(seconds: 3)),
+      );
+    } catch (e) {
+      debugPrint('[GridInAppWebView] Offline backup check failed: $e');
+    }
+    if (!mounted) return;
+    debugPrint(
+      '[GridInAppWebView] Offline backup is Circle Connect: $isCircleConnectPage',
+    );
+    if (isCircleConnectPage) {
+      _liftCover('offline backup ready');
+      return;
+    }
+    // The network may have returned while the backup was loading.
+    final online = await _isOnline();
+    if (!mounted) return;
+    _liftCover('offline backup not usable');
+    if (online) {
+      await _retry();
+      return;
+    }
+    setState(() {
+      _loading = false;
+      _error = 'offline';
+    });
+  }
+
+  /// Records that this account has opened Circle Connect online, which allows
+  /// the offline backup for it.
+  Future<void> _markCircleConnectOpenedOnline() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final live = GridChatOfflineBackup.isTrue(
+        await _controller.runJavaScriptReturningResult(
+          GridChatOfflineBackup.isLiveCircleConnectPageJs,
+        ),
+      );
+      if (live) await GridChatOfflineBackup.markOpenedOnline(widget.userId);
+    } catch (e) {
+      debugPrint('[GridInAppWebView] Circle Connect online mark failed: $e');
+    }
   }
 
   /// While online, fetch/verify/cache the Circle Connect self-contained offline
@@ -5451,7 +5536,7 @@ Error: $error
     _coverSafetyTimer?.cancel();
     _coverSafetyTimer = null;
     if (!_coverVisible) return;
-    debugPrint('[GridInAppWebView] Lifting Professional Space cover ($reason)');
+    debugPrint('[GridInAppWebView] Lifting cover ($reason)');
     if (mounted) setState(() => _coverVisible = false);
   }
 

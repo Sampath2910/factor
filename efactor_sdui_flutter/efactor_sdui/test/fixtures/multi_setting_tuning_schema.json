@@ -1,0 +1,6753 @@
+{
+ "schemaType": "device-ui",
+ "meta": {
+  "app": {
+   "modelNo": "TEST-MODEL",
+   "nodeId": "FFFFFFFFFFFFFFFF0000000000000001"
+  }
+ },
+ "dataSources": {
+  "deviceCommands": {
+   "adapter": "deviceApi"
+  }
+ },
+ "pages": [
+  {
+   "id": "page_2",
+   "pageNo": "2",
+   "title": "Test"
+  }
+ ],
+ "state": {
+  "activePageIndex": 0,
+  "device": {
+   "parameters": {
+    "2_tuning_command_10_text": null,
+    "2_tuning_command_8_text": null,
+    "2_tuning_command_2_text": null,
+    "2_tuning_command_3_text": null,
+    "2_tuning_command_4_text": null,
+    "2_tuning_command_5_text": null,
+    "2_tuning_command_6_text": null,
+    "2_tuning_command_7_text": null,
+    "2_tuning_command_12_text": null,
+    "2_tuning_command_9_text": null,
+    "2_tuning_command_14_text": null,
+    "2_tuning_command_15_text": null,
+    "2_tuning_command_16_text": null,
+    "2_tuning_command_17_text": null,
+    "2_tuning_command_19_button": null,
+    "2_tuning_command_11_text": null,
+    "2_tuning_command_13_text": null
+   }
+  }
+ },
+ "controls": [
+  {
+   "id": "2:tuning:command-10-text",
+   "binding": "device.parameters.2_tuning_command_10_text",
+   "parameterKey": "2_tuning_command_10_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "MaxRpm",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_10_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_10_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_10_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 300,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-10-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 10,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-8-text",
+   "binding": "device.parameters.2_tuning_command_8_text",
+   "parameterKey": "2_tuning_command_8_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "MaxCurrent",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_8_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_8_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_8_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 0.1,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-8-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 8,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-2-text",
+   "binding": "device.parameters.2_tuning_command_2_text",
+   "parameterKey": "2_tuning_command_2_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Resistance",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_2_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_2_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_2_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 0.1,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-2-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 2,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-3-text",
+   "binding": "device.parameters.2_tuning_command_3_text",
+   "parameterKey": "2_tuning_command_3_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Imin",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_3_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_3_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_3_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": "0.00822",
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-3-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 3,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-4-text",
+   "binding": "device.parameters.2_tuning_command_4_text",
+   "parameterKey": "2_tuning_command_4_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Imax",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_4_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_4_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_4_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": "0.00769",
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-4-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 4,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-5-text",
+   "binding": "device.parameters.2_tuning_command_5_text",
+   "parameterKey": "2_tuning_command_5_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Frequence",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_5_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_5_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_5_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 5000,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-5-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 5,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-6-text",
+   "binding": "device.parameters.2_tuning_command_6_text",
+   "parameterKey": "2_tuning_command_6_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "PolePairs",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_6_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_6_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_6_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 2,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-6-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 6,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-7-text",
+   "binding": "device.parameters.2_tuning_command_7_text",
+   "parameterKey": "2_tuning_command_7_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "StartupCurrent",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_7_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_7_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_7_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": "0.01",
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-7-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 7,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-12-text",
+   "binding": "device.parameters.2_tuning_command_12_text",
+   "parameterKey": "2_tuning_command_12_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Bemf_freq",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_12_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_12_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_12_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": "10.1",
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-12-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 12,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-9-text",
+   "binding": "device.parameters.2_tuning_command_9_text",
+   "parameterKey": "2_tuning_command_9_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "MinRpm",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_9_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_9_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_9_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 300,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-9-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 9,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-14-text",
+   "binding": "device.parameters.2_tuning_command_14_text",
+   "parameterKey": "2_tuning_command_14_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Speed1",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_14_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_14_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_14_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 300,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-14-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 14,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-15-text",
+   "binding": "device.parameters.2_tuning_command_15_text",
+   "parameterKey": "2_tuning_command_15_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Speed2",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_15_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_15_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_15_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 300,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-15-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 15,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-16-text",
+   "binding": "device.parameters.2_tuning_command_16_text",
+   "parameterKey": "2_tuning_command_16_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Speed3",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_16_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_16_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_16_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 300,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-16-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 16,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-17-text",
+   "binding": "device.parameters.2_tuning_command_17_text",
+   "parameterKey": "2_tuning_command_17_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Speed4",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_17_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_17_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_17_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 300,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-17-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 17,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-19-button",
+   "binding": "device.parameters.2_tuning_command_19_button",
+   "parameterKey": "2_tuning_command_19_button",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "button",
+   "componentTypeSource": "api",
+   "controlType": "button",
+   "valueType": "trigger",
+   "label": "tuning",
+   "value": "",
+   "events": [
+    {
+     "event": "onTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_19_button"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "powerButton",
+    "checked": false,
+    "align": "end",
+    "placement": "trailing",
+    "size": 48,
+    "width": 48,
+    "height": 48,
+    "borderWidth": 3,
+    "shape": "circle",
+    "value": "0A"
+   },
+   "apiComponentKey": "command-19-button",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 19,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-11-text",
+   "binding": "device.parameters.2_tuning_command_11_text",
+   "parameterKey": "2_tuning_command_11_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "CurrentBW",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_11_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_11_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_11_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": 100,
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-11-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 11,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  },
+  {
+   "id": "2:tuning:command-13-text",
+   "binding": "device.parameters.2_tuning_command_13_text",
+   "parameterKey": "2_tuning_command_13_text",
+   "parameter": "tuning",
+   "parameterName": "tuning",
+   "pageNo": "2",
+   "pageName": "Configure.Config",
+   "pageId": "page_2",
+   "componentType": "textField",
+   "componentTypeSource": "api",
+   "controlType": "textField",
+   "valueType": "string",
+   "label": "Bemf_Volt",
+   "value": "",
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_tuning_command_13_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_13_text"
+     }
+    },
+    {
+     "event": "onSendTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_tuning_command_13_text"
+     }
+    }
+   ],
+   "options": [],
+   "constraints": {
+    "minimum": 300,
+    "maximum": 3000,
+    "step": null
+   },
+   "access": "Read/Write",
+   "writable": true,
+   "readOnly": false,
+   "interactive": true,
+   "rightAccessory": {
+    "type": "textField",
+    "value": "10.4",
+    "placeholder": "2805",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "apiComponentKey": "command-13-text",
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "F7",
+    "field_index": 13,
+    "access": "Read/Write"
+   },
+   "deviceFrame": {
+    "name": "tuning",
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "multiple_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "Field_description": "CommandId",
+      "value": "A1",
+      "asperui_value": "A1",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Function Code",
+      "Field_description": "Function Code",
+      "value": "F7",
+      "asperui_value": "F7",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     },
+     {
+      "default_name": "Resistance",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 3,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2"
+      ]
+     },
+     {
+      "default_name": "Imin",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 7,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00822"
+      ]
+     },
+     {
+      "default_name": "Imax",
+      "Field_description": "Data",
+      "value": "3B03126E",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.00769"
+      ]
+     },
+     {
+      "default_name": "Frequence",
+      "Field_description": "Data",
+      "value": "00001388",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 15,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "15000"
+      ]
+     },
+     {
+      "default_name": "PolePairs",
+      "Field_description": "Data",
+      "value": "02",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 19,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "16"
+      ]
+     },
+     {
+      "default_name": "StartupCurrent",
+      "Field_description": "Data",
+      "value": "3C1374BC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "0.01"
+      ]
+     },
+     {
+      "default_name": "MaxCurrent",
+      "Field_description": "Data",
+      "value": "3DCCCCCC",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 24,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "3"
+      ]
+     },
+     {
+      "default_name": "MinRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 28,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "300"
+      ]
+     },
+     {
+      "default_name": "MaxRpm",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 32,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2805"
+      ]
+     },
+     {
+      "default_name": "CurrentBW",
+      "Field_description": "Data",
+      "value": "00000064",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 36,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1000"
+      ]
+     },
+     {
+      "default_name": "Bemf_freq",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 40,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.1"
+      ]
+     },
+     {
+      "default_name": "Bemf_Volt",
+      "Field_description": "Data",
+      "value": "00000001",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 44,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "10.4"
+      ]
+     },
+     {
+      "default_name": "Speed1",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 48,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1200"
+      ]
+     },
+     {
+      "default_name": "Speed2",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 50,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1650"
+      ]
+     },
+     {
+      "default_name": "Speed3",
+      "Field_description": "Data",
+      "value": "0000012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 4,
+      "byte_start_position": 54,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "1950"
+      ]
+     },
+     {
+      "default_name": "Speed4",
+      "Field_description": "Data",
+      "value": "012C",
+      "asperui_value": "",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 58,
+      "ui_type": "Text",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Data",
+      "Field_description": "Data",
+      "value": "00",
+      "asperui_value": "",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 60,
+      "ui_type": "Button",
+      "field_level": "bytewise",
+      "asperui": null,
+      "asperui_values": [
+       "2.0",
+       "0.00822",
+       "0.00769",
+       "15000",
+       "16",
+       "0.01",
+       "3.0",
+       "300",
+       "2805",
+       "1000",
+       "10.1",
+       "10.4",
+       "1200",
+       "1650",
+       "1950",
+       "2400"
+      ]
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "no_of_bytes": 1,
+      "byte_start_position": 61,
+      "ui_type": "None",
+      "field_level": "bytewise"
+     }
+    ]
+   }
+  }
+ ]
+}

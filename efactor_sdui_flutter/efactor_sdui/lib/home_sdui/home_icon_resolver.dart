@@ -74,6 +74,17 @@ class HomeIconResolver {
     'expand': FontAwesomeIcons.expand,
     'arrow-right': FontAwesomeIcons.arrowRight,
     'chevron-right': FontAwesomeIcons.chevronRight,
+    'layerGroup': FontAwesomeIcons.layerGroup,
+    'solidHouse': FontAwesomeIcons.solidHouse,
+    'solidUser': FontAwesomeIcons.solidUser,
+  };
+
+  /// Icons whose plain package name is the outline glyph, while the same name
+  /// on web (Font Awesome solid) is filled.
+  static final Map<FaIconData, FaIconData> _solidVariant =
+      <FaIconData, FaIconData>{
+    FontAwesomeIcons.house: FontAwesomeIcons.solidHouse,
+    FontAwesomeIcons.user: FontAwesomeIcons.solidUser,
   };
 
   final Map<String, FaIconData> _resolved = <String, FaIconData>{};
@@ -86,6 +97,13 @@ class HomeIconResolver {
     final icon = _resolve(token, <String>{});
     _resolved[key] = icon;
     return icon;
+  }
+
+  /// [resolve], in the filled style the web bottom bar uses. Kept separate so
+  /// outline icons elsewhere on Home are unchanged.
+  FaIconData resolveSolid(String? token) {
+    final icon = resolve(token);
+    return _solidVariant[icon] ?? icon;
   }
 
   FaIconData _resolve(String? token, Set<String> visited) {
@@ -190,6 +208,7 @@ class HomeIconResolver {
     // They are UI-library compatibility rules, not account/application data.
     return switch (value) {
       'home' => 'house',
+      'layers' => 'layerGroup',
       'th' || 'thLarge' => 'tableCellsLarge',
       'grid' || 'borderAll' => 'borderAll',
       'chartBar' || 'chartLine' || 'signal' => 'chartColumn',

@@ -62,6 +62,28 @@ class SduiStyle {
       }
     }
 
+    // HSL / HSLA: hsl(180,78%,52%), hsla(180,78%,52%,0.5),
+    // hsl(180deg 78% 52% / 0.5)
+    final hslMatch = RegExp(
+      r'^hsla?\(\s*(-?[\d.]+)(?:deg)?\s*[,\s]\s*([\d.]+)%\s*[,\s]\s*([\d.]+)%'
+      r'(?:\s*[,/]\s*([\d.]+)(%)?)?\s*\)$',
+      caseSensitive: false,
+    ).firstMatch(raw);
+    if (hslMatch != null) {
+      final hue = double.tryParse(hslMatch.group(1)!);
+      final saturation = double.tryParse(hslMatch.group(2)!);
+      final lightness = double.tryParse(hslMatch.group(3)!);
+      if (hue == null || saturation == null || lightness == null) return null;
+      var alpha = double.tryParse(hslMatch.group(4) ?? '1') ?? 1.0;
+      if (hslMatch.group(5) != null) alpha /= 100;
+      return HSLColor.fromAHSL(
+        alpha.clamp(0.0, 1.0),
+        ((hue % 360) + 360) % 360,
+        (saturation / 100).clamp(0.0, 1.0),
+        (lightness / 100).clamp(0.0, 1.0),
+      ).toColor();
+    }
+
     // Hex parsing (#RGB, #RGBA, #RRGGBB, #AARRGGBB, or without #)
     var hex = raw.startsWith('#') ? raw.substring(1) : raw;
     if (hex.length == 3) {
