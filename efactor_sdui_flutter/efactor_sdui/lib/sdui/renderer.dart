@@ -3034,6 +3034,67 @@ Widget _responseRows({
     listenables.add(state.listenableForBinding(revealBinding));
   }
 
+  // Get Status console: when the schema publishes statusConsoleText /
+  // statusConsoleLines (or statusConsoleLine on the response rows), the
+  // response is ONE read-only console under the button instead of a card per
+  // field. It shows only while revealBinding is true; the button always stays.
+  final consoleText = _statusConsoleText(trigger, controls, revealProp);
+  if (consoleText != null) {
+    final commandRows = controls
+        .where((control) => !AppState.isResponseControl(control))
+        .toList(growable: false);
+    final responseRows = controls
+        .where(AppState.isResponseControl)
+        .toList(growable: false);
+    // The console redraws when a Get Status reply updates a response value.
+    for (final control in responseRows) {
+      final responseBinding = control['binding']?.toString() ?? '';
+      if (responseBinding.isEmpty) continue;
+      listenables.add(state.listenableForControl(
+        id: control['id']?.toString(),
+        binding: responseBinding,
+      ));
+    }
+    final consoleProps = <String, dynamic>{
+      for (final key in const <String>[
+        'statusConsoleBackground',
+        'statusConsoleColor',
+        'statusConsoleBorderColor',
+      ])
+        if (revealProp(trigger, key) != null) key: revealProp(trigger, key),
+    };
+    return AnimatedBuilder(
+      animation: Listenable.merge(listenables),
+      builder: (context, _) {
+        final revealVal = (revealBinding != null && revealBinding.isNotEmpty)
+            ? state.resolveBinding(revealBinding)
+            : null;
+        final open = revealVal != null && AppState.telemetryIsOn(revealVal);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            column(commandRows),
+            if (open) ...[
+              SizedBox(height: spacing),
+              _StatusConsole(
+                text: _liveStatusConsoleText(
+                      state: state,
+                      responseRows: responseRows,
+                      prop: revealProp,
+                      snapshot: consoleText,
+                    ) ??
+                    consoleText,
+                state: state,
+                props: consoleProps,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   return AnimatedBuilder(
     animation: Listenable.merge(listenables),
     builder: (context, _) {
@@ -3053,6 +3114,191 @@ Widget _responseRows({
       return column(visible);
     },
   );
+}
+
+/// The Get Status console text published by the schema, or null when the
+/// schema does not publish one (then the response rows render as before).
+///
+/// Order: statusConsoleText, then statusConsoleLines joined by new lines
+/// (trigger first, then any control of the group), then each response row's
+/// statusConsoleLine.
+String? _statusConsoleText(
+  Map<String, dynamic> trigger,
+  List<Map<String, dynamic>> controls,
+  dynamic Function(Map<String, dynamic>, String) prop,
+) {
+  final sources = <Map<String, dynamic>>[
+    trigger,
+    ...controls.where((control) => !identical(control, trigger)),
+  ];
+  for (final control in sources) {
+    final text = prop(control, 'statusConsoleText');
+    if (text is String && text.trim().isNotEmpty) return text;
+    final lines = prop(control, 'statusConsoleLines');
+    if (lines is List) {
+      final joined = lines
+          .map((line) => line?.toString() ?? '')
+          .where((line) => line.trim().isNotEmpty)
+          .join('\n');
+      if (joined.isNotEmpty) return joined;
+    }
+  }
+  final lines = <String>[];
+  for (final control in controls) {
+    if (!AppState.isResponseControl(control)) continue;
+    final line = prop(control, 'statusConsoleLine')?.toString() ?? '';
+    if (line.trim().isNotEmpty) lines.add(line);
+  }
+  return lines.isEmpty ? null : lines.join('\n');
+}
+
+/// The Get Status console built from the live response values: one
+/// `name=value` line per response row, in schema order.
+///
+/// - name: the part before "=" in the row's statusConsoleLine, else the
+///   response field's Field_description / default_name.
+/// - value: the row's live binding once the device has replied, else the
+///   value from statusConsoleLine, else the value for that name in the
+///   schema snapshot (statusConsoleText / statusConsoleLines).
+///
+/// The snapshot's line order is kept; lines without a response row stay as
+/// published. Returns null when no response row gives a value; the caller
+/// then shows the schema snapshot as it is.
+String? _liveStatusConsoleText({
+  required AppState state,
+  required List<Map<String, dynamic>> responseRows,
+  required dynamic Function(Map<String, dynamic>, String) prop,
+  required String snapshot,
+}) {
+  ({String name, String value})? split(String? line) {
+    if (line == null) return null;
+    final at = line.indexOf('=');
+    if (at <= 0) return null;
+    final name = line.substring(0, at).trim();
+    if (name.isEmpty) return null;
+    return (name: name, value: line.substring(at + 1).trim());
+  }
+
+  final snapshotValues = <String, String>{};
+  for (final line in snapshot.split('\n')) {
+    final parts = split(line);
+    if (parts != null) {
+      snapshotValues.putIfAbsent(parts.name.toLowerCase(), () => parts.value);
+    }
+  }
+
+  // lower-case name -> (display name, value), in response-row order.
+  final rowValues = <String, ({String name, String value})>{};
+  for (final control in responseRows) {
+    final schemaLine = split(prop(control, 'statusConsoleLine')?.toString());
+    var name = schemaLine?.name ?? '';
+    if (name.isEmpty) {
+      final field = AppState.responseFieldFor(control);
+      name = (field?['Field_description'] ?? field?['default_name'] ?? '')
+          .toString()
+          .trim();
+    }
+    if (name.isEmpty) continue;
+
+    final binding = control['binding']?.toString() ?? '';
+    final live = binding.isEmpty ? null : state.resolveBinding(binding);
+    String? value;
+    if (live != null &&
+        live is! Map &&
+        live is! List &&
+        !AppState.isFrameFieldNameOrPlaceholder(control, live)) {
+      value = live is bool ? (live ? 'on' : 'off') : live.toString().trim();
+      if (value.isEmpty) value = null;
+    }
+    value ??= (schemaLine != null && schemaLine.value.isNotEmpty)
+        ? schemaLine.value
+        : snapshotValues[name.toLowerCase()];
+    if (value == null || value.isEmpty) continue;
+    rowValues.putIfAbsent(name.toLowerCase(), () => (name: name, value: value!));
+  }
+  if (rowValues.isEmpty) return null;
+
+  // Keep the schema snapshot's line order and swap in the live values; rows
+  // the snapshot does not list are added after it.
+  final lines = <String>[];
+  for (final line in snapshot.split('\n')) {
+    if (line.trim().isEmpty) continue;
+    final parts = split(line);
+    final row = parts == null ? null : rowValues.remove(parts.name.toLowerCase());
+    lines.add(row == null ? line : '${parts!.name}=${row.value}');
+  }
+  for (final row in rowValues.values) {
+    lines.add('${row.name}=${row.value}');
+  }
+  return lines.join('\n');
+}
+
+/// Read-only Get Status console (name=value per line).
+///
+/// Colours come from component.props (statusConsoleBackground /
+/// statusConsoleColor / statusConsoleBorderColor) or the schema theme
+/// (colors.shell or background, colors.text or textPrimary, colors.border).
+class _StatusConsole extends StatelessWidget {
+  const _StatusConsole({
+    required this.text,
+    required this.state,
+    required this.props,
+  });
+
+  final String text;
+  final AppState state;
+  final Map<String, dynamic> props;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = state.schema['theme'];
+    final colors = theme is Map && theme['colors'] is Map
+        ? theme['colors'] as Map
+        : const <dynamic, dynamic>{};
+    final radiusTokens = theme is Map && theme['radius'] is Map
+        ? theme['radius'] as Map
+        : const <dynamic, dynamic>{};
+    final background = SduiStyle.color(
+      props['statusConsoleBackground'] ??
+          colors['shell'] ??
+          colors['background'],
+    );
+    final textColor = SduiStyle.color(
+      props['statusConsoleColor'] ?? colors['text'] ?? colors['textPrimary'],
+    );
+    final borderColor = SduiStyle.color(
+      props['statusConsoleBorderColor'] ?? colors['border'],
+    );
+    final radius = _schemaNumber(radiusTokens['button']) ??
+        _schemaNumber(radiusTokens['card']);
+    if (background == null || textColor == null) {
+      return SchemaIssueWidget(
+        title: 'Status console colours missing',
+        details: const [
+          'Provide component.props.statusConsoleBackground / statusConsoleColor '
+              'or theme.colors.shell / theme.colors.text',
+        ],
+      );
+    }
+    return Container(
+      key: const ValueKey('sdui-status-console'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(radius ?? 0),
+        border: borderColor == null ? null : Border.all(color: borderColor),
+      ),
+      child: SelectableText(
+        text,
+        style: TextStyle(
+          color: textColor,
+          fontFamily: 'monospace',
+          fontSize: 13,
+          height: 1.4,
+        ),
+      ),
+    );
+  }
 }
 
 FontWeight? _fontWeightFromSchema(dynamic value) {

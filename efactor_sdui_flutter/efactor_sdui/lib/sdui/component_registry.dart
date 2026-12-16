@@ -869,7 +869,20 @@ class ComponentRegistry {
         }
       }
 
+      // Get Status: component.props.buttonText ("Check Status") is the button
+      // text only. The card title stays the parameter name.
+      dynamic triggerProp(String key) {
+        final component = triggerControl?['component'];
+        final componentProps = component is Map ? component['props'] : null;
+        final controlProps = triggerControl?['props'];
+        return props[key] ??
+            (componentProps is Map ? componentProps[key] : null) ??
+            (controlProps is Map ? controlProps[key] : null) ??
+            triggerControl?[key];
+      }
+
       final rawStaticLabel = firstNonEmpty([
+        triggerProp('buttonText'),
         props['label'],
         props['actionText'],
         props['text'],
@@ -1058,11 +1071,25 @@ class ComponentRegistry {
                     event['action'] is Map &&
                     (event['action'] as Map)['type']?.toString() == 'send',
               );
-              if (hasSend) {
-                await state.sendBinding(binding);
-              } else {
-                state.setBinding(binding, value);
-              }
+              // The send reads the value straight away; it is not waited for
+              // before the console opens.
+              final sending =
+                  hasSend ? state.sendBinding(binding) : null;
+              if (sending == null) state.setBinding(binding, value);
+              // Get Status: after the send starts, the schema's onTap update
+              // on revealBinding opens / closes the response console.
+              _applyRevealTapAction(
+                state: state,
+                revealBinding: triggerProp('revealBinding'),
+                eventSources: <dynamic>[
+                  props['events'],
+                  triggerControl?['events'],
+                  triggerControl?['component'] is Map
+                      ? (triggerControl!['component'] as Map)['events']
+                      : null,
+                ],
+              );
+              if (sending != null) await sending;
             },
           );
         },
@@ -4869,5 +4896,43 @@ class _SduiDropdownState extends State<_SduiDropdown> {
       dropdown = SizedBox(height: widget.fieldHeight, child: dropdown);
     }
     return dropdown;
+  }
+}
+
+/// Runs the schema's onTap / onPressed / onClick `update` action on
+/// [revealBinding] (toggle, or set its value). Nothing happens when the
+/// schema does not declare one.
+void _applyRevealTapAction({
+  required AppState state,
+  required dynamic revealBinding,
+  required List<dynamic> eventSources,
+}) {
+  final target = revealBinding?.toString().trim() ?? '';
+  if (target.isEmpty) return;
+  for (final source in eventSources) {
+    if (source is! List) continue;
+    for (final event in source) {
+      if (event is! Map) continue;
+      final name = event['event']?.toString().trim().toLowerCase() ?? '';
+      if (name != 'ontap' && name != 'onpressed' && name != 'onclick') {
+        continue;
+      }
+      final action = event['action'];
+      if (action is! Map) continue;
+      final type = action['type']?.toString().trim().toLowerCase() ?? '';
+      if (type != 'update' ||
+          action['binding']?.toString().trim() != target) {
+        continue;
+      }
+      final toggle = action['toggle'] == true ||
+          action['toggle']?.toString().toLowerCase() == 'true';
+      if (toggle) {
+        final on = AppState.telemetryIsOn(state.resolveBinding(target));
+        state.setBinding(target, !on);
+      } else if (action['value'] != null) {
+        state.setBinding(target, action['value']);
+      }
+      return;
+    }
   }
 }
