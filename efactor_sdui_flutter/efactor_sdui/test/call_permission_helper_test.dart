@@ -121,4 +121,35 @@ void main() {
     expect(invoked, isNot(contains('openOverlaySettings')));
     expect(invoked, isNot(contains('openAutostartSettings')));
   });
+
+  group('shouldPromptTrackingBattery', () {
+    test('shows only on Android, when not exempt, and not yet shown', () {
+      expect(
+        CallPermissionHelper.shouldPromptTrackingBattery(
+            isAndroid: true, batteryIgnored: false, alreadyShown: false),
+        isTrue,
+      );
+    });
+    test('skips when battery is already exempt (e.g. granted via calls)', () {
+      expect(
+        CallPermissionHelper.shouldPromptTrackingBattery(
+            isAndroid: true, batteryIgnored: true, alreadyShown: false),
+        isFalse,
+      );
+    });
+    test('skips when already shown once', () {
+      expect(
+        CallPermissionHelper.shouldPromptTrackingBattery(
+            isAndroid: true, batteryIgnored: false, alreadyShown: true),
+        isFalse,
+      );
+    });
+    test('skips on non-Android', () {
+      expect(
+        CallPermissionHelper.shouldPromptTrackingBattery(
+            isAndroid: false, batteryIgnored: false, alreadyShown: false),
+        isFalse,
+      );
+    });
+  });
 }

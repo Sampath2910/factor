@@ -242,4 +242,96 @@ class CallPermissionHelper {
       ),
     );
   }
+
+  // --- Field-tracking background reliability -------------------------------
+  // The Doze battery whitelist is app-global, so if calls already enabled it
+  // this nudge stays silent. A separate flag keeps its "dismissed" state from
+  // colliding with the call-alerts banner above.
+  static const String _prefTrackingBatteryShown =
+      'has_seen_tracking_battery_prompt_v1';
+
+  // OEMs that aggressively kill background services / block auto-start. Doze
+  // exemption alone isn't enough on these, so we also offer auto-start.
+  static const Set<String> _aggressiveOems = <String>{
+    'xiaomi', 'redmi', 'poco', 'vivo', 'iqoo', 'oppo', 'realme', 'oneplus',
+    'huawei', 'honor',
+  };
+
+  /// Pure gate for whether to show the tracking background-reliability nudge.
+  /// Extracted so it can be unit-tested without platform channels.
+  @visibleForTesting
+  static bool shouldPromptTrackingBattery({
+    required bool isAndroid,
+    required bool batteryIgnored,
+    required bool alreadyShown,
+  }) =>
+      isAndroid && !batteryIgnored && !alreadyShown;
+
+  /// One-time nudge, shown when a field-tracking session starts, to keep
+  /// background GPS alive on OEMs that throttle it. Silent when already exempt,
+  /// already shown, or non-Android. Reuses the existing battery/auto-start
+  /// plumbing — no new native code or permissions.
+  static Future<void> promptTrackingReliabilityIfNeeded(
+      BuildContext context) async {
+    if (!_isAndroid) return;
+    if (await isBatteryOptimizationIgnored()) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    if (!shouldPromptTrackingBattery(
+      isAndroid: true,
+      batteryIgnored: false,
+      alreadyShown: prefs.getBool(_prefTrackingBatteryShown) ?? false,
+    )) {
+      return;
+    }
+
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final oem = (await getDeviceManufacturer()).trim();
+    final offerAutostart = _aggressiveOems.contains(oem);
+
+    messenger.clearMaterialBanners();
+    messenger.showMaterialBanner(
+      MaterialBanner(
+        backgroundColor: const Color(0xFF0F172A),
+        leading: const Icon(Icons.my_location, color: Color(0xFF38BDF8)),
+        content: const Text(
+          'To keep tracking your visit when the app is in the background, '
+          'allow this app unrestricted battery use.',
+          style: TextStyle(color: Colors.white, fontSize: 13.5, height: 1.35),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () async {
+              messenger.hideCurrentMaterialBanner();
+              final p = await SharedPreferences.getInstance();
+              await p.setBool(_prefTrackingBatteryShown, true);
+            },
+            child: const Text('Not now',
+                style: TextStyle(color: Color(0xFF64748B))),
+          ),
+          TextButton(
+            onPressed: () async {
+              messenger.hideCurrentMaterialBanner();
+              final p = await SharedPreferences.getInstance();
+              await p.setBool(_prefTrackingBatteryShown, true);
+              if (!await isBatteryOptimizationIgnored()) {
+                await requestIgnoreBatteryOptimizations();
+              }
+              // Auto-start can't be detected, so it's a best-effort secondary
+              // step offered only on the OEMs that need it.
+              if (offerAutostart) {
+                _showToast(messenger,
+                    'If tracking still stops, enable Auto-start for this app.');
+                await openAutostartSettings();
+              }
+            },
+            child: const Text('Enable',
+                style: TextStyle(
+                    color: Color(0xFF38BDF8), fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
 }

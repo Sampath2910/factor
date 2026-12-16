@@ -13,6 +13,25 @@ void main() {
     });
   });
 
+  group('location-off recovery surface', () {
+    test('locationBlocked starts false and is a reusable notifier', () {
+      // The WebView host listens to this to show/hide the "turn on location"
+      // screen; it must begin clear (no screen before a session blocks).
+      expect(HrmsFieldTracker.instance.locationBlocked.value, isFalse);
+    });
+
+    test('the location_off status rides the background_permission_needed wire',
+        () {
+      // The efactor-field-tracker event enum is locked, so a disabled service
+      // is reported on this status (differentiated by the code), and it must
+      // map to a value the web whitelist accepts.
+      expect(
+        hrmsTrackerStatusWire(HrmsTrackerStatus.backgroundPermissionNeeded),
+        'background_permission_needed',
+      );
+    });
+  });
+
   group('HrmsTrackPoint.toApiJson', () {
     test('includes uuid, session, native provider; UTC time; omits nulls', () {
       final p = HrmsTrackPoint(
