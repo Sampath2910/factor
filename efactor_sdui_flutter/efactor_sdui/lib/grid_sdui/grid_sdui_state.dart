@@ -684,7 +684,106 @@ class GridSduiState extends ChangeNotifier {
     return share?['selectedMode']?.toString().trim() ?? 'professional';
   }
 
+  /// True when the schema hides a section's own filter pills
+  /// (`showFilters: false`, `filtersPlacement: "none"`, or no filters/modes).
+  bool sectionFiltersHidden(String sectionId) {
+    final sec = component(sectionId);
+    if (sec == null) return false;
+    if (_isFalse(sec['showFilters'])) return true;
+    final placement =
+        sec['filtersPlacement']?.toString().trim().toLowerCase() ?? '';
+    if (placement == 'none') return true;
+    final filters = sec['filters'] ?? sec['modes'];
+    return filters is! List || filters.isEmpty;
+  }
+
+  /// True when the schema hides the Share QR card's own mode pills
+  /// (`showModes: false` or `modesPlacement: "none"`).
+  static bool qrModesHidden(Map<String, dynamic> shareQr) {
+    if (_isFalse(shareQr['showModes'])) return true;
+    final placement =
+        shareQr['modesPlacement']?.toString().trim().toLowerCase() ?? '';
+    return placement == 'none';
+  }
+
+  static bool _isFalse(dynamic value) =>
+      value == false || value?.toString().trim().toLowerCase() == 'false';
+
+  static bool _isTrue(dynamic value) =>
+      value == true || value?.toString().trim().toLowerCase() == 'true';
+
+  /// Section ids (type `section`) named by a QR-mode action that declares
+  /// `syncUpdatesFilter: true`. Ids come only from the action's own values.
+  Set<String> _syncedSectionIdsFor(Map<String, dynamic> action) {
+    final out = <String>{};
+    if (!_isTrue(action['syncUpdatesFilter'])) return out;
+    void visit(dynamic value, int depth) {
+      if (value is String) {
+        final id = value.trim();
+        final comp = component(id);
+        if (comp != null && comp['type']?.toString() == 'section') {
+          out.add(id);
+        }
+      } else if (value is List && depth < 3) {
+        for (final item in value) {
+          visit(item, depth + 1);
+        }
+      } else if (value is Map && depth < 3) {
+        for (final item in value.values) {
+          visit(item, depth + 1);
+        }
+      }
+    }
+
+    for (final entry in action.entries) {
+      visit(entry.value, 0);
+    }
+    return out;
+  }
+
+  /// Sections whose Updates filter follows the shared product mode.
+  Set<String> get qrModeSyncedSectionIds {
+    final out = <String>{};
+    for (final raw in actions.values) {
+      if (raw is! Map) continue;
+      final action = Map<String, dynamic>.from(raw.cast<dynamic, dynamic>());
+      if (action['actionId']?.toString().trim() != 'select-grid-qr-mode') {
+        continue;
+      }
+      out.addAll(_syncedSectionIdsFor(action));
+    }
+    return out;
+  }
+
+  /// Selected mode entry (id == [mode]) from the shared product switcher or
+  /// the Share QR card, or null.
+  Map<String, dynamic>? qrModeEntry(String mode) {
+    final sources = <dynamic>[];
+    for (final raw in components.values) {
+      if (raw is Map && raw['type']?.toString() == 'productModeSwitcher') {
+        sources.add(raw['modes']);
+      }
+    }
+    final share = _map(content['shareQr']) ?? _map(components['grid-share-qr']);
+    sources.add(share?['modes']);
+    for (final list in sources) {
+      if (list is! List) continue;
+      for (final item in list) {
+        if (item is Map && item['id']?.toString() == mode) {
+          return Map<String, dynamic>.from(item.cast<dynamic, dynamic>());
+        }
+      }
+    }
+    return null;
+  }
+
   String selectedFilter(String sectionId) {
+    // Shared product switcher: when the section's own pills are hidden and a
+    // QR-mode action syncs it, the Updates filter is the selected mode.
+    if (sectionFiltersHidden(sectionId) &&
+        qrModeSyncedSectionIds.contains(sectionId)) {
+      return selectedQrMode;
+    }
     final key = '_clientSelectedFilter_$sectionId';
     final fromState = schema[key]?.toString().trim();
     if (fromState != null && fromState.isNotEmpty) return fromState;
@@ -979,6 +1078,11 @@ class GridSduiState extends ChangeNotifier {
         if (mode.isEmpty) return;
         persistedSelectedQrMode = mode;
         schema['_clientSelectedQrMode'] = mode;
+        // syncUpdatesFilter: the same choice also filters Updates.
+        for (final sectionId in _syncedSectionIdsFor(action)) {
+          _persistedSelectedFilters[sectionId] = mode;
+          schema['_clientSelectedFilter_$sectionId'] = mode;
+        }
         notifyListeners();
         return;
       case 'select-grid-filter':

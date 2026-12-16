@@ -1203,6 +1203,36 @@ class ComponentRegistry {
             props: props,
             onDispatched: () {
               state.setBinding(binding, !isOn);
+              // Get Status drawn as a PowerButton: after the command is
+              // sent, run the schema's onTap update on revealBinding so the
+              // response console opens / closes (same as elevatedbutton).
+              // Only when revealBinding is published in props; a top-level
+              // revealBinding already follows the command value in AppState.
+              final control = state.controlForBinding(binding);
+              if (control == null) return;
+              final topLevelReveal =
+                  control['revealBinding']?.toString().trim() ?? '';
+              if (topLevelReveal.isNotEmpty) return;
+              final controlProps = control['props'];
+              final component = control['component'];
+              final componentProps =
+                  component is Map ? component['props'] : null;
+              final revealBinding = (controlProps is Map
+                      ? controlProps['revealBinding']
+                      : null) ??
+                  (componentProps is Map
+                      ? componentProps['revealBinding']
+                      : null);
+              _applyRevealTapAction(
+                state: state,
+                revealBinding: revealBinding,
+                eventSources: <dynamic>[
+                  props['events'],
+                  node['events'],
+                  control['events'],
+                  component is Map ? component['events'] : null,
+                ],
+              );
             },
           );
         },

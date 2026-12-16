@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../home_sdui/home_icon_resolver.dart';
@@ -59,6 +60,7 @@ class GridSduiRenderer {
       'featureCard' => _featureCard(context, component),
       'statusSummary' => _statusSummary(context, component),
       'shareQrCard' => _shareQrCard(context, component),
+      'productModeSwitcher' => _productModeSwitcher(context, component),
       'section' => _section(context, component),
       'exploreCard' => _exploreCard(context, component),
       'quoteBlock' => _quoteBlock(context, component),
@@ -1479,7 +1481,9 @@ class GridSduiRenderer {
       );
     }
 
-    final chips = modes is List
+    // A shared product switcher replaces these pills when the schema says
+    // showModes: false / modesPlacement: "none".
+    final chips = modes is List && !GridSduiState.qrModesHidden(c)
         ? Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -1527,7 +1531,7 @@ class GridSduiRenderer {
         ),
         const SizedBox(height: 6),
         Text(
-          c['subtitle']?.toString() ?? '',
+          _shareQrSubtitle(c, mode),
           style: _font(
             TextStyle(
               color: muted,
@@ -1654,6 +1658,269 @@ class GridSduiRenderer {
     );
   }
 
+  /// Share QR subtitle for the selected product mode: a per-mode subtitle
+  /// from the schema when published, otherwise the card's own subtitle.
+  String _shareQrSubtitle(Map<String, dynamic> c, String mode) {
+    String? text(dynamic value) {
+      if (value is Map || value is List) return null;
+      final t = value?.toString().trim() ?? '';
+      return t.isEmpty ? null : t;
+    }
+
+    Map? own;
+    final ownModes = c['modes'];
+    if (ownModes is List) {
+      for (final item in ownModes) {
+        if (item is Map && item['id']?.toString() == mode) {
+          own = item;
+          break;
+        }
+      }
+    }
+    final shared = state.qrModeEntry(mode);
+    return text(_map(c['subtitleByMode'])?[mode]) ??
+        text(_map(c['productSubtitleByMode'])?[mode]) ??
+        text(own?['productSubtitle']) ??
+        text(own?['subtitle']) ??
+        text(shared?['productSubtitle']) ??
+        text(shared?['subtitle']) ??
+        text(c['subtitle']) ??
+        '';
+  }
+
+  static bool _truthy(dynamic value) =>
+      value == true || value?.toString().trim().toLowerCase() == 'true';
+
+  /// Two or more colours from a schema gradient: {start, end},
+  /// {colors: [...]}, a list of colours, or a CSS gradient string.
+  List<Color>? _gradientColors(dynamic raw) {
+    final colors = <Color>[];
+    void addColor(dynamic value) {
+      final color = state.parseColor(value);
+      if (color != null) colors.add(color);
+    }
+
+    if (raw is Map) {
+      final list = raw['colors'];
+      if (list is List) {
+        list.forEach(addColor);
+      } else {
+        addColor(raw['start'] ?? raw['from']);
+        addColor(raw['end'] ?? raw['to']);
+      }
+    } else if (raw is List) {
+      raw.forEach(addColor);
+    } else if (raw is String) {
+      for (final m in RegExp(r'#[0-9a-fA-F]{3,8}\b').allMatches(raw)) {
+        addColor(m.group(0));
+      }
+    }
+    return colors.length >= 2 ? colors : null;
+  }
+
+  /// Shared Grid-one / Grid-Chat switcher (`productModeSwitcher`). One tap
+  /// fires the mode's schema action, which updates Share QR and Updates.
+  Widget _productModeSwitcher(BuildContext context, Map<String, dynamic> c) {
+    final rawModes = c['modes'];
+    final modes = rawModes is List
+        ? rawModes
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m.cast<dynamic, dynamic>()))
+            .toList()
+        : <Map<String, dynamic>>[];
+    if (modes.isEmpty) return const SizedBox.shrink();
+
+    final appearance = state.resolvedAppearance(c);
+    final layout = _map(c['layout']) ?? const <String, dynamic>{};
+    final surface = state.tokenColor('colors.surface');
+    final trackBg = state.parseColor(
+          appearance['trackBackground'] ??
+              appearance['trackColor'] ??
+              appearance['backgroundColor'],
+        ) ??
+        surface;
+    final trackBorder = state.parseColor(
+      appearance['trackBorderColor'] ?? appearance['borderColor'],
+    );
+    final trackBorderWidth = _d(appearance['borderWidth']) ?? 1.0;
+    final activeGradient = _gradientColors(
+      appearance['activeGradient'] ??
+          appearance['activeBackgroundGradient'] ??
+          appearance['selectedGradient'],
+    );
+    final activeBg = state.parseColor(
+          appearance['activeBackground'] ?? appearance['selectedBackground'],
+        ) ??
+        state.tokenColor('colors.accent');
+    final activeFg = state.parseColor(
+          appearance['activeColor'] ?? appearance['selectedColor'],
+        ) ??
+        state.tokenColor('colors.onAccent') ??
+        surface;
+    final idleFg = state.parseColor(
+          appearance['inactiveColor'] ?? appearance['color'],
+        ) ??
+        state.tokenColor('colors.textSecondary');
+    if (trackBg == null ||
+        (activeGradient == null && activeBg == null) ||
+        activeFg == null ||
+        idleFg == null) {
+      return SchemaIssueWidget(
+        title: 'Schema color missing',
+        details: const [
+          'Provide appearance.trackBackground and appearance.activeGradient,',
+          'or designTokens.colors.surface, accent, onAccent, textSecondary',
+        ],
+        componentType: c['type']?.toString(),
+        controlId: c['id']?.toString(),
+      );
+    }
+
+    final radius =
+        _d(appearance['borderRadius'] ?? appearance['trackBorderRadius']) ??
+            999.0;
+    final pillRadius = _d(appearance['pillBorderRadius']) ?? radius;
+    final trackPadding =
+        _d(appearance['trackPadding'] ?? appearance['padding']) ?? 4.0;
+    final gap = _d(appearance['gap'] ?? layout['gap']) ?? 4.0;
+    final pillHeight =
+        _d(appearance['pillHeight'] ?? appearance['height']) ?? 44.0;
+    final logoHeight =
+        _d(appearance['logoHeight'] ?? appearance['iconSize']) ?? 22.0;
+    final fontSize = _d(appearance['fontSize']) ?? 13.0;
+    final selectedMode = state.selectedQrMode;
+    final dark = state.isDarkMode;
+
+    String firstUrl(List<dynamic> values) {
+      for (final value in values) {
+        final text = value?.toString().trim() ?? '';
+        if (text.isNotEmpty) return text;
+      }
+      return '';
+    }
+
+    Widget pill(Map<String, dynamic> mode) {
+      final id = mode['id']?.toString() ?? '';
+      final label = mode['label']?.toString() ?? '';
+      final isSelected = id.isNotEmpty && id == selectedMode;
+      final useLogo = _truthy(mode['useLogo']);
+      final showLabel = mode['showLabel'] == null
+          ? !useLogo
+          : _truthy(mode['showLabel']);
+      final logoUrl = useLogo
+          ? firstUrl(dark
+              ? [mode['logoUrlDark'], mode['logoUrl']]
+              : [mode['logoUrl'], mode['logoUrlDark']])
+          : '';
+      final iconUrl = firstUrl(dark
+          ? [mode['iconUrlDark'], mode['iconUrl']]
+          : [mode['iconUrl'], mode['iconUrlDark']]);
+      final imageUrl = logoUrl.isNotEmpty ? logoUrl : (useLogo ? iconUrl : '');
+      final fg = isSelected ? activeFg : idleFg;
+      final labelText = Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: _font(
+          TextStyle(
+            color: fg,
+            fontSize: fontSize,
+            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+          ),
+          component: c,
+        ),
+      );
+      Widget? image;
+      if (imageUrl.isNotEmpty) {
+        final isSvg = Uri.tryParse(imageUrl)?.path.toLowerCase().endsWith('.svg') ??
+            false;
+        image = isSvg
+            ? SvgPicture.network(
+                imageUrl,
+                height: logoHeight,
+                fit: BoxFit.contain,
+                placeholderBuilder: (_) => SizedBox(height: logoHeight),
+              )
+            : CachedNetworkImage(
+                imageUrl: imageUrl,
+                cacheManager: SduiNetworkImageCache.manager,
+                height: logoHeight,
+                fit: BoxFit.contain,
+                placeholder: (_, __) => SizedBox(height: logoHeight),
+                errorWidget: (_, __, ___) => labelText,
+              );
+      }
+      final content = image == null
+          ? labelText
+          : showLabel
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    image,
+                    const SizedBox(width: 6),
+                    Flexible(child: labelText),
+                  ],
+                )
+              : image;
+      final actionId = (mode['actionId'] ?? c['actionId'])?.toString().trim();
+      return Semantics(
+        button: true,
+        selected: isSelected,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('grid-product-mode-$id'),
+            borderRadius: BorderRadius.circular(pillRadius),
+            onTap: actionId == null || actionId.isEmpty || id.isEmpty
+                ? null
+                : () => state.dispatch(
+                      actionId,
+                      extra: <String, dynamic>{
+                        'mode': id,
+                        'componentId': c['id'],
+                      },
+                    ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: pillHeight,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(pillRadius),
+                color: isSelected && activeGradient == null ? activeBg : null,
+                gradient: isSelected && activeGradient != null
+                    ? LinearGradient(colors: activeGradient)
+                    : null,
+              ),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      key: ValueKey('grid-product-switcher-${c['id'] ?? ''}'),
+      padding: EdgeInsets.all(trackPadding),
+      decoration: BoxDecoration(
+        color: trackBg,
+        borderRadius: BorderRadius.circular(radius),
+        border: trackBorder != null
+            ? Border.all(color: trackBorder, width: trackBorderWidth)
+            : null,
+      ),
+      child: Row(
+        children: <Widget>[
+          for (var i = 0; i < modes.length; i++) ...[
+            if (i > 0) SizedBox(width: gap),
+            Expanded(child: pill(modes[i])),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _modeChip(
     Map<String, dynamic> mode, {
     required bool selected,
@@ -1772,7 +2039,9 @@ class GridSduiRenderer {
     }
 
     final rawFilters = c['filters'] ?? c['modes'];
-    final filtersList = rawFilters is List
+    // showFilters: false / filtersPlacement: "none" hide the section's own
+    // pills (the shared product switcher drives the filter instead).
+    final filtersList = rawFilters is List && !state.sectionFiltersHidden(sectionId)
         ? rawFilters
             .whereType<Map>()
             .map((m) => Map<String, dynamic>.from(m))
