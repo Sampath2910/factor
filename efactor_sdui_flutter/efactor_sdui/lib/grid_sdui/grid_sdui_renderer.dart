@@ -1116,6 +1116,9 @@ class GridSduiRenderer {
         fallback: FontWeight.w700,
       );
 
+      // Brand corner mark (Grid-one / Grid-Chat): schema image wins over
+      // iconToken; light/dark variant picked like web.
+      final brandIconUrl = _featureCardBrandIconUrl(c);
       final iconWidget = globeImageUrl.isNotEmpty
           ? CachedNetworkImage(
               imageUrl: globeImageUrl,
@@ -1137,6 +1140,40 @@ class GridSduiRenderer {
                   color: accent,
                 ),
               ),
+            )
+          : brandIconUrl.isNotEmpty
+          ? SizedBox(
+              key: ValueKey('grid-feature-brand-icon-${c['id']}'),
+              width: iconBox,
+              height: iconBox,
+              child: brandIconUrl.toLowerCase().split('?').first.endsWith('.svg')
+                  ? SvgPicture.network(
+                      brandIconUrl,
+                      width: iconBox,
+                      height: iconBox,
+                      fit: BoxFit.contain,
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: brandIconUrl,
+                      cacheManager: SduiNetworkImageCache.manager,
+                      width: iconBox,
+                      height: iconBox,
+                      fit: BoxFit.contain,
+                      errorWidget: (_, __, ___) => Container(
+                        width: iconBox,
+                        height: iconBox,
+                        decoration: BoxDecoration(
+                          color: iconOverlay.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        alignment: Alignment.center,
+                        child: FaIcon(
+                          icons.resolve(c['iconToken']?.toString()),
+                          size: glyphSize,
+                          color: accent,
+                        ),
+                      ),
+                    ),
             )
           : Container(
               width: iconBox,
@@ -2613,6 +2650,27 @@ class GridSduiRenderer {
       if (text.isNotEmpty) return text;
     }
     return '';
+  }
+
+  /// Feature-card corner brand icon from the schema (never logoUrl wordmarks).
+  /// Dark: imageUrlDark → appearanceDark.iconUrl → appearanceDark.imageUrl,
+  /// then the light fields. Light: imageUrl → appearance.iconUrl.
+  String _featureCardBrandIconUrl(Map<String, dynamic> c) {
+    String pick(List<dynamic> candidates) {
+      for (final v in candidates) {
+        final s = v?.toString().trim() ?? '';
+        if (s.isNotEmpty && s != 'null') return s;
+      }
+      return '';
+    }
+
+    final light = _map(c['appearance']);
+    final lightUrl = pick(<dynamic>[c['imageUrl'], light?['iconUrl']]);
+    if (!state.isDarkMode) return lightUrl;
+    final dark = _map(c['appearanceDark']);
+    final darkUrl = pick(
+        <dynamic>[c['imageUrlDark'], dark?['iconUrl'], dark?['imageUrl']]);
+    return darkUrl.isNotEmpty ? darkUrl : lightUrl;
   }
 
   Map<String, dynamic>? _map(dynamic value) {
