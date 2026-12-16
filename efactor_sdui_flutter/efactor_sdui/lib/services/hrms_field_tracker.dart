@@ -8,6 +8,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 // while the app is backgrounded/locked. Everything else here is HRMS-specific.
 import 'package:efactor_field_tracker/efactor_field_tracker.dart'
     show GpsSource, GeolocatorGpsSource, GpsFix;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -259,6 +261,7 @@ class HrmsFieldTracker with WidgetsBindingObserver {
       _onStatus;
 
   StreamSubscription<GpsFix>? _gpsSub;
+  StreamSubscription<ServiceStatus>? _svcSub;
   Timer? _flushTimer;
   Timer? _heartbeatTimer;
   final List<HrmsTrackPoint> _buffer = <HrmsTrackPoint>[];
@@ -270,6 +273,11 @@ class HrmsFieldTracker with WidgetsBindingObserver {
   int _transientStreak = 0;
   String _appState = 'foreground';
   String _permState = 'granted';
+
+  /// True while the OS location service is OFF during an active session. The
+  /// WebView host listens to this to show/hide a blocking "turn on location"
+  /// screen; tracking resumes automatically once the service is re-enabled.
+  final ValueNotifier<bool> locationBlocked = ValueNotifier<bool>(false);
 
   bool get isRunning => _running;
 
@@ -292,10 +300,14 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     // Keep any points buffered from a previous run so they aren't lost.
     await _loadPersisted();
 
-    final available = await _ensurePermission();
-    if (!available) {
+    // Permission (not the location toggle) must be granted to run at all. A
+    // disabled location *service* is recoverable — we keep the session and the
+    // service monitor re-arms GPS when the user turns it back on — so it does
+    // not fail the start.
+    final permOk = await _ensurePermissionGranted();
+    if (!permOk) {
       _emit(HrmsTrackerStatus.failed,
-          message: 'Location permission or service unavailable', code: 'no_location');
+          message: 'Location permission denied', code: 'no_permission');
       return;
     }
 
@@ -304,14 +316,63 @@ class HrmsFieldTracker with WidgetsBindingObserver {
       _running = true;
     }
     _appState = _currentAppState();
-    _startGps();
+    _startServiceMonitor(); // watch the location toggle for the whole session
     _flushTimer?.cancel();
     _flushTimer = Timer.periodic(_flushInterval, (_) => unawaited(_flush()));
     _heartbeatTimer?.cancel();
     _heartbeatTimer =
         Timer.periodic(_heartbeatInterval, (_) => unawaited(_heartbeat()));
-    _emit(HrmsTrackerStatus.active);
+
+    if (await _serviceEnabled()) {
+      locationBlocked.value = false;
+      _permState = 'granted';
+      _startGps();
+      _emit(HrmsTrackerStatus.active);
+    } else {
+      // Location is off right now: show the screen, keep buffering/heartbeat,
+      // and let the service monitor start GPS the moment it comes back on.
+      _onLocationServiceOff();
+    }
     unawaited(_heartbeat()); // immediate first heartbeat
+  }
+
+  /// Reacts to the OS location service being turned OFF during a session: raise
+  /// the blocking screen, stop the (now-erroring) GPS stream, and report it.
+  void _onLocationServiceOff() {
+    _permState = 'disabled';
+    locationBlocked.value = true;
+    _gpsSub?.cancel();
+    _gpsSub = null;
+    _emit(HrmsTrackerStatus.backgroundPermissionNeeded,
+        code: 'location_off',
+        message: 'Location is turned off. Turn it on to keep tracking your '
+            'visit.');
+  }
+
+  /// Subscribes to location on/off changes for the lifetime of the session so
+  /// tracking survives the user toggling location mid-travel.
+  void _startServiceMonitor() {
+    _svcSub?.cancel();
+    _svcSub = Geolocator.getServiceStatusStream().listen((status) {
+      if (_sessionId == null) return;
+      if (status == ServiceStatus.enabled) {
+        locationBlocked.value = false;
+        _permState = 'granted';
+        _startGps();
+        _emit(HrmsTrackerStatus.active);
+        unawaited(_flush()); // push anything buffered while it was off
+      } else {
+        _onLocationServiceOff();
+      }
+    }, onError: (Object _) {/* transient platform-channel hiccup */});
+  }
+
+  Future<bool> _serviceEnabled() async {
+    try {
+      return await Geolocator.isLocationServiceEnabled();
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Stops tracking and flushes anything still buffered.
@@ -323,6 +384,9 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     _heartbeatTimer = null;
     await _gpsSub?.cancel();
     _gpsSub = null;
+    await _svcSub?.cancel();
+    _svcSub = null;
+    locationBlocked.value = false; // tear down the "turn on location" screen
     await _flush(); // best-effort final upload
     if (_running) {
       WidgetsBinding.instance.removeObserver(this);
@@ -343,12 +407,40 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     } catch (_) {/* best-effort */}
   }
 
+  /// Opens the OS *location services* screen (the master on/off toggle), used by
+  /// the "turn on location" screen when the service itself is disabled — this is
+  /// different from [openLocationSettings], which opens the app's permission page.
+  Future<void> openDeviceLocationSettings() async {
+    try {
+      await Geolocator.openLocationSettings();
+    } catch (_) {/* best-effort */}
+  }
+
   void _startGps() {
     _gpsSub?.cancel();
     _gpsSub = gps
         .fixStream(intervalSeconds: _locationInterval.inSeconds)
         .listen(_onFix, onError: (Object e) {
       debugPrint('[HrmsFieldTracker] gps error: $e');
+      unawaited(_onGpsStreamError());
+    });
+  }
+
+  /// The position stream errored/ended (commonly because the user turned
+  /// location off — Geolocator terminates the stream). Distinguish a disabled
+  /// service (raise the screen; the monitor resumes on re-enable) from a
+  /// transient error (re-subscribe after a short delay so tracking self-heals).
+  Future<void> _onGpsStreamError() async {
+    if (_sessionId == null) return;
+    _gpsSub = null;
+    if (!await _serviceEnabled()) {
+      _onLocationServiceOff();
+      return;
+    }
+    Future<void>.delayed(const Duration(seconds: 10), () {
+      if (_sessionId != null && _gpsSub == null && !locationBlocked.value) {
+        _startGps();
+      }
     });
   }
 
@@ -551,15 +643,12 @@ class HrmsFieldTracker with WidgetsBindingObserver {
     _onStatus?.call(s, message: message, code: code);
   }
 
-  /// Requests location permission; returns false only when tracking can't run
-  /// at all. Signals [HrmsTrackerStatus.backgroundPermissionNeeded] when only
-  /// whileInUse is granted (foreground works, background needs "Always").
-  Future<bool> _ensurePermission() async {
+  /// Requests location *permission* (not the service toggle; that's handled by
+  /// the service monitor). Returns false only when permission is denied so
+  /// tracking can't run at all. Signals [HrmsTrackerStatus.backgroundPermissionNeeded]
+  /// when only whileInUse is granted (foreground works, background needs "Always").
+  Future<bool> _ensurePermissionGranted() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        _permState = 'denied';
-        return false;
-      }
       var p = await Geolocator.checkPermission();
       if (p == LocationPermission.denied) {
         p = await Geolocator.requestPermission();
@@ -569,12 +658,16 @@ class HrmsFieldTracker with WidgetsBindingObserver {
         _permState = 'denied';
         return false;
       }
-      _permState = 'granted';
       if (p != LocationPermission.always) {
-        // Foreground is granted; background/locked GPS needs "Always". Try to
-        // upgrade: iOS surfaces the "Allow all the time" prompt on a second
-        // request; Android 11+ can only grant it from Settings (open_settings).
-        p = await Geolocator.requestPermission();
+        // Foreground is granted; background/locked GPS needs "Always". On iOS a
+        // second request surfaces the "Allow all the time" prompt, so it's worth
+        // trying. On Android 11+ it can't prompt (only Settings grants it) and
+        // some OEMs route a second request straight to Settings, which is the
+        // inconsistent jump users see — so we don't re-request there; the
+        // open_settings guide handles the upgrade instead.
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          p = await Geolocator.requestPermission();
+        }
         if (p != LocationPermission.always) {
           _emit(HrmsTrackerStatus.backgroundPermissionNeeded,
               code: 'needs_always');

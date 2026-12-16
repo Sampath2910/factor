@@ -1307,12 +1307,54 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     }
   }
 
+  bool _locationBlockedDialogOpen = false;
+
+  /// Shows/hides the blocking "turn on location" screen in step with the native
+  /// field tracker's [HrmsFieldTracker.locationBlocked] flag.
+  void _onLocationBlockedChanged() {
+    if (!mounted) return;
+    final blocked = HrmsFieldTracker.instance.locationBlocked.value;
+    if (blocked && !_locationBlockedDialogOpen) {
+      _locationBlockedDialogOpen = true;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: true,
+        builder: (ctx) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const Text('Location is turned off'),
+            content: const Text(
+              'Turn on your device location to keep tracking your field '
+              'visit. Tracking resumes automatically once location is back on.',
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () =>
+                    HrmsFieldTracker.instance.openDeviceLocationSettings(),
+                child: const Text('Open location settings'),
+              ),
+            ],
+          ),
+        ),
+      ).whenComplete(() => _locationBlockedDialogOpen = false);
+    } else if (!blocked && _locationBlockedDialogOpen) {
+      _locationBlockedDialogOpen = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _isPopping = false;
     GridInAppWebViewPage._activeState = this;
+    // HRMS field tracking: show a blocking screen whenever the OS location
+    // service is turned off during an active visit; it auto-dismisses when the
+    // user turns location back on (tracking resumes natively).
+    HrmsFieldTracker.instance.locationBlocked
+        .addListener(_onLocationBlockedChanged);
     _initController();
     if (_isCircleConnect) {
       GridInAppWebViewPage._lastCircleConnectController = _controller;
@@ -1475,6 +1517,8 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   void dispose() {
     _dispatchWebViewVisibility(false);
     WidgetsBinding.instance.removeObserver(this);
+    HrmsFieldTracker.instance.locationBlocked
+        .removeListener(_onLocationBlockedChanged);
     ThemeController.instance.removeListener(_onAppThemeChanged);
     _connectingCallTimer?.cancel();
     _coverSafetyTimer?.cancel();
@@ -4046,6 +4090,11 @@ Error: $error
             message: message, code: code, sessionId: sessionId);
       },
     );
+    // One-time nudge (Android, aggressive OEMs) to keep background GPS alive;
+    // silent if battery is already exempt or it was shown before.
+    if (mounted) {
+      unawaited(CallPermissionHelper.promptTrackingReliabilityIfNeeded(context));
+    }
   }
 
   /// Dispatches the agreed `efactor-field-tracker` DOM event into the page.
