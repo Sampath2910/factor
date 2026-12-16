@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme_controller.dart';
 import '../services/grid_notifications_service.dart';
+import 'grid_notification_grouping.dart';
+import 'grid_updates_clear_store.dart';
 
 class GridSduiState extends ChangeNotifier {
   static String? persistedSelectedQrMode;
@@ -222,7 +224,16 @@ class GridSduiState extends ChangeNotifier {
     var professionalCount = 0;
     var circleCount = 0;
 
-    for (final rawItem in notificationRows) {
+    // Rows removed with "Clear All" stay hidden (until they change).
+    final clearStore = GridUpdatesClearStore.instance;
+    final visibleRows = clearStore.visibleRows(notificationRows);
+    final anyCleared = visibleRows.length != notificationRows.length;
+
+    // One row per message sender (with its unread count), at most 10 rows per
+    // tab. The "new" header badge below still counts the ungrouped rows.
+    final shownRows = GridNotificationGrouping.groupAndLimit(visibleRows);
+
+    for (final rawItem in shownRows) {
       final notifId = rawItem['id'];
       final rawType = (rawItem['type'] ?? '').toString().toLowerCase();
       final title = (rawItem['title'] ?? '').toString();
@@ -237,6 +248,9 @@ class GridSduiState extends ChangeNotifier {
       final actorName = rawItem['actor_name']?.toString();
       final actorAvatar = rawItem['actor_avatar']?.toString();
       final initials = GridNotificationsService.getInitials(actorName);
+      final groupIds = rawItem[GridNotificationGrouping.groupIdsKey];
+      final unreadMessageCount =
+          rawItem[GridNotificationGrouping.unreadMessageCountKey];
 
       // Determine space: Circle Connect vs Professional
       final explicitSource =
@@ -288,6 +302,8 @@ class GridSduiState extends ChangeNotifier {
         'unread': isUnread,
         'is_read': isUnread ? 0 : 1,
         'notificationId': notifId,
+        if (groupIds is List) 'notificationIds': List<dynamic>.from(groupIds),
+        if (unreadMessageCount is int) 'messageCount': unreadMessageCount,
         'actionId': 'grid-open-notification-item',
         'url': fullUrl,
         'route': fullUrl,
@@ -342,8 +358,9 @@ class GridSduiState extends ChangeNotifier {
     final sectionComp = compMap['grid-explore-section'];
     if (sectionComp is Map) {
       final updatedSection = Map<String, dynamic>.from(sectionComp);
-      final count = unreadCount ??
-          notificationRows.where((r) {
+      // After "Clear All" the badge counts only the rows still listed.
+      final count = (anyCleared ? null : unreadCount) ??
+          visibleRows.where((r) {
             final isRead = r['is_read'];
             return isRead == 0 || isRead == false || isRead == '0';
           }).length;
@@ -389,6 +406,39 @@ class GridSduiState extends ChangeNotifier {
     }
   }
 
+  /// "Clear All" in the Updates header: hides every fetched row of the
+  /// selected tab (Professional or Chat) on this device. The other tab is not
+  /// touched and nothing is sent to the server.
+  Future<void> clearSelectedUpdates() async {
+    final space = GridUpdatesClearStore.normalizeSpace(
+      selectedFilter('grid-explore-section'),
+    );
+    final rows = GridNotificationsService.instance.notifications.value;
+    // The in-memory list changes before the first await; saving follows.
+    final saving = GridUpdatesClearStore.instance.clearSpace(space, rows);
+    refreshUpdatesClearState();
+    await saving;
+  }
+
+  /// Redraws the Updates list after the cleared rows changed or were loaded.
+  void refreshUpdatesClearState() {
+    final rows = GridNotificationsService.instance.notifications.value;
+    if (rows.isNotEmpty) {
+      applyNotifications(rows);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Notification ids of a grouped sender row (every message in it).
+  static List<int> _notificationGroupIds(dynamic raw) {
+    if (raw is! List) return const <int>[];
+    return raw
+        .map((id) => int.tryParse(id?.toString() ?? ''))
+        .whereType<int>()
+        .toList();
+  }
+
   void _markNotificationItemLocallyRead(
     dynamic notifId, {
     String? componentId,
@@ -402,6 +452,7 @@ class GridSduiState extends ChangeNotifier {
       final updated = Map<String, dynamic>.from(comp);
       updated['unread'] = false;
       updated['is_read'] = 1;
+      if (updated.containsKey('messageCount')) updated['messageCount'] = 0;
       final appearance = Map<String, dynamic>.from(
           _map(updated['appearance']) ?? const <String, dynamic>{});
       appearance['backgroundColor'] = '#eef2ff';
@@ -690,10 +741,11 @@ class GridSduiState extends ChangeNotifier {
       final space = extra?['space']?.toString();
       final componentId = extra?['componentId']?.toString();
       if (notifId != null) {
-        final parsedId = int.tryParse(notifId.toString());
+        final groupIds = _notificationGroupIds(extra?['notificationIds']);
         unawaited(
           GridNotificationsService.instance.markRead(
-            id: parsedId,
+            id: groupIds.length > 1 ? null : int.tryParse(notifId.toString()),
+            ids: groupIds.length > 1 ? groupIds : null,
             space: space,
           ),
         );
@@ -742,10 +794,13 @@ class GridSduiState extends ChangeNotifier {
       final space = extra?['space']?.toString() ?? action['space']?.toString();
       final componentId = extra?['componentId']?.toString();
       if (notifId != null) {
-        final parsedId = int.tryParse(notifId.toString());
+        final groupIds = _notificationGroupIds(
+          extra?['notificationIds'] ?? action['notificationIds'],
+        );
         unawaited(
           GridNotificationsService.instance.markRead(
-            id: parsedId,
+            id: groupIds.length > 1 ? null : int.tryParse(notifId.toString()),
+            ids: groupIds.length > 1 ? groupIds : null,
             space: space,
           ),
         );

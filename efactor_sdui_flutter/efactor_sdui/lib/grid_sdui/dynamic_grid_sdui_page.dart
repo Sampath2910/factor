@@ -18,6 +18,7 @@ import 'grid_in_app_webview_page.dart';
 import 'grid_schema_repository.dart';
 import 'grid_sdui_renderer.dart';
 import 'grid_sdui_state.dart';
+import 'grid_updates_clear_store.dart';
 import 'grid_shell_pool.dart';
 import '../core/theme_controller.dart';
 
@@ -101,6 +102,22 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
   bool _circleConnectRevealed = false;
   final ValueNotifier<bool> _circleConnectReveal = ValueNotifier<bool>(false);
 
+  /// True while the revealed shell is on the Main Hub sign-in page (session
+  /// timeout); the host bars come back only then.
+  bool _professionalSpaceOnSignIn = false;
+  bool _circleConnectOnSignIn = false;
+
+  /// The host hides its app bar + bottom bar exactly while a keep-alive shell
+  /// is on screen and not on the sign-in page. Worked out from the real state
+  /// every time, so a late or stray event cannot leave the bar showing.
+  bool get _wantsHostFullscreen =>
+      (_circleConnectRevealed && !_circleConnectOnSignIn) ||
+      (_professionalSpaceRevealed && !_professionalSpaceOnSignIn);
+
+  void _syncHostFullscreen() {
+    widget.onFullscreenChanged?.call(_wantsHostFullscreen);
+  }
+
   static const Duration _resumeRefreshAfter = Duration(seconds: 30);
   static const Duration _schemaEventDebounce = Duration(milliseconds: 250);
   static const Duration _autoRefreshInterval = Duration(seconds: 10);
@@ -135,6 +152,14 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
       _startAutoRefreshTimer();
     }
     _load(forceRefresh: true, fromInitState: true);
+    _loadClearedUpdates();
+  }
+
+  /// Loads this user's "Clear All" choices for Updates, then redraws the list.
+  Future<void> _loadClearedUpdates() async {
+    await GridUpdatesClearStore.instance.load(widget.userId);
+    if (!mounted) return;
+    _state?.refreshUpdatesClearState();
   }
 
   void _startAutoRefreshTimer() {
@@ -267,9 +292,20 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
   @override
   void didUpdateWidget(covariant DynamicGridSduiPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // The host rebuilt us. While a shell is on screen, tell it again so a
+    // host that lost or flipped its fullscreen flag hides the bars at once.
+    if (_circleConnectRevealed || _professionalSpaceRevealed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_circleConnectRevealed || _professionalSpaceRevealed) {
+          _syncHostFullscreen();
+        }
+      });
+    }
     if (oldWidget.accessToken != widget.accessToken ||
         oldWidget.userId != widget.userId) {
       _load(forceRefresh: true);
+      if (oldWidget.userId != widget.userId) _loadClearedUpdates();
     } else if (oldWidget.schemaRefreshEpoch != widget.schemaRefreshEpoch) {
       _revalidateInBackground(forceFull: true);
     }
@@ -631,15 +667,18 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
         debugPrint('[BOTBAR_DIAG] PS.onChromeVisibility(showChrome=$showChrome) '
             'psRevealed=$_professionalSpaceRevealed ccRevealed=$_circleConnectRevealed');
         if (!_professionalSpaceRevealed) return;
-        widget.onFullscreenChanged?.call(!showChrome);
+        _professionalSpaceOnSignIn = showChrome;
+        _syncHostFullscreen();
       },
     );
     debugPrint('[BOTBAR_DIAG] _revealProfessionalSpace');
     _circleConnectRevealed = false;
     _circleConnectReveal.value = false;
+    _circleConnectOnSignIn = false;
+    _professionalSpaceOnSignIn = false;
     setState(() => _professionalSpaceRevealed = true);
     _professionalSpaceReveal.value = true;
-    widget.onFullscreenChanged?.call(true); // host hides app bar + bottom nav
+    _syncHostFullscreen(); // host hides app bar + bottom nav
   }
 
   /// Hides the Professional Space host (keeps it mounted/alive). Called by the
@@ -650,7 +689,11 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _professionalSpaceRevealed = false);
     _professionalSpaceReveal.value = false;
-    widget.onFullscreenChanged?.call(false); // host restores app bar + bottom nav
+    _professionalSpaceOnSignIn = false;
+    // Restores the bars only if Circle Connect is not the shell on screen (a
+    // hidden Professional Space can still run its exit path in the
+    // background).
+    _syncHostFullscreen();
   }
 
   /// Creates the Circle Connect shell on first open, then reveals it. On later
@@ -674,15 +717,18 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
         debugPrint('[BOTBAR_DIAG] CC.onChromeVisibility(showChrome=$showChrome) '
             'psRevealed=$_professionalSpaceRevealed ccRevealed=$_circleConnectRevealed');
         if (!_circleConnectRevealed) return;
-        widget.onFullscreenChanged?.call(!showChrome);
+        _circleConnectOnSignIn = showChrome;
+        _syncHostFullscreen();
       },
     );
     debugPrint('[BOTBAR_DIAG] _revealCircleConnect');
     _professionalSpaceRevealed = false;
     _professionalSpaceReveal.value = false;
+    _professionalSpaceOnSignIn = false;
+    _circleConnectOnSignIn = false;
     setState(() => _circleConnectRevealed = true);
     _circleConnectReveal.value = true;
-    widget.onFullscreenChanged?.call(true); // host hides app bar + bottom nav
+    _syncHostFullscreen(); // host hides app bar + bottom nav
   }
 
   /// Hides the Circle Connect host (keeps it mounted/alive). Called by the
@@ -695,7 +741,9 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _circleConnectRevealed = false);
     _circleConnectReveal.value = false;
-    widget.onFullscreenChanged?.call(false); // host restores app bar + bottom nav
+    _circleConnectOnSignIn = false;
+    // Restores the bars only if Professional Space is not the shell on screen.
+    _syncHostFullscreen();
   }
 
   @override

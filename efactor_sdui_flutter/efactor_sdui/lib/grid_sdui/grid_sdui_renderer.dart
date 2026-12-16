@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -11,6 +12,7 @@ import '../sdui/schema_guard.dart';
 import '../sdui/sdui_network_image_cache.dart';
 import '../sdui/style.dart';
 import 'grid_sdui_state.dart';
+import 'grid_updates_clear_store.dart';
 
 class GridSduiRenderer {
   GridSduiRenderer(this.state) : icons = HomeIconResolver(state.schema);
@@ -639,6 +641,19 @@ class GridSduiRenderer {
     }
 
     final selectedFilter = state.selectedFilter('grid-explore-section');
+    // After "Clear All", the schema's "No new messages" / "No new calls"
+    // placeholder rows of that tab are hidden too, so the tab is empty.
+    if (c['id'] == 'grid-explore-row') {
+      final clearStore = GridUpdatesClearStore.instance;
+      ids.removeWhere((id) {
+        if (id.startsWith('grid-notif-')) return false;
+        final comp = state.component(id);
+        if (comp == null || !_isUpdatesPlaceholder(comp)) return false;
+        return clearStore.hasClearedSpace(
+          GridUpdatesClearStore.normalizeSpace(comp['space']?.toString()),
+        );
+      });
+    }
     if (c['id'] == 'grid-explore-row' && selectedFilter != 'all') {
       ids.removeWhere((id) {
         final comp = state.component(id);
@@ -927,6 +942,12 @@ class GridSduiRenderer {
           (c['time'] ?? c['createdAt'] ?? c['created_at'])?.toString().trim() ?? '';
       final isUnread =
           c['unread'] == true || c['is_read'] == 0 || c['is_read'] == '0';
+      // Unread messages from this sender (grouped Updates rows only).
+      final rawMessageCount = c['messageCount'];
+      final messageCount = rawMessageCount is num
+          ? rawMessageCount.toInt()
+          : int.tryParse(rawMessageCount?.toString() ?? '') ?? 0;
+      final showMessageCount = isUnread && messageCount > 0;
 
       cardBody = Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -979,7 +1000,33 @@ class GridSduiRenderer {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    if (isUnread) ...<Widget>[
+                    if (showMessageCount) ...<Widget>[
+                      Container(
+                        key: const ValueKey('grid-notif-message-count'),
+                        constraints: const BoxConstraints(minWidth: 18),
+                        height: 18,
+                        margin: const EdgeInsets.only(right: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: state.parseColor(appearance['unreadDotColor']) ??
+                              const Color(0xFF3B82F6),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          messageCount > 99 ? '99+' : '$messageCount',
+                          style: _font(
+                            const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.0,
+                            ),
+                            component: c,
+                          ),
+                        ),
+                      ),
+                    ] else if (isUnread) ...<Widget>[
                       Container(
                         width: 7.5,
                         height: 7.5,
@@ -1233,6 +1280,8 @@ class GridSduiRenderer {
             'route': c['route'],
             'title': c['title'],
             'notificationId': c['notificationId'],
+            if (c['notificationIds'] is List)
+              'notificationIds': c['notificationIds'],
             'space': c['space'],
             'componentId': c['id'],
             'openIn': c['openIn'] ?? _map(c['destination'])?['openIn'],
@@ -1671,6 +1720,18 @@ class GridSduiRenderer {
     );
   }
 
+  /// The schema's empty "Messages – No new messages" / "Calls – No new calls"
+  /// rows in Updates (same rule as the web Grid).
+  static bool _isUpdatesPlaceholder(Map<String, dynamic> comp) {
+    final title = (comp['title'] ?? '').toString().trim().toLowerCase();
+    if (title != 'messages' && title != 'calls') return false;
+    for (final key in const <String>['subtitle', 'preview']) {
+      final text = (comp[key] ?? '').toString().trim().toLowerCase();
+      if (text == 'no new messages' || text == 'no new calls') return true;
+    }
+    return false;
+  }
+
   Widget _section(BuildContext context, Map<String, dynamic> c) {
     final appearance = state.resolvedAppearance(c);
     final trailing = _map(c['trailing']);
@@ -1781,6 +1842,23 @@ class GridSduiRenderer {
                 ],
               ),
             ),
+            // "Clear All" (red text, no box) beside "View All" in Updates.
+            // The label and colour are set here, not by the schema.
+            if (sectionId == 'grid-explore-section')
+              TextButton(
+                key: const ValueKey('grid-updates-clear-all'),
+                onPressed: () => unawaited(state.clearSelectedUpdates()),
+                child: Text(
+                  'Clear All',
+                  style: _font(
+                    const TextStyle(
+                      color: Color(0xFFDC2626),
+                      fontWeight: FontWeight.w700,
+                    ),
+                    component: c,
+                  ),
+                ),
+              ),
             if (trailing != null)
               TextButton(
                 onPressed: () =>

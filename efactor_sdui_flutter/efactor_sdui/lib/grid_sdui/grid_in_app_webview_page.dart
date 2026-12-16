@@ -27,6 +27,7 @@ import '../services/hrms_field_tracker.dart';
 import '../services/incoming_call_service.dart';
 import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
+import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
 import 'circle_connect_file_service.dart';
@@ -1471,8 +1472,17 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     }
   }
 
+  /// Leaving Circle Connect / Professional Space: messages may have been read
+  /// there, so reload Grid > Updates (its unread counts).
+  void _refreshGridUpdatesAfterChat() {
+    if (_isCircleConnect || _isProfessionalSpace) {
+      GridNotificationsService.instance.refreshSoon();
+    }
+  }
+
   @override
   void dispose() {
+    _refreshGridUpdatesAfterChat();
     _dispatchWebViewVisibility(false);
     WidgetsBinding.instance.removeObserver(this);
     ThemeController.instance.removeListener(_onAppThemeChanged);
@@ -1875,15 +1885,15 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
             }
 
             // Session timeout: the server redirects us to the Main Hub sign-in
-            // page with no exit signal. Restore the host chrome so the user is
-            // not stranded on a login page with no bottom nav; re-hide it once
-            // the web app navigates back into its own surface. Only the shell
-            // that is currently revealed may touch host chrome.
+            // page with no exit signal. The host chrome comes back only once
+            // that sign-in page has finished loading (onPageFinished), never
+            // for an address the page only passes through. Any other address
+            // re-hides it. Only the shell that is currently revealed may touch
+            // host chrome.
             if (widget.onChromeVisibilityChanged != null &&
-                (widget.revealSignal?.value ?? true)) {
-              widget.onChromeVisibilityChanged!(
-                GridInAppWebViewPage.isMainHubSignInUrl(targetUri),
-              );
+                (widget.revealSignal?.value ?? true) &&
+                !GridInAppWebViewPage.isMainHubSignInUrl(targetUri)) {
+              widget.onChromeVisibilityChanged!(false);
             }
             if (_isProfessionalSpace && _isEffectiveVisible) {
               _dispatchWebViewVisibility(true, force: true);
@@ -1937,6 +1947,15 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
                 : DateTime.now().difference(_loadStartAt!).inMilliseconds;
             logDebug('[LOADTIME] $_moduleLabel finished in ${loadMs}ms url=$url');
             if (!mounted) return;
+            // Session timeout: the Main Hub sign-in page really loaded, so give
+            // the user the host bars back (see onUrlChange).
+            final finishedUri = Uri.tryParse(url);
+            if (finishedUri != null &&
+                widget.onChromeVisibilityChanged != null &&
+                (widget.revealSignal?.value ?? true) &&
+                GridInAppWebViewPage.isMainHubSignInUrl(finishedUri)) {
+              widget.onChromeVisibilityChanged!(true);
+            }
             // Re-assert the gridReady listener (SPA route changes re-run JS) and
             // lift the cover as a fallback if gridReady never arrived.
             if (_isProfessionalSpace) {
@@ -4494,6 +4513,7 @@ Error: $error
 
   void _safeExitToGrid() {
     if (!mounted || _isPopping) return;
+    _refreshGridUpdatesAfterChat();
     _dispatchWebViewVisibility(false);
     // Keep-alive host (Professional Space): HIDE instead of popping, so the
     // mounted WebView stays alive for an instant re-open. Clear the foreground
