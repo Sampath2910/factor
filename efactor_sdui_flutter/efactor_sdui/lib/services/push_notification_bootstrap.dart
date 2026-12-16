@@ -16,6 +16,7 @@ import 'call_lifecycle_tracker.dart';
 import 'circle_connect_device_key_store.dart';
 import 'field_tracker_integration.dart';
 import 'grid_chat_message_notification.dart';
+import 'grid_notifications_service.dart';
 import 'message_banner.dart';
 import 'grid_unread_counts_service.dart';
 import 'incoming_call_service.dart';
@@ -2014,6 +2015,8 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     // Multi-device tray sync (spec §4): silent NOTIFICATION_CLEAR from the server
     // when another of the user's devices handled this chat — cancel locally, no UI.
     if (type == 'NOTIFICATION_CLEAR') {
+      // Read on another device: the Updates count should drop too.
+      GridNotificationsService.instance.refreshSoon();
       await handleNotificationClear(data, plugin: _local);
       return;
     }
@@ -2078,6 +2081,8 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     }
 
     if (isProfessionalSpacePush(data)) {
+      // Show the new message (and count) in Grid > Updates without waiting.
+      GridNotificationsService.instance.refreshSoon();
       if (message.notification != null) {
         debugPrint(
           '[PushBootstrap] Professional Space push in foreground has notification block; skipping duplicate local notification.',
@@ -2095,6 +2100,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     }
 
     if (GridChatMessage.isGridChatMessage(data)) {
+      GridNotificationsService.instance.refreshSoon();
       final convId = (data['conversation_id'] ??
               data['conversationId'] ??
               data['chat_id'] ??

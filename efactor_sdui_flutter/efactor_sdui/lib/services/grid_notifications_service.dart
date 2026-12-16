@@ -40,6 +40,25 @@ class GridNotificationsService {
   final ValueNotifier<Map<String, dynamic>?> activeGroupCall =
       ValueNotifier<Map<String, dynamic>?>(null);
 
+  Timer? _refreshSoonTimer;
+
+  /// Replaces the reload [refreshSoon] runs. Tests only.
+  @visibleForTesting
+  Future<void> Function()? refreshRunner;
+
+  /// Reloads the Updates list shortly after something changed it: a
+  /// Professional Space / Circle Connect push arrived, or a chat was closed.
+  /// Calls close together are combined into one reload. The short wait gives
+  /// the server time to store the notification (or the read state).
+  void refreshSoon({Duration delay = const Duration(milliseconds: 1500)}) {
+    _refreshSoonTimer?.cancel();
+    _refreshSoonTimer = Timer(delay, () {
+      _refreshSoonTimer = null;
+      final runner = refreshRunner;
+      unawaited(runner != null ? runner() : fetchNotifications());
+    });
+  }
+
   /// Helper to convert relative time from an ISO timestamp string or DateTime.
   /// E.g. "2026-11-24T09:12:33+00:00" -> "2h", "yesterday", etc.
   static String formatRelativeTime(dynamic timestamp) {
