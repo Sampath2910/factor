@@ -462,6 +462,8 @@ class SchemaRepository {
       persist: storeDevicePagesLocally,
     );
     if (!storeDevicePagesLocally) return first;
+    // 304 / unchanged revision: `first` is the saved copy; nothing to save.
+    if (first['_clientSchemaCacheHit'] == true) return first;
     if (schemaCoversPublishedControls(first)) {
       await _storeDeviceSchema(
         schema: first,
@@ -554,15 +556,25 @@ class SchemaRepository {
     required bool persist,
   }) async {
     final pageNo = int.tryParse(schemaUri.queryParameters['page_no'] ?? '');
+    final timer = Stopwatch()..start();
 
     logDebug('[SchemaRepository] LIVE GET $schemaUri');
+
+    // Conditional request (server contract: every page_no response carries
+    // its own ETag; a matching If-None-Match returns 304 with no body). Only
+    // sent for a slot this repository saved itself, so a 304 always has a
+    // local copy to fall back to.
+    final validator = persist && pageNo != null
+        ? await _savedPageValidator(model: model, node: node, pageNo: pageNo)
+        : null;
 
     final request = http.Request('GET', schemaUri)
       ..headers.addAll(<String, String>{
         'Accept': 'application/json',
-        'Accept-Encoding': 'gzip, deflate',
+        'Accept-Encoding': 'gzip',
         'X-Model-Id': model,
         'X-Node-Id': node,
+        if (validator?.etag != null) 'If-None-Match': validator!.etag!,
         if (forceRefresh) 'Cache-Control': 'no-cache',
         if (forceRefresh) 'Pragma': 'no-cache',
       });
@@ -570,18 +582,58 @@ class SchemaRepository {
     final streamed = await _client
         .send(request)
         .timeout(_responseHeaderTimeout);
+    final ttfbMs = timer.elapsedMilliseconds;
 
     final contentLength = streamed.contentLength;
     final bodyTimeout = _bodyTimeoutForLength(contentLength);
+    final headerRevision = _intValue(streamed.headers['x-schema-revision']);
 
     logDebug(
       '[SchemaRepository] RESPONSE_HEADERS '
       'status=${streamed.statusCode} '
+      'ttfbMs=$ttfbMs '
       'contentLength=${contentLength ?? 'unknown'} '
+      'etagSent=${validator?.etag != null} '
+      'revision=${headerRevision ?? '-'} '
+      'savedRevision=${validator?.revision ?? '-'} '
       'bodyTimeout=${bodyTimeout.inSeconds}s',
     );
 
+    // 304 Not Modified, or a server revision that is not newer than the saved
+    // copy: keep the saved page and skip the body download / parse / save.
+    final notModified = streamed.statusCode == 304;
+    final revisionNotNewer = validator?.revision != null &&
+        headerRevision != null &&
+        headerRevision <= validator!.revision!;
+    if (validator != null && (notModified || revisionNotNewer)) {
+      unawaited(streamed.stream.listen(null).cancel());
+      final saved = await _keepSavedPage(
+        model: model,
+        node: node,
+        pageNo: pageNo!,
+      );
+      if (saved != null) {
+        logDebug(
+          '[SchemaRepository] TIMING url=$schemaUri '
+          'status=${streamed.statusCode} '
+          'result=${notModified ? 'not-modified' : 'revision-unchanged'} '
+          'ttfbMs=$ttfbMs totalMs=${timer.elapsedMilliseconds}',
+        );
+        return saved;
+      }
+      // The saved copy disappeared: ask again without the validator.
+      await _forgetPageValidator(model: model, node: node, pageNo: pageNo);
+      return _downloadPreparedPageBody(
+        model: model,
+        node: node,
+        schemaUri: schemaUri,
+        forceRefresh: forceRefresh,
+        persist: persist,
+      );
+    }
+
     final bodyBytes = await streamed.stream.toBytes().timeout(bodyTimeout);
+    final downloadMs = timer.elapsedMilliseconds - ttfbMs;
 
     final response = http.Response.bytes(
       bodyBytes,
@@ -637,6 +689,29 @@ class SchemaRepository {
       '[SchemaRepository] HTTP_STATUS=${response.statusCode} '
       'ROOT_TYPE=${decoded.runtimeType}',
     );
+    final parseMs = timer.elapsedMilliseconds - ttfbMs - downloadMs;
+
+    // Server revision (header first, then the top-level body field). A body
+    // whose revision is not newer than the saved copy keeps the saved copy.
+    final revision = headerRevision ?? _topLevelRevision(decoded);
+    if (validator?.revision != null &&
+        revision != null &&
+        revision <= validator!.revision!) {
+      final saved = await _keepSavedPage(
+        model: model,
+        node: node,
+        pageNo: pageNo!,
+      );
+      if (saved != null) {
+        logDebug(
+          '[SchemaRepository] TIMING url=$schemaUri '
+          'status=${response.statusCode} result=revision-unchanged '
+          'ttfbMs=$ttfbMs downloadMs=$downloadMs parseMs=$parseMs '
+          'bytes=${bodyBytes.length} totalMs=${timer.elapsedMilliseconds}',
+        );
+        return saved;
+      }
+    }
 
     final schema = _extractSchema(decoded);
     final scanUri = _resolveScanUri(schema);
@@ -661,7 +736,10 @@ class SchemaRepository {
 
     _validateSchema(schema);
 
-    schema['_clientSchemaHash'] = contentHashString(raw);
+    // When persisted, the hash of the saved payload replaces this below.
+    if (!persist) {
+      schema['_clientSchemaHash'] = await contentHashStringAsync(raw);
+    }
     schema['_clientSchemaSource'] = canonical.toString();
     schema['_clientSchemaCacheHit'] = false;
     schema['_clientSchemaCachedAtMs'] = DateTime.now().millisecondsSinceEpoch;
@@ -680,7 +758,7 @@ class SchemaRepository {
 
     if (persist) {
       final diskPayload = jsonEncode(schema);
-      schema['_clientSchemaHash'] = contentHashString(diskPayload);
+      schema['_clientSchemaHash'] = await contentHashStringAsync(diskPayload);
       await _storeDeviceSchema(
         schema: schema,
         model: model,
@@ -688,8 +766,129 @@ class SchemaRepository {
         raw: diskPayload,
         pageNo: pageNo ?? 1,
       );
+      if (pageNo != null) {
+        await _savePageValidator(
+          model: model,
+          node: node,
+          pageNo: pageNo,
+          etag: streamed.headers['etag'],
+          revision: revision,
+        );
+      }
     }
+
+    logDebug(
+      '[SchemaRepository] TIMING url=$schemaUri '
+      'status=${response.statusCode} result=downloaded '
+      'ttfbMs=$ttfbMs downloadMs=$downloadMs parseMs=$parseMs '
+      'bytes=${bodyBytes.length} totalMs=${timer.elapsedMilliseconds}',
+    );
     return schema;
+  }
+
+  // ── Conditional schema requests (ETag / schemaRevision) ─────────────────
+  // Stored per page slot next to the saved page, under the same key prefix,
+  // so logout (clearAllCache) and an invalid saved copy remove them too.
+
+  Future<_PageValidator?> _savedPageValidator({
+    required String model,
+    required String node,
+    required int pageNo,
+  }) async {
+    if (!storeDevicePagesLocally) return null;
+    final slot = pageNo < 1 ? 1 : pageNo;
+    try {
+      final key = _pageCacheKey(modelId: model, nodeId: node, pageNo: slot);
+      final prefs = await SharedPreferences.getInstance();
+      final etag = prefs.getString('$key.etag');
+      final revision = prefs.getInt('$key.revision');
+      if (etag == null && revision == null) return null;
+      if (!await cachedPageExists(modelId: model, nodeId: node, pageNo: slot)) {
+        return null;
+      }
+      return _PageValidator(etag: etag, revision: revision);
+    } catch (error) {
+      logDebug('[SchemaRepository] VALIDATOR READ FAILED: $error');
+      return null;
+    }
+  }
+
+  Future<void> _savePageValidator({
+    required String model,
+    required String node,
+    required int pageNo,
+    required String? etag,
+    required int? revision,
+  }) async {
+    final slot = pageNo < 1 ? 1 : pageNo;
+    try {
+      final key = _pageCacheKey(modelId: model, nodeId: node, pageNo: slot);
+      final prefs = await SharedPreferences.getInstance();
+      final tag = etag?.trim() ?? '';
+      if (tag.isEmpty) {
+        await prefs.remove('$key.etag');
+      } else {
+        await prefs.setString('$key.etag', tag);
+      }
+      if (revision == null) {
+        await prefs.remove('$key.revision');
+      } else {
+        await prefs.setInt('$key.revision', revision);
+      }
+    } catch (error) {
+      logDebug('[SchemaRepository] VALIDATOR SAVE FAILED: $error');
+    }
+  }
+
+  Future<void> _forgetPageValidator({
+    required String model,
+    required String node,
+    required int pageNo,
+  }) =>
+      _savePageValidator(
+        model: model,
+        node: node,
+        pageNo: pageNo,
+        etag: null,
+        revision: null,
+      );
+
+  /// The saved copy of [pageNo], marked as checked now (the server confirmed
+  /// it is current). Null when no usable saved copy exists.
+  Future<Map<String, dynamic>?> _keepSavedPage({
+    required String model,
+    required String node,
+    required int pageNo,
+  }) async {
+    final slot = pageNo < 1 ? 1 : pageNo;
+    final saved = await _readCache(
+      modelId: model,
+      nodeId: node,
+      allowStale: true,
+      pageNo: slot,
+    );
+    if (saved == null) return null;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    try {
+      final key = _pageCacheKey(modelId: model, nodeId: node, pageNo: slot);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('$key.savedAt', now);
+    } catch (_) {}
+    saved['_clientSchemaCachedAtMs'] = now;
+    return saved;
+  }
+
+  static int? _intValue(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString().trim() ?? '');
+  }
+
+  /// Top-level `schemaRevision` / `revision` of the response body.
+  static int? _topLevelRevision(dynamic decoded) {
+    if (decoded is! Map) return null;
+    return _intValue(decoded['schemaRevision']) ??
+        _intValue(decoded['revision']);
   }
 
   Future<void> _storeDeviceSchema({
@@ -790,7 +989,7 @@ class SchemaRepository {
         originalNodeId: originalNodeId,
       );
       _validateSchema(schema);
-      schema['_clientSchemaHash'] = contentHashString(raw);
+      schema['_clientSchemaHash'] = await contentHashStringAsync(raw);
       schema['_clientSchemaSource'] = schemaUri.toString();
       schema['_clientSchemaCacheHit'] = true;
       schema['_clientSchemaPageNo'] = pageNo;
@@ -805,6 +1004,8 @@ class SchemaRepository {
       logDebug('[SchemaRepository] CACHE INVALID: $error');
       await prefs.remove(key);
       await prefs.remove('$key.savedAt');
+      await prefs.remove('$key.etag');
+      await prefs.remove('$key.revision');
       try {
         await SchemaDiskCache.remove('$key.json');
       } catch (_) {}
@@ -835,7 +1036,7 @@ class SchemaRepository {
             ? 'device:$modelId:$nodeId'
             : 'device:$modelId:$nodeId:page:$pageNo',
         schemaType: 'device',
-        contentHash: contentHashString(raw),
+        contentHash: await contentHashStringAsync(raw),
         fileName: '$key.json',
       );
       logDebug(
@@ -2865,4 +3066,12 @@ class _NegativeSchemaCache {
 
   final DateTime until;
   final Object error;
+}
+
+/// Saved ETag / schemaRevision of one page slot.
+class _PageValidator {
+  const _PageValidator({this.etag, this.revision});
+
+  final String? etag;
+  final int? revision;
 }

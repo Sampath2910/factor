@@ -128,7 +128,37 @@ String contentHash(Object? value) {
   return contentHashString(jsonEncode(value));
 }
 
+/// FNV-1a 64-bit of [raw]'s UTF-16 code units, as 16 lowercase hex chars.
+///
+/// On native platforms the hash uses the VM's wrapping 64-bit int (the same
+/// result as the BigInt form, about 100x faster). Web keeps the exact BigInt
+/// form because JavaScript numbers are not 64-bit integers.
 String contentHashString(String raw) {
+  if (kIsWeb) return _contentHashStringBigInt(raw);
+  var hash = _fnvOffsetBasis64;
+  for (final unit in raw.codeUnits) {
+    hash = (hash ^ unit) * _fnvPrime64; // wraps modulo 2^64 on the VM
+  }
+  return BigInt.from(hash).toUnsigned(64).toRadixString(16).padLeft(16, '0');
+}
+
+/// [contentHashString] off the UI isolate for large strings, so hashing a
+/// multi-megabyte schema never freezes the screen. Same result.
+Future<String> contentHashStringAsync(String raw) async {
+  if (kIsWeb || raw.length < _backgroundHashThreshold) {
+    return contentHashString(raw);
+  }
+  return compute(contentHashString, raw);
+}
+
+const int _backgroundHashThreshold = 64 * 1024;
+const int _fnvPrime64 = 0x100000001b3;
+// 0xcbf29ce484222325 as a signed 64-bit int, built at runtime so the source
+// has no literal JavaScript cannot represent.
+final int _fnvOffsetBasis64 =
+    BigInt.parse('cbf29ce484222325', radix: 16).toSigned(64).toInt();
+
+String _contentHashStringBigInt(String raw) {
   // BigInt keeps FNV-1a 64-bit exact on both VM and JavaScript.
   var hash = BigInt.parse('cbf29ce484222325', radix: 16);
   final prime = BigInt.parse('100000001b3', radix: 16);
