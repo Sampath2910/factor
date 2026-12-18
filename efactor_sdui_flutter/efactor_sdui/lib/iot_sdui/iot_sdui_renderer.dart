@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/responsive_util.dart';
 import '../core/theme_controller.dart';
 import '../services/alexa_link_service.dart';
+import '../services/efactor_cloud_service.dart';
 import '../services/json_http.dart';
 import '../sdui/schema_guard.dart';
 import '../sdui/schema_pull_to_refresh.dart';
@@ -49,9 +50,8 @@ class IotSduiRenderer {
         final viewportHeight = constraints.hasBoundedHeight
             ? constraints.maxHeight
             : mediaSize.height;
-        final orientation = viewportWidth > viewportHeight
-            ? 'landscape'
-            : 'portrait';
+        final orientation =
+            viewportWidth > viewportHeight ? 'landscape' : 'portrait';
         final schemaRuntime = SchemaRuntime(state.schema);
 
         final basePage = Map<String, dynamic>.from(state.page);
@@ -234,12 +234,49 @@ class IotSduiRenderer {
       return const SizedBox.shrink();
     }
 
+    return _buildHeaderFor(context, header, screen: page);
+  }
+
+  /// The My Devices header, reusable by other IoT screens (the dual page).
+  /// [screen] is the `screen.*` binding for action `showWhen` conditions.
+  /// [back] is placed first on the left; [backAlign] (schema
+  /// `topBar.backAlign`: top / center / bottom) aligns the header row.
+  Widget _buildHeaderFor(
+    BuildContext context,
+    Map<String, dynamic> header, {
+    Map<String, dynamic>? screen,
+    Widget? back,
+    String? backAlign,
+  }) {
+    return state.withScreen(
+      screen,
+      () => _buildHeaderBody(
+        context,
+        header,
+        back: back,
+        backAlign: backAlign,
+      ),
+    );
+  }
+
+  Widget _buildHeaderBody(
+    BuildContext context,
+    Map<String, dynamic> header, {
+    Widget? back,
+    String? backAlign,
+  }) {
     final style = _map(header['style']) ?? const <String, dynamic>{};
     final padding = _edgeInsets(style['padding']) ?? EdgeInsets.zero;
     final gap = _number(style['gap']) ?? 0.0;
 
-    final orderedActions = _collectHeaderActions(header);
-    final leading = <Widget>[];
+    // Schema `showWhen` on a header action (e.g. the add action's
+    // {{screen.id != "dualDevices"}}). Actions without it are unchanged.
+    final orderedActions = _collectHeaderActions(header)
+        .where((action) =>
+            !action.containsKey('showWhen') ||
+            state.resolveCondition(action['showWhen'], fallback: true))
+        .toList();
+    final leading = <Widget>[if (back != null) back];
     final trailing = <Widget>[];
 
     final voiceShortcut = _findHeaderVoiceAssistantShortcut();
@@ -269,7 +306,11 @@ class IotSduiRenderer {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: switch (backAlign?.trim().toLowerCase()) {
+              'top' || 'start' => CrossAxisAlignment.start,
+              'bottom' || 'end' => CrossAxisAlignment.end,
+              _ => CrossAxisAlignment.center,
+            },
             children: <Widget>[
               if (leading.isNotEmpty) ...[
                 Wrap(spacing: gap, runSpacing: gap, children: leading),
@@ -282,7 +323,8 @@ class IotSduiRenderer {
                     if (header['eyebrow']?.toString().isNotEmpty == true)
                       Text(
                         header['eyebrow'].toString(),
-                        style: _textStyle(context, inline: _map(style['eyebrow'])),
+                        style:
+                            _textStyle(context, inline: _map(style['eyebrow'])),
                       ),
                     if (header['title']?.toString().isNotEmpty == true)
                       FittedBox(
@@ -293,14 +335,16 @@ class IotSduiRenderer {
                           maxLines: 1,
                           style: _textStyle(
                             context,
-                            inline: _darkSafeInline(context, _map(style['title'])),
+                            inline:
+                                _darkSafeInline(context, _map(style['title'])),
                           ),
                         ),
                       ),
                     if (_headerSubtitle(header).isNotEmpty)
                       Text(
                         _headerSubtitle(header),
-                        style: _textStyle(context, inline: _map(style['subtitle'])),
+                        style: _textStyle(context,
+                            inline: _map(style['subtitle'])),
                       ),
                   ],
                 ),
@@ -339,7 +383,8 @@ class IotSduiRenderer {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.5),
                 shape: BoxShape.circle,
               ),
               child: Center(
@@ -391,7 +436,8 @@ class IotSduiRenderer {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.5),
                 shape: BoxShape.circle,
               ),
               child: Center(
@@ -646,8 +692,7 @@ class IotSduiRenderer {
 
     final style = _map(action['style']) ?? const <String, dynamic>{};
     final headerStyle = _map(header['style']) ?? const <String, dynamic>{};
-    final tapAction =
-        _map(action['onTap']) ??
+    final tapAction = _map(action['onTap']) ??
         (state.canExecuteAction(action) ? action : null);
 
     final actionId = action['id']?.toString() ?? '';
@@ -655,16 +700,15 @@ class IotSduiRenderer {
     final isActive = isSearchButton && state.isSearchVisible;
 
     final defaultIconColor = isActive
-        ? (_cssColor(state.theme['accent']) ?? Theme.of(context).colorScheme.primary)
+        ? (_cssColor(state.theme['accent']) ??
+            Theme.of(context).colorScheme.primary)
         : Theme.of(context).colorScheme.onSurface;
 
-    final iconColor =
-        _cssColor(style['color']) ??
+    final iconColor = _cssColor(style['color']) ??
         _cssColor(action['color']) ??
         defaultIconColor;
 
-    final iconSize =
-        _number(style['iconSize']) ??
+    final iconSize = _number(style['iconSize']) ??
         _number(headerStyle['avatarIconSize']) ??
         22.0;
 
@@ -687,8 +731,8 @@ class IotSduiRenderer {
     BoxBorder? fallbackBorder;
     if (background == null) {
       if (isActive) {
-        final accent =
-            _cssColor(state.theme['accent']) ?? Theme.of(context).colorScheme.primary;
+        final accent = _cssColor(state.theme['accent']) ??
+            Theme.of(context).colorScheme.primary;
         fallbackBg = accent.withValues(alpha: 0.12);
         fallbackBorder = Border.all(
           color: accent.withValues(alpha: 0.4),
@@ -725,8 +769,7 @@ class IotSduiRenderer {
 
     return Semantics(
       button: true,
-      label:
-          action['ariaLabel']?.toString() ??
+      label: action['ariaLabel']?.toString() ??
           action['label']?.toString() ??
           action['title']?.toString(),
       child: InkWell(
@@ -800,8 +843,7 @@ class IotSduiRenderer {
     final innerGap = _number(itemStyle['gap']) ?? 10.0;
     final labelFont = _map(itemStyle['labelFont']) ?? const <String, dynamic>{};
     final labelSize = _number(labelFont['fontSize']) ?? 15.0;
-    final labelWeight =
-        _fontWeight(labelFont['fontWeight']) ?? FontWeight.w800;
+    final labelWeight = _fontWeight(labelFont['fontWeight']) ?? FontWeight.w800;
     final chevronColor =
         _cssColor(itemStyle['chevronColor']) ?? const Color(0xFF9CA3AF);
     final shadow = _boxShadowList(itemStyle['shadow']);
@@ -826,8 +868,7 @@ class IotSduiRenderer {
       // onTap: openUrl → open externally; empty url is a no-op (backend
       // populates the real URLs server-side later, no app change needed).
       final onTap = _map(item['onTap']);
-      final url =
-          (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
+      final url = (onTap?['url'] ?? item['url'])?.toString().trim() ?? '';
 
       Widget card = Container(
         padding: padding,
@@ -973,29 +1014,25 @@ class IotSduiRenderer {
     final width = _number(style['width']) ?? size;
     final height = _number(style['height']) ?? size;
     final radius = _number(style['borderRadius']) ?? defaultRadius;
-    final iconSize =
-        _number(style['iconSize']) ??
+    final iconSize = _number(style['iconSize']) ??
         _number(headerStyle['avatarIconSize']) ??
         22.0;
 
     final backgroundRaw = isDark
         ? (style['backgroundDark'] ?? style['background'])
         : (style['background'] ?? style['backgroundDark']);
-    final bgColor =
-        _cssColor(backgroundRaw) ??
+    final bgColor = _cssColor(backgroundRaw) ??
         Theme.of(
           context,
         ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4);
-    final iconColor =
-        _cssColor(
+    final iconColor = _cssColor(
           isDark
               ? (style['colorDark'] ?? style['color'])
               : (style['color'] ?? style['colorDark']),
         ) ??
         Theme.of(context).colorScheme.onSurface;
 
-    final label =
-        trigger['ariaLabel']?.toString().trim() ??
+    final label = trigger['ariaLabel']?.toString().trim() ??
         trigger['title']?.toString().trim() ??
         'Voice assistants';
     final tooltipText = trigger['title']?.toString().trim() ?? label;
@@ -1074,8 +1111,7 @@ class IotSduiRenderer {
         _map(itemDefaults['actionStyle']) ?? const <String, dynamic>{};
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final sheetBg =
-        _cssColor(
+    final sheetBg = _cssColor(
           isDark
               ? (style['backgroundDark'] ?? style['background'])
               : (style['background'] ?? style['backgroundDark']),
@@ -1083,17 +1119,14 @@ class IotSduiRenderer {
         const Color(0xFF121826);
     final sheetIsDark = sheetBg.computeLuminance() < 0.5;
     final sheetRadius = _number(style['borderRadius']) ?? 26.0;
-    final titleColor =
-        _cssColor(style['titleColor']) ??
+    final titleColor = _cssColor(style['titleColor']) ??
         (sheetIsDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A));
-    final subtitleColor =
-        _cssColor(style['subtitleColor']) ??
+    final subtitleColor = _cssColor(style['subtitleColor']) ??
         (sheetIsDark ? const Color(0xFF94A3B8) : const Color(0xFF475569));
     final footerColor =
         _cssColor(style['footerColor']) ?? const Color(0xFF64748B);
 
-    final title =
-        sheet['title']?.toString().trim() ??
+    final title = sheet['title']?.toString().trim() ??
         trigger['title']?.toString().trim() ??
         'Voice Assistants';
     final subtitle = sheet['subtitle']?.toString().trim() ?? '';
@@ -1173,8 +1206,7 @@ class IotSduiRenderer {
     Map<String, dynamic> component,
   ) {
     final isDark = _isDarkMode(context);
-    final style =
-        _map(
+    final style = _map(
           isDark
               ? (component['styleDark'] ?? component['style'])
               : component['style'],
@@ -1281,8 +1313,7 @@ class IotSduiRenderer {
         final width = _number(container['width']);
         final height = _number(container['height']);
         final radius = _number(container['borderRadius']);
-        final color =
-            _cssColor(container['color']) ??
+        final color = _cssColor(container['color']) ??
             Theme.of(context).colorScheme.onSurface;
 
         return Container(
@@ -1312,8 +1343,7 @@ class IotSduiRenderer {
     final rootLayout =
         _findMapByKey(state.schema, 'layout') ?? const <String, dynamic>{};
 
-    final rootGrid =
-        _map(rootLayout['grid']) ??
+    final rootGrid = _map(rootLayout['grid']) ??
         _findNamedGridLayout(state.schema) ??
         const <String, dynamic>{};
 
@@ -1345,8 +1375,7 @@ class IotSduiRenderer {
               constraints.maxHeight.isFinite ? constraints.maxHeight : null,
         );
 
-        int? columns =
-            _int(responsiveGrid['columns']) ??
+        int? columns = _int(responsiveGrid['columns']) ??
             _int(grid['columns']) ??
             _int(canonicalGrid?['columns']) ??
             _int(rootGrid['columns']);
@@ -1370,8 +1399,7 @@ class IotSduiRenderer {
           );
         }
 
-        final declaredGap =
-            _number(responsiveGrid['gap']) ??
+        final declaredGap = _number(responsiveGrid['gap']) ??
             _number(grid['gap']) ??
             _number(canonicalGrid?['gap']) ??
             _number(rootGrid['gap']) ??
@@ -1649,8 +1677,7 @@ class IotSduiRenderer {
     final darkStates = isDark ? _map(card['statesDark']) : null;
     final lightStates = _map(card['states']);
     final states = darkStates ?? lightStates;
-    final stateStyle =
-        _map(states?[online ? 'online' : 'offline']) ??
+    final stateStyle = _map(states?[online ? 'online' : 'offline']) ??
         const <String, dynamic>{};
 
     final rootCard = _map(_map(state.schema['layout'])?['card']);
@@ -1659,8 +1686,7 @@ class IotSduiRenderer {
         _number(card['minHeight']) ?? _number(rootCard?['minHeight']);
     final radius =
         _number(card['borderRadius']) ?? _number(state.theme['cardRadius']);
-    final padding =
-        _edgeInsets(card['padding']) ??
+    final padding = _edgeInsets(card['padding']) ??
         _edgeInsets(rootCard?['padding']) ??
         EdgeInsets.zero;
 
@@ -1674,7 +1700,9 @@ class IotSduiRenderer {
     // When dark mode is active on an older schema that lacks `statesDark`,
     // prefer a dark `themes.presets.dark.surfaceOffline` over a baked white
     // `states.offline.background`.
-    final background = (isDark && !online && darkStates == null &&
+    final background = (isDark &&
+            !online &&
+            darkStates == null &&
             themeSurface != null &&
             themeSurface.computeLuminance() < 0.5)
         ? themeSurface
@@ -1710,7 +1738,9 @@ class IotSduiRenderer {
       state.theme[online ? 'textOnDark' : 'textPrimary'],
     );
     final stateFg = _cssColor(stateStyle['color']);
-    final foreground = (isDark && !online && darkStates == null &&
+    final foreground = (isDark &&
+            !online &&
+            darkStates == null &&
             themeFg != null &&
             themeFg.computeLuminance() >= 0.5)
         ? themeFg
@@ -1768,9 +1798,8 @@ class IotSduiRenderer {
     }
 
     Widget body = Container(
-      constraints: minHeight == null
-          ? null
-          : BoxConstraints(minHeight: minHeight),
+      constraints:
+          minHeight == null ? null : BoxConstraints(minHeight: minHeight),
       padding: padding,
       decoration: BoxDecoration(
         color: cardGradient == null ? background : null,
@@ -1792,6 +1821,15 @@ class IotSduiRenderer {
       body = InkWell(
         borderRadius: radius == null ? null : BorderRadius.circular(radius),
         onTap: () async {
+          // Dual card (navigate.type dualDevices / is_dual): open the picker
+          // of its paired models instead of a single Device SDUI.
+          if (state.isDualDevice(device)) {
+            if (!state.actionRequestsOpenDevice(onTap)) {
+              unawaited(state.executeAction(onTap, device: device));
+            }
+            await _openDualPicker(context, grid, device);
+            return;
+          }
           // If the schema explicitly owns navigation, execute its sequence as
           // published. Otherwise keep the legacy cardClick event, but do not
           // block Device SDUI navigation on that optional network request.
@@ -1812,6 +1850,22 @@ class IotSduiRenderer {
     return body;
   }
 
+  Future<void> _openDualPicker(
+    BuildContext context,
+    Map<String, dynamic> grid,
+    Map<String, dynamic> device,
+  ) {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _IotDualDevicePickerPage(
+          renderer: this,
+          grid: grid,
+          parent: device,
+        ),
+      ),
+    );
+  }
+
   Widget _buildDeclaredFieldList(
     BuildContext context, {
     required List<dynamic> fieldIds,
@@ -1825,6 +1879,7 @@ class IotSduiRenderer {
       if (id.isEmpty || !device.containsKey(id)) {
         continue;
       }
+      if (_isCardFieldHidden(device, id)) continue;
 
       final value = device[id];
       if (value == null) {
@@ -1865,8 +1920,7 @@ class IotSduiRenderer {
       }
 
       final uri = Uri.tryParse(rawText);
-      final looksLikeNetworkImage =
-          uri != null &&
+      final looksLikeNetworkImage = uri != null &&
           (uri.scheme == 'http' || uri.scheme == 'https') &&
           RegExp(
             r'\.(png|jpe?g|webp|gif|bmp|svg)(?:$|\?)',
@@ -1921,9 +1975,13 @@ class IotSduiRenderer {
       return _schemaError(context, 'card.zones[].fields[]');
     }
 
+    final zoneIsRow =
+        (_map(zone['layout'])?['type']?.toString().toLowerCase() ?? '') ==
+            'row';
     final widgets = <Widget>[];
     for (final rawId in ids) {
       final id = rawId.toString();
+      if (_isCardFieldHidden(device, id)) continue;
       final field = _map(fields[id]);
       if (field == null) {
         widgets.add(_schemaError(context, 'card.fields.$id'));
@@ -1939,17 +1997,37 @@ class IotSduiRenderer {
         continue;
       }
 
-      widgets.add(
-        _buildCardField(
-          context,
-          id: id,
-          field: field,
-          device: device,
-          online: online,
-          foreground: foreground,
-          stateStyle: stateStyle,
-        ),
+      final built = _buildCardField(
+        context,
+        id: id,
+        field: field,
+        device: device,
+        online: online,
+        foreground: foreground,
+        stateStyle: stateStyle,
       );
+      // style.display inline / inline-flex (e.g. dualBadge): sit on the same
+      // line as the previous field, like the web card; marginLeft is the gap.
+      final fieldStyle = _map(field['style']);
+      final display =
+          (fieldStyle?['display'] ?? field['display'])?.toString() ?? '';
+      if (!zoneIsRow && display.startsWith('inline') && widgets.isNotEmpty) {
+        final previous = widgets.removeLast();
+        widgets.add(Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Flexible(child: previous),
+            SizedBox(
+              width: _number(fieldStyle?['marginLeft'] ?? field['marginLeft']) ??
+                  0.0,
+            ),
+            built,
+          ],
+        ));
+        continue;
+      }
+      widgets.add(built);
     }
 
     final layout = _map(zone['layout']) ?? const <String, dynamic>{};
@@ -1969,8 +2047,7 @@ class IotSduiRenderer {
           );
 
     final top = _number(zone['paddingTop']) ?? 0.0;
-    final bottom =
-        (_number(zone['paddingBottom']) ?? 0.0) +
+    final bottom = (_number(zone['paddingBottom']) ?? 0.0) +
         (_number(zone['marginBottom']) ?? 0.0);
     final minHeight = _number(zone['minHeight']);
 
@@ -2038,9 +2115,8 @@ class IotSduiRenderer {
         if (field.containsKey('bindPower')) {
           final powerValue =
               state.resolveTemplate(field['bindPower'], device: device) == true;
-          sourceValue = powerValue
-              ? field['valueOnline']
-              : field['valueOffline'];
+          sourceValue =
+              powerValue ? field['valueOnline'] : field['valueOffline'];
         } else if (online && field.containsKey('valueOnline')) {
           sourceValue = field['valueOnline'];
         } else if (!online && field.containsKey('valueOffline')) {
@@ -2060,6 +2136,14 @@ class IotSduiRenderer {
             online: online,
             fallbackColor: foreground,
           ),
+        );
+      case 'badge':
+        return _buildBadgeField(
+          context,
+          field: field,
+          device: device,
+          online: online,
+          foreground: foreground,
         );
       case 'status':
         return _buildStatusField(
@@ -2151,9 +2235,8 @@ class IotSduiRenderer {
         );
 
         final cleaned = _clean(source);
-        final initial = cleaned.isEmpty
-            ? ''
-            : cleaned.characters.first.toUpperCase();
+        final initial =
+            cleaned.isEmpty ? '' : cleaned.characters.first.toUpperCase();
 
         return Center(
           child: Text(
@@ -2204,9 +2287,8 @@ class IotSduiRenderer {
         );
 
         final cleaned = _clean(brand);
-        final initial = cleaned.isEmpty
-            ? ''
-            : cleaned.characters.first.toUpperCase();
+        final initial =
+            cleaned.isEmpty ? '' : cleaned.characters.first.toUpperCase();
 
         return Center(
           child: Text(
@@ -2264,14 +2346,12 @@ class IotSduiRenderer {
         final responsive = schemaRuntime.responsive;
         final scaleLegacyDimensions =
             responsive?['scaleLegacyDimensions'] != false &&
-            !schemaRuntime.usesLogicalDimensions;
+                !schemaRuntime.usesLogicalDimensions;
         final r = scaleLegacyDimensions ? ResponsiveUtil.of(context) : null;
-        final scaledWidth = width == null
-            ? null
-            : (r == null ? width : r.scale(width));
-        final scaledHeight = height == null
-            ? null
-            : (r == null ? height : r.scale(height));
+        final scaledWidth =
+            width == null ? null : (r == null ? width : r.scale(width));
+        final scaledHeight =
+            height == null ? null : (r == null ? height : r.scale(height));
         image = CachedNetworkImage(
           imageUrl: uri?.toString() ?? src,
           cacheManager: SduiNetworkImageCache.manager,
@@ -2290,9 +2370,8 @@ class IotSduiRenderer {
       }
     }
 
-    final imageOpacity = (_number(stateStyle['imageOpacity']) ?? 1.0)
-        .clamp(0.0, 1.0)
-        .toDouble();
+    final imageOpacity =
+        (_number(stateStyle['imageOpacity']) ?? 1.0).clamp(0.0, 1.0).toDouble();
     final grayscale = _grayscale(stateStyle['imageFilter']?.toString());
 
     if (grayscale != null && grayscale > 0) {
@@ -2331,9 +2410,7 @@ class IotSduiRenderer {
         width: containerWidth,
         height: containerHeight,
         decoration: BoxDecoration(
-          color: useDarkFallback
-              ? Colors.white.withValues(alpha: 0.08)
-              : rawBg,
+          color: useDarkFallback ? Colors.white.withValues(alpha: 0.08) : rawBg,
           borderRadius: containerRadius == null
               ? null
               : BorderRadius.circular(containerRadius),
@@ -2431,8 +2508,9 @@ class IotSduiRenderer {
     );
 
     final declaredStroke = _cssColor(
-      field[online ? 'strokeOnline' : 'strokeOffline'],
-    ) ?? _cssColor(field['color']);
+          field[online ? 'strokeOnline' : 'strokeOffline'],
+        ) ??
+        _cssColor(field['color']);
 
     final resolvedIconColor = declaredStroke ?? foreground;
 
@@ -2455,7 +2533,8 @@ class IotSduiRenderer {
         online: online,
         isDark: isDark,
       );
-      final rawBg = _cssColor(containerState?['background'] ?? container['background']);
+      final rawBg =
+          _cssColor(containerState?['background'] ?? container['background']);
       final useDarkFallback = isDark &&
           !online &&
           container['offlineDark'] == null &&
@@ -2496,8 +2575,9 @@ class IotSduiRenderer {
     final iconSize =
         _number(field['size']) ?? _number(field['iconSize']) ?? 24.0;
     final declaredColor = _cssColor(
-      field[online ? 'strokeOnline' : 'strokeOffline'],
-    ) ?? _cssColor(field['color']);
+          field[online ? 'strokeOnline' : 'strokeOffline'],
+        ) ??
+        _cssColor(field['color']);
     final resolvedColor = declaredColor ?? foreground;
 
     Widget icon = _icons.buildNamed(
@@ -2519,7 +2599,8 @@ class IotSduiRenderer {
         online: online,
         isDark: isDark,
       );
-      final rawBg = _cssColor(containerState?['background'] ?? container['background']);
+      final rawBg =
+          _cssColor(containerState?['background'] ?? container['background']);
       final useDarkFallback = isDark &&
           !online &&
           container['offlineDark'] == null &&
@@ -2545,6 +2626,101 @@ class IotSduiRenderer {
     }
 
     return Center(child: icon);
+  }
+
+  /// Device-record key holding card field ids to skip for that card only
+  /// (dual selection screen `hideFields`). Set by the app, never by the server.
+  static const String hiddenCardFieldsKey = '_hideCardFields';
+
+  bool _isCardFieldHidden(Map<String, dynamic> device, String id) {
+    final hidden = device[hiddenCardFieldsKey];
+    return hidden is Iterable && hidden.contains(id);
+  }
+
+  /// `type: badge` card field (e.g. dualBadge): a pill whose text, colours,
+  /// border, radius, padding and typography all come from the field. Per-state
+  /// styles may be given as online/offline (and onlineDark/offlineDark) maps
+  /// or under `states`; nothing is drawn when the value is empty.
+  Widget _buildBadgeField(
+    BuildContext context, {
+    required Map<String, dynamic> field,
+    required Map<String, dynamic> device,
+    required bool online,
+    required Color foreground,
+  }) {
+    final rawText = _clean(state.resolveTemplate(
+      field['value'] ?? field['label'],
+      device: device,
+    ));
+    if (rawText.isEmpty) return const SizedBox.shrink();
+
+    final isDark = _isDarkMode(context);
+    final key = online ? 'online' : 'offline';
+    final states = _map(field['states']);
+    final baseStyle = _map(field['style']);
+    final stateStyle = (isDark ? _map(field['${key}Dark']) : null) ??
+        (isDark ? _map(baseStyle?['${key}Dark']) : null) ??
+        (isDark ? _map(states?['${key}Dark']) : null) ??
+        _map(field[key]) ??
+        _map(baseStyle?[key]) ??
+        _map(states?[key]) ??
+        const <String, dynamic>{};
+    final style = <String, dynamic>{
+      ...?baseStyle,
+      ...stateStyle,
+    };
+    dynamic pick(String k) => style[k] ?? field[k];
+
+    final typography = field['typography'];
+    final inline = <String, dynamic>{
+      if (typography is Map) ...?_map(typography),
+      for (final k in const <String>[
+        'color',
+        'colorDark',
+        'colorOnline',
+        'colorOffline',
+        'fontSize',
+        'fontWeight',
+        'letterSpacing',
+      ])
+        if (pick(k) != null) k: pick(k),
+    };
+    final radius = _number(pick('borderRadius'));
+    final transform = (inline['textTransform'] ?? pick('textTransform'))
+        ?.toString()
+        .trim()
+        .toLowerCase();
+    final text = switch (transform) {
+      'uppercase' => rawText.toUpperCase(),
+      'lowercase' => rawText.toLowerCase(),
+      _ => rawText,
+    };
+
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Container(
+        padding: _edgeInsets(pick('padding')),
+        decoration: BoxDecoration(
+          color: _cssColor(pick('background') ?? pick('backgroundColor')),
+          border: _border(pick('border')),
+          borderRadius: radius == null ? null : BorderRadius.circular(radius),
+        ),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _textStyle(
+            context,
+            typographyName: typography is String ? typography : null,
+            inline: inline.isEmpty ? null : inline,
+            online: online,
+            fallbackColor: foreground,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildStatusField(
@@ -2647,11 +2823,7 @@ class IotSduiRenderer {
       'device=${device['node_id'] ?? device['id'] ?? '-'} '
       'online=$online power=$power '
       'enabledBySchema=$enabledBySchema '
-      'actionSource=${schemaOnTap != null
-          ? 'schema-field'
-          : deviceOnPowerToggle != null
-          ? 'device-action'
-          : 'none'} '
+      'actionSource=${schemaOnTap != null ? 'schema-field' : deviceOnPowerToggle != null ? 'device-action' : 'none'} '
       'executable=$executable enabled=$enabled',
     );
 
@@ -2820,21 +2992,18 @@ class IotSduiRenderer {
         : (merged['colorLight'] ?? merged['color']);
     if (online != null) {
       if (online) {
-        colorValue =
-            (isDark ? merged['colorOnlineDark'] : null) ??
+        colorValue = (isDark ? merged['colorOnlineDark'] : null) ??
             merged['colorOnline'] ??
             colorValue;
       } else {
-        colorValue =
-            (isDark ? merged['colorOfflineDark'] : null) ??
+        colorValue = (isDark ? merged['colorOfflineDark'] : null) ??
             merged['colorOffline'] ??
             colorValue;
       }
     }
 
     return TextStyle(
-      color:
-          _cssColor(colorValue) ??
+      color: _cssColor(colorValue) ??
           fallbackColor ??
           Theme.of(context).colorScheme.onSurface,
       fontSize: _number(merged['fontSize']),
@@ -2899,8 +3068,7 @@ class IotSduiRenderer {
       child: Text(
         message,
         style: TextStyle(
-          color:
-              _cssColor(state.theme['danger']) ??
+          color: _cssColor(state.theme['danger']) ??
               Theme.of(context).colorScheme.error,
           fontSize: 11,
         ),
@@ -3188,9 +3356,7 @@ class IotSduiRenderer {
   }
 
   String _stripStopPercent(String token) {
-    return token
-        .replaceFirst(RegExp(r'\s+\d+(?:\.\d+)?%\s*$'), '')
-        .trim();
+    return token.replaceFirst(RegExp(r'\s+\d+(?:\.\d+)?%\s*$'), '').trim();
   }
 
   ({List<Color> colors, List<double>? stops}) _parseGradientStops(
@@ -3512,7 +3678,8 @@ class _IotSearchBarWidgetState extends State<_IotSearchBarWidget> {
     return Container(
       height: 46,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        color:
+            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
@@ -3543,7 +3710,8 @@ class _IotSearchBarWidgetState extends State<_IotSearchBarWidget> {
                 hintText: placeholder,
                 hintStyle: TextStyle(
                   fontSize: 14,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  color:
+                      theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                   fontWeight: FontWeight.w400,
                 ),
                 border: InputBorder.none,
@@ -3644,9 +3812,8 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
         scheduleMicrotask(() {
           if (!mounted) return;
           widget.state.refreshAlexaLinkStatus(
-            statusUrl: (statusUrl != null && statusUrl.isNotEmpty)
-                ? statusUrl
-                : null,
+            statusUrl:
+                (statusUrl != null && statusUrl.isNotEmpty) ? statusUrl : null,
           );
         });
         break;
@@ -3866,8 +4033,7 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
   }
 
   Widget _buildRow(BuildContext sheetContext, Map<String, dynamic> item) {
-    final rowBg =
-        widget.cssColor(
+    final rowBg = widget.cssColor(
           widget.sheetIsDark
               ? (item['backgroundDark'] ?? item['background'])
               : (item['background'] ?? item['backgroundDark']),
@@ -3875,8 +4041,7 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
         (widget.sheetIsDark
             ? const Color(0xFF1E293B)
             : const Color(0xFFF1F5F9));
-    final labelColor =
-        widget.cssColor(
+    final labelColor = widget.cssColor(
           widget.sheetIsDark
               ? (item['labelColorDark'] ?? item['labelColor'])
               : (item['labelColor'] ?? item['labelColorDark']),
@@ -3884,8 +4049,8 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
         widget.titleColor;
 
     final isAlexaManaged = widget.isAlexaManagedItem(item);
-    final isLinked =
-        isAlexaManaged && widget.state.alexaLinkStatus == AlexaLinkStatus.linked;
+    final isLinked = isAlexaManaged &&
+        widget.state.alexaLinkStatus == AlexaLinkStatus.linked;
     final isBusy = isAlexaManaged && widget.state.isAlexaBusy;
 
     final iconName = item['icon']?.toString().trim() ?? '';
@@ -3905,13 +4070,13 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
                 widget.defaultActionLabel))
         : (item['actionLabel']?.toString().trim() ?? widget.defaultActionLabel);
 
-    final actionStyle = widget.asMap(item['actionStyle']) ?? widget.defaultActionStyle;
+    final actionStyle =
+        widget.asMap(item['actionStyle']) ?? widget.defaultActionStyle;
     final variant =
         actionStyle['variant']?.toString().trim().toLowerCase() ?? 'outline';
     final btnColor =
         widget.cssColor(actionStyle['color']) ?? const Color(0xFF34D399);
-    final btnBorderColor =
-        widget.cssColor(actionStyle['borderColor']) ??
+    final btnBorderColor = widget.cssColor(actionStyle['borderColor']) ??
         btnColor.withValues(alpha: 0.55);
     final btnRadius = widget.asNumber(actionStyle['borderRadius']) ?? 12.0;
 
@@ -3988,7 +4153,8 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
         color: rowBg,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: Colors.white.withValues(alpha: widget.sheetIsDark ? 0.08 : 0.06),
+          color:
+              Colors.white.withValues(alpha: widget.sheetIsDark ? 0.08 : 0.06),
         ),
       ),
       child: Row(
@@ -4035,3 +4201,327 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
   }
 }
 
+/// Picker for a dual device: one card per paired model, drawn with the same
+/// schema `deviceGrid.card` as My Devices. Screen text and layout come from
+/// `schemaContract.interactions.dualDevices.screen` when the server sends it
+/// (eyebrow, title, subtitle, topBar, layout columns / gap / padding /
+/// responsiveLayout, card, hideFields); otherwise the My Devices grid values
+/// are used. Tapping a card opens that model through the normal card tap ->
+/// [IotSduiState.openDevice]. Model status follows live node updates.
+class _IotDualDevicePickerPage extends StatefulWidget {
+  const _IotDualDevicePickerPage({
+    required this.renderer,
+    required this.grid,
+    required this.parent,
+  });
+
+  final IotSduiRenderer renderer;
+  final Map<String, dynamic> grid;
+  final Map<String, dynamic> parent;
+
+  @override
+  State<_IotDualDevicePickerPage> createState() =>
+      _IotDualDevicePickerPageState();
+}
+
+class _IotDualDevicePickerPageState extends State<_IotDualDevicePickerPage> {
+  late final List<Map<String, dynamic>> _components;
+
+  IotSduiState get _state => widget.renderer.state;
+  Map<String, dynamic> get _screen =>
+      _state.dualDevicesScreen ?? const <String, dynamic>{};
+
+  @override
+  void initState() {
+    super.initState();
+    final hidden = _hiddenFields();
+    // Built once so power-toggle writes on a component card persist.
+    _components = _state
+        .dualComponentsOf(widget.parent)
+        .map((c) => _state.dualComponentDevice(widget.parent, c))
+        .map((d) => hidden.isEmpty
+            ? d
+            : (d..[IotSduiRenderer.hiddenCardFieldsKey] = hidden))
+        .toList();
+  }
+
+  Set<String> _hiddenFields() {
+    final screen = _screen;
+    final raw = screen['hideFields'] ??
+        widget.renderer._map(screen['card'])?['hideFields'] ??
+        widget.renderer._map(screen['layout'])?['hideFields'];
+    if (raw is! List) return const <String>{};
+    return raw
+        .map((e) => e?.toString().trim() ?? '')
+        .where((e) => e.isNotEmpty)
+        .toSet();
+  }
+
+  String _text(dynamic template) {
+    if (template == null) return '';
+    final v = _state.resolveTemplate(template, device: widget.parent);
+    final t = v?.toString().trim() ?? '';
+    return t == 'null' ? '' : t;
+  }
+
+  String get _fallbackTitle {
+    for (final key in const <String>[
+      'product_name',
+      'name',
+      'model_name',
+      'modelName',
+    ]) {
+      final v = widget.parent[key]?.toString().trim() ?? '';
+      if (v.isNotEmpty && v != 'null') return v;
+    }
+    return '';
+  }
+
+  /// Card definition: screen.card when it is a full card map, else My Devices.
+  Map<String, dynamic> get _cardGrid {
+    final card = widget.renderer._map(_screen['card']);
+    if (card != null && (card['zones'] is List || card['fields'] is Map)) {
+      return <String, dynamic>{...widget.grid, 'card': card};
+    }
+    return widget.grid;
+  }
+
+  /// Padding from a number, {top,right,bottom,left} map or CSS shorthand
+  /// string ("12 12 16 12" / "12/12/16/12").
+  EdgeInsets? _padding(dynamic raw) {
+    if (raw is String) {
+      final nums = raw
+          .split(RegExp(r'[\s/,]+'))
+          .map((e) => double.tryParse(e.replaceAll('px', '')))
+          .whereType<double>()
+          .toList();
+      switch (nums.length) {
+        case 1:
+          return EdgeInsets.all(nums[0]);
+        case 2:
+          return EdgeInsets.symmetric(vertical: nums[0], horizontal: nums[1]);
+        case 3:
+          return EdgeInsets.fromLTRB(nums[1], nums[0], nums[1], nums[2]);
+        case 4:
+          return EdgeInsets.fromLTRB(nums[3], nums[0], nums[1], nums[2]);
+      }
+      return null;
+    }
+    return widget.renderer._edgeInsets(raw);
+  }
+
+  /// Applies live online / power for each model's own node id.
+  void _applyLiveStatus() {
+    for (final comp in _components) {
+      final live =
+          _state.liveStatusForNode(comp['node_id']?.toString() ?? '');
+      if (live == null) continue;
+      final online = live['online'];
+      if (online != null && comp['online'] != online) {
+        comp['online'] = online;
+        final label = _state.dualStatusLabel(online, widget.parent);
+        if (label != null) comp['status'] = label;
+      }
+      final power = live['power'];
+      if (power != null) comp['power'] = power;
+    }
+  }
+
+  TextStyle? _style(
+    BuildContext context,
+    String key,
+    TextStyle? fallback,
+  ) {
+    final typography = widget.renderer._map(_screen['typography']);
+    final raw = typography?[key] ?? _screen['${key}Typography'];
+    if (raw == null) return fallback;
+    return widget.renderer._textStyle(
+      context,
+      typographyName: raw is String ? raw : null,
+      inline: raw is Map ? widget.renderer._map(raw) : null,
+      fallbackColor: fallback?.color,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.renderer;
+    final screen = _screen;
+    final topBar = r._map(screen['topBar']) ?? const <String, dynamic>{};
+    final layout = r._map(screen['layout']) ?? const <String, dynamic>{};
+    final theme = Theme.of(context);
+
+    final title = _text(topBar['title'] ?? screen['title']).isNotEmpty
+        ? _text(topBar['title'] ?? screen['title'])
+        : _fallbackTitle;
+    final eyebrow = _text(topBar['eyebrow'] ?? screen['eyebrow']);
+    final subtitle = _text(screen['subtitle']);
+    final showBack = topBar['showBack'] != false;
+
+    final size = MediaQuery.sizeOf(context);
+    final orientation = size.width > size.height ? 'landscape' : 'portrait';
+    final runtime = SchemaRuntime(_state.schema);
+    Map<String, dynamic> resolve(Map<String, dynamic> m) =>
+        runtime.resolveResponsiveMap(
+          m,
+          size.width,
+          logicalHeight: size.height,
+          orientation: orientation,
+        );
+    final layoutResponsive =
+        layout.containsKey('responsiveLayout') ? resolve(layout) : null;
+    final gridResponsive = resolve(widget.grid);
+    final gridHasResponsive = widget.grid.containsKey('responsiveLayout');
+
+    final columns = (r._int(layoutResponsive?['columns']) ??
+            (gridHasResponsive ? r._int(gridResponsive['columns']) : null) ??
+            r._int(layout['columns']) ??
+            r._int(widget.grid['columns']) ??
+            1)
+        .clamp(1, math.max(1, _components.length))
+        .toInt();
+    final gap = r._number(layoutResponsive?['gap']) ??
+        r._number(layout['gap']) ??
+        r._number(gridResponsive['gap']) ??
+        r._number(widget.grid['gap']) ??
+        r._number(_state.theme['gridGap']) ??
+        0.0;
+    final padding = _padding(layout['padding'] ?? screen['padding']) ??
+        EdgeInsets.all(gap);
+    final cardGrid = _cardGrid;
+
+    // Same header as My Devices (page.header: style, search, voice and
+    // actions), with the dual screen's own topBar text and back button. A
+    // schema without page.header keeps the previous app bar.
+    final pageHeader = r._map(_state.page['header']);
+    final useSharedHeader = pageHeader != null;
+    final screenContext = Map<String, dynamic>.from(screen)
+      ..putIfAbsent('id', () => IotSduiState.dualDevicesKey);
+
+    Widget sharedHeader(BuildContext context) {
+      final header = Map<String, dynamic>.from(pageHeader!)
+        ..remove('subtitleBind');
+      void put(String key, String value) {
+        if (value.isEmpty) {
+          header.remove(key);
+        } else {
+          header[key] = value;
+        }
+      }
+
+      put('eyebrow', eyebrow);
+      put('title', title);
+      put('subtitle', subtitle);
+      // topBar.showAdd false: no add slot (header action / avatar).
+      if (topBar['showAdd'] == false) {
+        header
+          ..remove('action')
+          ..remove('avatar');
+      }
+      return r._buildHeaderFor(
+        context,
+        header,
+        screen: screenContext,
+        back: showBack
+            ? BackButton(onPressed: () => Navigator.of(context).maybePop())
+            : null,
+        backAlign: topBar['backAlign']?.toString(),
+      );
+    }
+
+    return Scaffold(
+      appBar: useSharedHeader
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: showBack,
+              title: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (eyebrow.isNotEmpty)
+                    Text(
+                      eyebrow,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _style(
+                          context, 'eyebrow', theme.textTheme.labelSmall),
+                    ),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _style(context, 'title', null),
+                  ),
+                ],
+              ),
+            ),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: Listenable.merge(<Listenable>[
+            _state,
+            EfactorCloudService.instance.liveNodes,
+          ]),
+          builder: (context, _) {
+            final children = <Widget>[
+              if (useSharedHeader)
+                Padding(
+                  padding: EdgeInsets.only(bottom: gap),
+                  child: sharedHeader(context),
+                ),
+            ];
+            if (_components.isEmpty) {
+              final emptyText = _text(screen['emptyText']);
+              children.add(emptyText.isNotEmpty
+                  ? Text(emptyText, style: theme.textTheme.bodyMedium)
+                  : r._schemaError(context, 'dual_components'));
+              return ListView(padding: padding, children: children);
+            }
+            _applyLiveStatus();
+            if (!useSharedHeader && subtitle.isNotEmpty) {
+              children.add(Padding(
+                padding: EdgeInsets.only(bottom: gap),
+                child: Text(
+                  subtitle,
+                  style:
+                      _style(context, 'subtitle', theme.textTheme.bodyMedium),
+                ),
+              ));
+            }
+            // Header search filters the model cards the same way it filters
+            // My Devices.
+            final visible = useSharedHeader
+                ? _state.filterBySearch(_components)
+                : _components;
+            for (var i = 0; i < visible.length; i += columns) {
+              final cells = <Widget>[];
+              for (var c = 0; c < columns; c++) {
+                if (c > 0) cells.add(SizedBox(width: gap));
+                final index = i + c;
+                cells.add(Expanded(
+                  child: index < visible.length
+                      ? KeyedSubtree(
+                          key: ValueKey(
+                              'iot-dual-component-${visible[index]['node_id']}'),
+                          child: r._buildDeviceCard(
+                              context, cardGrid, visible[index]),
+                        )
+                      : const SizedBox.shrink(),
+                ));
+              }
+              children.add(Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : gap),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: cells,
+                  ),
+                ),
+              ));
+            }
+            return ListView(padding: padding, children: children);
+          },
+        ),
+      ),
+    );
+  }
+}

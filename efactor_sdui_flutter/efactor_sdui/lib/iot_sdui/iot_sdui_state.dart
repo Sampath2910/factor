@@ -358,8 +358,23 @@ class IotSduiState extends ChangeNotifier {
     return const <Map<String, dynamic>>[];
   }
 
-  List<Map<String, dynamic>> get filteredDevices {
-    final all = devices;
+  static const Symbol _screenZoneKey = #iotSduiScreen;
+
+  /// Runs [body] with [screen] as the `screen.*` binding, so schema
+  /// conditions such as `{{screen.id != "dualDevices"}}` see the screen
+  /// being built. A null [screen] changes nothing.
+  T withScreen<T>(Map<String, dynamic>? screen, T Function() body) {
+    if (screen == null) return body();
+    return runZoned(body, zoneValues: <Object?, Object?>{
+      _screenZoneKey: screen,
+    });
+  }
+
+  List<Map<String, dynamic>> get filteredDevices => filterBySearch(devices);
+
+  /// The My Devices search (header.search.matchField + name fields) applied
+  /// to any device list, e.g. the dual page's model cards.
+  List<Map<String, dynamic>> filterBySearch(List<Map<String, dynamic>> all) {
     if (!_searchVisible || _searchQuery.trim().isEmpty) {
       return all;
     }
@@ -529,6 +544,14 @@ class IotSduiState extends ChangeNotifier {
     }
     if (normalized.startsWith('event.')) {
       return _readPath(event, normalized.substring(6));
+    }
+    // `screen.*` = the schema screen currently being built (see [withScreen]).
+    // Without one, resolution continues exactly as before.
+    if (normalized.startsWith('screen.')) {
+      final current = Zone.current[_screenZoneKey];
+      if (current is Map<String, dynamic>) {
+        return _readPath(current, normalized.substring(7));
+      }
     }
     if (normalized.startsWith('theme.')) {
       return _readPath(theme, normalized.substring(6));
@@ -719,6 +742,16 @@ class IotSduiState extends ChangeNotifier {
   }) {
     final type = (action['action'] ?? action['type'])?.toString().trim();
 
+    // Device card tap contract (schema 2.4.3+): the card opens the device
+    // (or the dual picker); `fallback` is the legacy card-click event.
+    if (type == 'deviceCardTap') {
+      final fallback = _map(action['fallback']);
+      if (fallback != null && canExecuteAction(fallback, device: device)) {
+        return true;
+      }
+      return device != null && (isDualDevice(device) || canOpenDevice(device));
+    }
+
     // `popToRoute` is the backend's navigate payload (e.g. route:/iot/devices
     // after add/delete success → return to the IoT Devices list).
     if (type == 'navigate' || type == 'popToRoute') {
@@ -803,6 +836,14 @@ class IotSduiState extends ChangeNotifier {
     Map<String, dynamic>? event,
   }) async {
     final type = (action['action'] ?? action['type'])?.toString().trim();
+
+    // deviceCardTap: the open / dual-picker step is done by the card itself;
+    // here only the declared fallback (legacy card-click event) runs.
+    if (type == 'deviceCardTap') {
+      final fallback = _map(action['fallback']);
+      if (fallback == null) return null;
+      return executeAction(fallback, device: device, event: event);
+    }
 
     try {
       _lastError = null;
@@ -937,6 +978,11 @@ class IotSduiState extends ChangeNotifier {
     final type = (action['action'] ?? action['type'])?.toString().trim();
     if (type == 'openDevice' || type == 'open-device') return true;
 
+    if (type == 'deviceCardTap') {
+      final fallback = _map(action['fallback']);
+      return fallback != null && actionRequestsOpenDevice(fallback);
+    }
+
     if (type == 'hostAction') {
       final name = action['name']?.toString().trim();
       if (name == 'openDevice' || name == 'open-device') return true;
@@ -991,6 +1037,221 @@ class IotSduiState extends ChangeNotifier {
     );
 
     return handler(modelId: modelId, nodeId: nodeId, device: device);
+  }
+
+  // ── Dual devices (backend dual contract) ─────────────────────────────────
+  // A dual card is one getDevices record that carries the paired models in
+  // `dual_components`. Tapping it opens a picker; each component then opens
+  // its own Device SDUI through the normal [openDevice] path.
+
+  /// `device.actions.onCardClick.navigate`, when the server sends it.
+  Map<String, dynamic>? dualNavigateOf(Map<String, dynamic> device) =>
+      _map(_map(_map(device['actions'])?['onCardClick'])?['navigate']);
+
+  /// The paired models of a dual device, ordered by `slot_no` when present.
+  /// Entries without a node id are skipped (they cannot be opened).
+  List<Map<String, dynamic>> dualComponentsOf(Map<String, dynamic> device) {
+    final raw = device['dual_components'] ?? device['dualComponents'];
+    if (raw is! List) return const <Map<String, dynamic>>[];
+    final out = <Map<String, dynamic>>[];
+    for (final item in raw) {
+      final m = _map(item);
+      if (m == null) continue;
+      final node = (m['node_id'] ?? m['nodeId'])?.toString().trim() ?? '';
+      if (node.isEmpty || node == 'null') continue;
+      out.add(m);
+    }
+    num? slot(Map<String, dynamic> m) =>
+        num.tryParse((m['slot_no'] ?? m['slotNo'])?.toString() ?? '');
+    final withIndex = out.asMap().entries.toList()
+      ..sort((a, b) {
+        final sa = slot(a.value);
+        final sb = slot(b.value);
+        if (sa != null && sb != null && sa != sb) return sa.compareTo(sb);
+        return a.key.compareTo(b.key);
+      });
+    return withIndex.map((e) => e.value).toList();
+  }
+
+  /// True when tapping this card should open the dual picker.
+  /// `onCardClick.navigate` wins when present; otherwise `is_dual` /
+  /// `model_type`. Always false without usable `dual_components`, so a
+  /// half-configured dual record keeps opening like a normal device.
+  bool isDualDevice(Map<String, dynamic> device) {
+    if (dualComponentsOf(device).isEmpty) return false;
+    final navType =
+        dualNavigateOf(device)?['type']?.toString().trim().toLowerCase() ?? '';
+    if (navType.isNotEmpty) return navType == 'dualdevices';
+    if (_asBool(device['is_dual'] ?? device['isDual']) == true) return true;
+    return (device['model_type'] ?? device['modelType'])
+            ?.toString()
+            .trim()
+            .toLowerCase() ==
+        'dual';
+  }
+
+  /// Builds a device record for one dual component so the existing schema
+  /// card and [openDevice] can be reused. Only the component's own values are
+  /// used; field names are mapped to the ones the card / open path read.
+  Map<String, dynamic> dualComponentDevice(
+    Map<String, dynamic> parent,
+    Map<String, dynamic> component,
+  ) {
+    String? text(dynamic v) {
+      final t = v?.toString().trim() ?? '';
+      return t.isEmpty || t == 'null' ? null : t;
+    }
+
+    final out = Map<String, dynamic>.from(component)
+      ..remove('dual_components')
+      ..remove('dualComponents');
+    out['node_id'] = text(component['node_id'] ?? component['nodeId']);
+    final modelNumber = text(component['model_number']) ??
+        text(component['modelNumber']) ??
+        text(component['model_name']);
+    if (modelNumber != null) {
+      out['modelNumber'] ??= modelNumber;
+      out['model_no'] ??= modelNumber;
+    }
+    out['product_name'] ??= text(component['model_name']) ?? modelNumber;
+    out['name'] ??= out['product_name'];
+    out['brand_name'] ??= text(component['brand']);
+    final online = _asBool(component['online']);
+    if (online != null) {
+      out['online'] = online;
+      if (text(out['status']) == null) {
+        final label = dualStatusLabel(online, parent);
+        if (label != null) out['status'] = label;
+      }
+    }
+    // Schema field map (screen.card.map): target <- "a|b" component fields,
+    // first non-empty wins.
+    final fieldMap = _map(_map(dualDevicesScreen?['card'])?['map']);
+    if (fieldMap != null) {
+      for (final entry in fieldMap.entries) {
+        for (final src in entry.value.toString().split('|')) {
+          final value = component[src.trim()];
+          if (value == null) continue;
+          if (value is String && text(value) == null) continue;
+          out[entry.key] = value;
+          break;
+        }
+      }
+      final online = _asBool(out['online']);
+      if (online != null) out['online'] = online;
+    }
+    out['dual_parent_node_id'] =
+        text(parent['node_id'] ?? parent['nodeId'] ?? parent['id']);
+    return out;
+  }
+
+  /// Status text for a component that only sends `online`: reuse the wording
+  /// the server already uses on a device with the same online state.
+  String? dualStatusLabel(bool online, Map<String, dynamic> parent) {
+    for (final d in <Map<String, dynamic>>[parent, ...devices]) {
+      final status = d['status']?.toString().trim() ?? '';
+      if (status.isEmpty || status == 'null') continue;
+      if (_deviceOnline(d) == online) return status;
+    }
+    return null;
+  }
+
+  /// Dual selection screen contract:
+  /// Contract key of the dual screen under schemaContract.interactions. Also
+  /// the dual screen's `screen.id` when the screen map has no `id` of its own.
+  static const String dualDevicesKey = 'dualDevices';
+
+  /// schemaContract.interactions.dualDevices.screen (null when not sent).
+  Map<String, dynamic>? get dualDevicesScreen {
+    final interactions = _map(_map(schema['schemaContract'])?['interactions']);
+    return _map(_map(interactions?[dualDevicesKey])?['screen']);
+  }
+
+  Map<String, dynamic>? _lastNodeStatusResponse;
+  List<Map<String, dynamic>>? _lastNodeStatusNodes;
+
+  /// Latest live online / power for any node id, including a dual peer that is
+  /// not itself in the device list. Read-only: uses the same sources and field
+  /// paths as the My Devices merge (cloud live nodes, then the schema status
+  /// data source). Null when nothing live is known for [nodeId].
+  Map<String, bool>? liveStatusForNode(String nodeId) {
+    final id = nodeId.trim();
+    if (id.isEmpty) return null;
+    bool? online;
+    bool? power;
+
+    final response = _lastNodeStatusResponse;
+    final nodes = _lastNodeStatusNodes;
+    if (response != null && nodes != null) {
+      final nodeIdField =
+          response['nodeIdField']?.toString().trim() ?? 'node_id';
+      final connectivityPath =
+          response['connectivityPath']?.toString().trim() ??
+              'status.connectivity.connected';
+      final devicesPath =
+          response['devicesPath']?.toString().trim() ?? 'devices';
+      final deviceIdField =
+          response['deviceIdField']?.toString().trim() ?? 'id';
+      final powerField =
+          response['devicePowerField']?.toString().trim() ?? 'power';
+      Map<String, dynamic>? node;
+      Map<String, dynamic>? child;
+      for (final candidate in nodes) {
+        if (_readPath(candidate, nodeIdField)?.toString().trim() == id) {
+          node = candidate;
+        }
+        final children = _readPath(candidate, devicesPath);
+        if (children is List) {
+          for (final raw in children) {
+            final item = _map(raw);
+            if (item != null &&
+                _readPath(item, deviceIdField)?.toString().trim() == id) {
+              node ??= candidate;
+              child = item;
+            }
+          }
+        }
+        if (node != null && child != null) break;
+      }
+      if (node != null) online = _asBool(_readPath(node, connectivityPath));
+      if (child != null) power = _asBool(_readPath(child, powerField));
+    }
+
+    final live = EfactorCloudService.instance.liveNodes.value;
+    Map<String, dynamic>? nodeData = _map(live[id]);
+    if (nodeData == null) {
+      for (final entry in live.values) {
+        final m = _map(entry);
+        if (m == null) continue;
+        if ((m['node_id'] ?? m['nodeId'] ?? m['id'])?.toString().trim() == id) {
+          nodeData = m;
+          break;
+        }
+      }
+    }
+    if (nodeData != null) {
+      final status = nodeData['status'];
+      bool? connected;
+      if (status is Map) {
+        final conn = status['connectivity'];
+        connected = conn is Map
+            ? _asBool(conn['connected'])
+            : _asBool(status['connected']);
+      }
+      connected ??=
+          _asBool(nodeData['online']) ?? _asBool(nodeData['connected']);
+      online = connected ?? online;
+      final livePower = _asBool(status is Map && status.containsKey('power')
+          ? status['power']
+          : nodeData['power']);
+      power = livePower ?? power;
+    }
+
+    if (online == null && power == null) return null;
+    return <String, bool>{
+      if (online != null) 'online': online,
+      if (power != null) 'power': power,
+    };
   }
 
   Map<String, String>? _resolveDeviceIdentity(Map<String, dynamic> device) {
@@ -1780,6 +2041,9 @@ class IotSduiState extends ChangeNotifier {
     Map<String, dynamic> response,
     List<Map<String, dynamic>> nodes,
   ) {
+    // Kept for liveStatusForNode (dual peers are not in the device list).
+    _lastNodeStatusResponse = response;
+    _lastNodeStatusNodes = nodes;
     final current = _liveDevices;
     if (current == null || current.isEmpty) return;
 
@@ -2111,6 +2375,20 @@ class IotSduiState extends ChangeNotifier {
     required Map<String, dynamic>? device,
     required Map<String, dynamic>? event,
   }) {
+    // Schema boolean operators, e.g. dualBadge.showWhen
+    // {{device.is_dual == true || device.model_type == "dual"}}.
+    // Split outside quotes only; `||` binds looser than `&&`.
+    final orParts = _splitTopLevel(expression, '||');
+    if (orParts.length > 1) {
+      return orParts.any((part) => _expressionTruthy(
+          _resolveExpression(part, device: device, event: event)));
+    }
+    final andParts = _splitTopLevel(expression, '&&');
+    if (andParts.length > 1) {
+      return andParts.every((part) => _expressionTruthy(
+          _resolveExpression(part, device: device, event: event)));
+    }
+
     final notEqual = expression.indexOf('!=');
     if (notEqual >= 0) {
       final left = expression.substring(0, notEqual).trim();
@@ -2172,6 +2450,44 @@ class IotSduiState extends ChangeNotifier {
     return _resolveAtom(expression, device: device, event: event);
   }
 
+  /// Splits [expression] on [op] where it is not inside '...' or "...".
+  List<String> _splitTopLevel(String expression, String op) {
+    final parts = <String>[];
+    String? quote;
+    var start = 0;
+    var i = 0;
+    while (i < expression.length) {
+      final ch = expression[i];
+      if (quote != null) {
+        if (ch == quote) quote = null;
+        i++;
+        continue;
+      }
+      if (ch == '"' || ch == "'") {
+        quote = ch;
+        i++;
+        continue;
+      }
+      if (expression.startsWith(op, i)) {
+        parts.add(expression.substring(start, i));
+        i += op.length;
+        start = i;
+        continue;
+      }
+      i++;
+    }
+    parts.add(expression.substring(start));
+    return parts;
+  }
+
+  bool _expressionTruthy(dynamic value) {
+    if (value == null) return false;
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value.toString().trim().toLowerCase();
+    return !<String>{'', 'false', '0', 'no', 'off', 'null'}.contains(text);
+  }
+
   dynamic _resolveAtom(
     String atom, {
     required Map<String, dynamic>? device,
@@ -2205,8 +2521,8 @@ class IotSduiState extends ChangeNotifier {
   dynamic _readPath(Map<String, dynamic>? source, String path) {
     dynamic current = source;
     for (final segment in path.split('.')) {
-      if (current is! Map) return null;
-      current = current[segment];
+      current = _pathSegment(current, segment);
+      if (current == null) return null;
     }
     return current;
   }
@@ -2214,10 +2530,24 @@ class IotSduiState extends ChangeNotifier {
   dynamic _readDynamicPath(dynamic source, String path) {
     dynamic current = source;
     for (final segment in path.split('.')) {
-      if (current is! Map) return null;
-      current = current[segment];
+      current = _pathSegment(current, segment);
+      if (current == null) return null;
     }
     return current;
+  }
+
+  /// One step of a schema path. Maps are read by key (as before). Lists are
+  /// read by a numeric index from the schema, e.g.
+  /// `device.dual_components.0.model_name`; anything else on a list, or an
+  /// index out of range, gives null (the previous result for lists).
+  static dynamic _pathSegment(dynamic current, String segment) {
+    if (current is Map) return current[segment];
+    if (current is List) {
+      final index = int.tryParse(segment.trim());
+      if (index == null || index < 0 || index >= current.length) return null;
+      return current[index];
+    }
+    return null;
   }
 
   bool _isTransientStatusCode(int statusCode) {
