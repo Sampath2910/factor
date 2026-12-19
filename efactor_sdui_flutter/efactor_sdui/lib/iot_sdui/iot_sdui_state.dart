@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme_controller.dart';
 import '../services/alexa_link_service.dart';
+import '../services/google_link_service.dart';
 import '../services/efactor_cloud_service.dart';
 import '../services/json_http.dart';
 import '../services/schema_patch.dart';
@@ -77,11 +78,20 @@ class IotSduiState extends ChangeNotifier {
   bool _alexaBusy = false;
   String? _alexaFeedbackMessage;
 
+  GoogleLinkStatus _googleLinkStatus = GoogleLinkStatus.unknown;
+  bool _googleBusy = false;
+  // Transient error (405/5xx/network/malformed): show "status unavailable",
+  // keep the last-known [_googleLinkStatus], never flip to "not connected".
+  bool _googleStatusUnavailable = false;
+
   bool get isSearchVisible => _searchVisible;
   String get searchQuery => _searchQuery;
   AlexaLinkStatus get alexaLinkStatus => _alexaLinkStatus;
   bool get isAlexaBusy => _alexaBusy;
   String? get alexaFeedbackMessage => _alexaFeedbackMessage;
+  GoogleLinkStatus get googleLinkStatus => _googleLinkStatus;
+  bool get isGoogleBusy => _googleBusy;
+  bool get isGoogleStatusUnavailable => _googleStatusUnavailable;
 
   String _alexaStatusString(AlexaLinkStatus status) {
     switch (status) {
@@ -189,6 +199,60 @@ class IotSduiState extends ChangeNotifier {
       return ok;
     } finally {
       _alexaBusy = false;
+      notifyListeners();
+    }
+  }
+
+  String _googleStatusString(GoogleLinkStatus status) {
+    switch (status) {
+      case GoogleLinkStatus.notLinked:
+        return 'NOT_LINKED';
+      case GoogleLinkStatus.connected:
+        return 'CONNECTED';
+      case GoogleLinkStatus.relinkRequired:
+        return 'RELINK_REQUIRED';
+      case GoogleLinkStatus.unknown:
+        return 'UNKNOWN';
+    }
+  }
+
+  /// Fetches Google Home link status using the raw `iot_access_token`. The
+  /// server resolves `connection_status`; the app never computes it. On a
+  /// transient error the last-known status is kept and [isGoogleStatusUnavailable]
+  /// is set; on 401 the status is also kept (reauth is the app's existing job).
+  /// Scoped to the current user: a result is discarded if the token changed
+  /// mid-flight (logout / account switch).
+  Future<GoogleLinkStatus> refreshGoogleLinkStatus({
+    String? statusUrl,
+    bool showLoading = true,
+  }) async {
+    final tokenAtStart = accessToken;
+    if (showLoading) {
+      _googleBusy = true;
+      notifyListeners();
+    }
+    try {
+      final result = await GoogleLinkService.instance.fetchStatus(
+        token: accessToken,
+        url: statusUrl,
+      );
+      if (accessToken != tokenAtStart) return _googleLinkStatus;
+      if (result.transientError) {
+        _googleStatusUnavailable = true;
+      } else if (result.authExpired) {
+        // Keep last-known; do not show "not connected" on an auth error.
+        _googleStatusUnavailable = false;
+      } else {
+        _googleLinkStatus = result.status;
+        _googleStatusUnavailable = false;
+      }
+      writeRuntime(
+        'state.google.linkStatus',
+        _googleStatusString(_googleLinkStatus),
+      );
+      return _googleLinkStatus;
+    } finally {
+      if (accessToken == tokenAtStart) _googleBusy = false;
       notifyListeners();
     }
   }
@@ -821,6 +885,10 @@ class IotSduiState extends ChangeNotifier {
       return true;
     }
 
+    if (type == 'googleLinkStatus') {
+      return true;
+    }
+
     if ((type == null || type.isEmpty) &&
         action['method'] != null &&
         action['url'] != null) {
@@ -951,6 +1019,12 @@ class IotSduiState extends ChangeNotifier {
         return await unlinkAlexaAccount(
           unlinkUrl: _nonEmptyString(action['unlinkUrl'] ?? action['url']),
           statusUrl: _nonEmptyString(action['statusUrl']),
+        );
+      }
+
+      if (type == 'googleLinkStatus') {
+        return await refreshGoogleLinkStatus(
+          statusUrl: _nonEmptyString(action['statusUrl'] ?? action['url']),
         );
       }
 

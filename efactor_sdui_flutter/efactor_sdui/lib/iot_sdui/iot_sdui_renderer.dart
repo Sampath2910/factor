@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/responsive_util.dart';
 import '../core/theme_controller.dart';
 import '../services/alexa_link_service.dart';
+import '../services/google_link_service.dart';
 import '../services/efactor_cloud_service.dart';
 import '../services/json_http.dart';
 import '../sdui/schema_guard.dart';
@@ -1098,6 +1099,26 @@ class IotSduiRenderer {
     return id == 'alexa' && url.isEmpty;
   }
 
+  bool _isGoogleManagedItem(Map<String, dynamic> item) {
+    final onTap = _map(item['onTap']);
+    final action = (onTap?['action'] ?? onTap?['type'])?.toString().trim();
+    if (action == 'googleLink' ||
+        action == 'googleManage' ||
+        action == 'googleLinkStatus') {
+      return true;
+    }
+    final url = (onTap?['url'] ?? item['url'] ?? item['linkUrl'])
+            ?.toString()
+            .trim()
+            .toLowerCase() ??
+        '';
+    if (url.contains('home.google.com') || url.contains('ha_linking')) {
+      return true;
+    }
+    final id = item['id']?.toString().trim().toLowerCase() ?? '';
+    return id == 'google_home' || id == 'googlehome';
+  }
+
   Future<void> _showVoiceAssistantSheet(
     BuildContext context,
     Map<String, dynamic> component,
@@ -1158,6 +1179,7 @@ class IotSduiRenderer {
           state: state,
           items: items,
           isAlexaManagedItem: _isAlexaManagedItem,
+          isGoogleManagedItem: _isGoogleManagedItem,
           onOpenExternalUrl: _openExternalUrl,
           cssColor: _cssColor,
           asNumber: _number,
@@ -3749,6 +3771,7 @@ class _VoiceAssistantSheetBody extends StatefulWidget {
     required this.state,
     required this.items,
     required this.isAlexaManagedItem,
+    required this.isGoogleManagedItem,
     required this.onOpenExternalUrl,
     required this.cssColor,
     required this.asNumber,
@@ -3773,6 +3796,7 @@ class _VoiceAssistantSheetBody extends StatefulWidget {
   final IotSduiState state;
   final List<Map<String, dynamic>> items;
   final bool Function(Map<String, dynamic> item) isAlexaManagedItem;
+  final bool Function(Map<String, dynamic> item) isGoogleManagedItem;
   final Future<void> Function(String url) onOpenExternalUrl;
   final Color? Function(dynamic value) cssColor;
   final double? Function(dynamic value) asNumber;
@@ -3798,12 +3822,14 @@ class _VoiceAssistantSheetBody extends StatefulWidget {
       _VoiceAssistantSheetBodyState();
 }
 
-class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
+class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody>
+    with WidgetsBindingObserver {
   String? _statusMessage;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     for (final item in widget.items) {
       if (widget.isAlexaManagedItem(item)) {
         final onTap = widget.asMap(item['onTap']);
@@ -3819,6 +3845,83 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
         break;
       }
     }
+    final google = _firstGoogleItem();
+    if (google != null) {
+      scheduleMicrotask(() {
+        if (mounted) _refreshGoogleFor(google);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Returning from the Google Home app / deep link: re-read status (the
+    // server is the source of truth; no redirect comes back to us).
+    if (state == AppLifecycleState.resumed) {
+      final google = _firstGoogleItem();
+      if (google != null && mounted) _refreshGoogleFor(google);
+    }
+  }
+
+  Map<String, dynamic>? _firstGoogleItem() {
+    for (final item in widget.items) {
+      if (widget.isGoogleManagedItem(item)) return item;
+    }
+    return null;
+  }
+
+  void _refreshGoogleFor(Map<String, dynamic> item) {
+    final onTap = widget.asMap(item['onTap']);
+    widget.state.refreshGoogleLinkStatus(
+      statusUrl: _nonEmpty(item['statusUrl'] ?? onTap?['statusUrl']),
+    );
+  }
+
+  /// After opening the link / relink deep link, SYNC can land a moment late,
+  /// so re-read status a few times (resume-refresh already covers most cases).
+  void _scheduleGoogleRetries(Map<String, dynamic> item) {
+    for (final delay in const <Duration>[
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+      Duration(seconds: 10),
+    ]) {
+      Future<void>.delayed(delay, () {
+        if (mounted) _refreshGoogleFor(item);
+      });
+    }
+  }
+
+  Future<void> _handleGoogleAction(
+    BuildContext context,
+    Map<String, dynamic> item,
+  ) async {
+    // Transient error state: the button is a Retry → just re-read status.
+    if (widget.state.isGoogleStatusUnavailable) {
+      _refreshGoogleFor(item);
+      return;
+    }
+    final onTap = widget.asMap(item['onTap']);
+    final status = widget.state.googleLinkStatus;
+    if (status == GoogleLinkStatus.connected) {
+      // Manage: open the Google Home app. Status refreshes on resume.
+      final manageUrl = _nonEmpty(item['manageUrl'] ?? onTap?['manageUrl']) ??
+          GoogleLinkService.manageUrl;
+      await widget.onOpenExternalUrl(manageUrl);
+      return;
+    }
+    // NOT_LINKED / RELINK_REQUIRED / UNKNOWN: open the (same) link deep link.
+    final linkUrl = _nonEmpty(
+          item['linkUrl'] ?? onTap?['linkUrl'] ?? onTap?['url'] ?? item['url'],
+        ) ??
+        GoogleLinkService.linkDeepLink;
+    await widget.onOpenExternalUrl(linkUrl);
+    _scheduleGoogleRetries(item);
   }
 
   Future<void> _handleAlexaAction(
@@ -4049,26 +4152,66 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
         widget.titleColor;
 
     final isAlexaManaged = widget.isAlexaManagedItem(item);
+    final isGoogleManaged = widget.isGoogleManagedItem(item);
     final isLinked = isAlexaManaged &&
         widget.state.alexaLinkStatus == AlexaLinkStatus.linked;
-    final isBusy = isAlexaManaged && widget.state.isAlexaBusy;
+    final googleStatus = widget.state.googleLinkStatus;
+    final googleUnavailable =
+        isGoogleManaged && widget.state.isGoogleStatusUnavailable;
+    final isBusy = (isAlexaManaged && widget.state.isAlexaBusy) ||
+        (isGoogleManaged && widget.state.isGoogleBusy);
+
+    String? override(String key) => item[key]?.toString().trim();
 
     final iconName = item['icon']?.toString().trim() ?? '';
     final label = item['label']?.toString().trim() ?? '';
-    final statusLabel = isAlexaManaged
-        ? (isBusy
-            ? 'Checking...'
-            : (isLinked
-                ? (item['linkedStatusLabel']?.toString().trim() ?? 'Linked')
-                : (item['statusLabel']?.toString().trim() ??
-                    widget.defaultStatus)))
-        : (item['statusLabel']?.toString().trim() ?? widget.defaultStatus);
-    final actionLabel = isAlexaManaged
-        ? (isLinked
-            ? (item['unlinkLabel']?.toString().trim() ?? 'Unlink')
-            : (item['actionLabel']?.toString().trim() ??
-                widget.defaultActionLabel))
-        : (item['actionLabel']?.toString().trim() ?? widget.defaultActionLabel);
+    String statusLabel;
+    String actionLabel;
+    if (isAlexaManaged) {
+      statusLabel = isBusy
+          ? 'Checking...'
+          : (isLinked
+              ? (override('linkedStatusLabel') ?? 'Linked')
+              : (override('statusLabel') ?? widget.defaultStatus));
+      actionLabel = isLinked
+          ? (override('unlinkLabel') ?? 'Unlink')
+          : (override('actionLabel') ?? widget.defaultActionLabel);
+    } else if (isGoogleManaged) {
+      // Labels follow the locked Google contract; schema may override.
+      if (isBusy) {
+        statusLabel = 'Checking...';
+      } else if (googleUnavailable) {
+        statusLabel = override('unavailableLabel') ?? 'Status unavailable';
+      } else {
+        switch (googleStatus) {
+          case GoogleLinkStatus.connected:
+            statusLabel = override('connectedStatusLabel') ?? 'Connected';
+            break;
+          case GoogleLinkStatus.relinkRequired:
+            statusLabel =
+                override('relinkStatusLabel') ?? 'Connection needs attention';
+            break;
+          case GoogleLinkStatus.notLinked:
+            statusLabel = override('statusLabel') ?? 'Not connected';
+            break;
+          case GoogleLinkStatus.unknown:
+            statusLabel = override('statusLabel') ?? widget.defaultStatus;
+            break;
+        }
+      }
+      if (googleUnavailable) {
+        actionLabel = override('retryLabel') ?? 'Retry';
+      } else if (googleStatus == GoogleLinkStatus.connected) {
+        actionLabel = override('manageLabel') ?? 'Manage in Google Home';
+      } else if (googleStatus == GoogleLinkStatus.relinkRequired) {
+        actionLabel = override('relinkLabel') ?? 'Relink with Google';
+      } else {
+        actionLabel = override('actionLabel') ?? 'Link Google Home';
+      }
+    } else {
+      statusLabel = override('statusLabel') ?? widget.defaultStatus;
+      actionLabel = override('actionLabel') ?? widget.defaultActionLabel;
+    }
 
     final actionStyle =
         widget.asMap(item['actionStyle']) ?? widget.defaultActionStyle;
@@ -4087,6 +4230,13 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody> {
       if (isAlexaManaged) {
         if (!isBusy) {
           _handleAlexaAction(sheetContext, item);
+        }
+        return;
+      }
+      if (isGoogleManaged) {
+        // Keep the sheet open: status refreshes on resume from Google Home.
+        if (!isBusy) {
+          _handleGoogleAction(sheetContext, item);
         }
         return;
       }
