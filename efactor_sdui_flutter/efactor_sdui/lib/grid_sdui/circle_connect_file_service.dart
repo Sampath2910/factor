@@ -145,6 +145,76 @@ class CircleConnectFileService {
     }
   }
 
+  /// Base media folder (WhatsApp-style):
+  /// Android: Android/media/<application-package>/Media/
+  /// iOS: <ApplicationSupportDirectory>/Media/
+  /// Android falls back to <ApplicationDocuments>/Media/ when external storage
+  /// is unavailable (same fallback as [getDocumentsDirectory]).
+  Future<Directory> getMediaRootDirectory() async {
+    if (Platform.isAndroid) {
+      try {
+        final extDirs = await getExternalStorageDirectories(
+          type: StorageDirectory.documents,
+        );
+        if (extDirs != null && extDirs.isNotEmpty) {
+          final dataPath = extDirs.first.path;
+          final mediaPath = dataPath
+              .replaceFirst('/Android/data/', '/Android/media/')
+              .replaceAll(RegExp(r'/files(/documents)?', caseSensitive: false),
+                  '/Media');
+          return _ensureDir(mediaPath);
+        }
+      } catch (e) {
+        debugPrint('[CircleConnectFiles] media root error: $e');
+      }
+      final appDoc = await getApplicationDocumentsDirectory();
+      return _ensureDir('${appDoc.path}/Media');
+    }
+    final support = await getApplicationSupportDirectory();
+    return _ensureDir('${support.path}/Media');
+  }
+
+  /// `Media/<folder>/` (created on first use). When [noMedia] is true a
+  /// `.nomedia` marker keeps the folder out of the Android Gallery.
+  Future<Directory> getMediaSubdirectory(
+    String folder, {
+    bool noMedia = false,
+  }) async {
+    final root = await getMediaRootDirectory();
+    final dir = _ensureDir('${root.path}/$folder');
+    if (noMedia && Platform.isAndroid) {
+      try {
+        final marker = File('${dir.path}/.nomedia');
+        if (!marker.existsSync()) marker.createSync();
+      } catch (_) {}
+    }
+    return dir;
+  }
+
+  static Directory _ensureDir(String path) {
+    final dir = Directory(path);
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    return dir;
+  }
+
+  /// Where a CircleConnectFiles download is stored. Android: the matching
+  /// `Media/<Space> <Type>/` folder. iOS: unchanged ([getDocumentsDirectory],
+  /// visible in the Files app).
+  Future<Directory> _downloadDirectoryFor(
+    String remoteUrl,
+    String fileName,
+    String? mimeType,
+  ) async {
+    if (!Platform.isAndroid) return getDocumentsDirectory();
+    return getMediaSubdirectory(
+      CircleConnectMediaFolders.folderFor(
+        remoteUrl,
+        fileName: fileName,
+        mimeType: mimeType,
+      ),
+    );
+  }
+
   /// Picks a document from the native file chooser.
   /// Files selected through "Document" are 100% uncompressed byte-for-byte.
   Future<Map<String, dynamic>> pickDocument({
@@ -244,7 +314,6 @@ class CircleConnectFileService {
     }
 
     try {
-      final docDir = await getDocumentsDirectory();
       final effectiveName = (fileName != null && fileName.trim().isNotEmpty)
           ? _sanitizeFileName(fileName, 'dat')
           : _sanitizeFileName(
@@ -252,6 +321,23 @@ class CircleConnectFileService {
               'dat',
             );
 
+      // Android: new `Media/<Space> <Type>/` folder first. The previous
+      // `Media/Documents/` location is still checked below.
+      if (Platform.isAndroid) {
+        final typedDir =
+            await _downloadDirectoryFor(cleanUrl, effectiveName, mimeType);
+        final typed = File('${typedDir.path}/$effectiveName');
+        if (typed.existsSync() && typed.lengthSync() > 0) {
+          return <String, dynamic>{
+            'isCached': true,
+            'localPath': typed.path,
+            'fileName': effectiveName,
+            'size': typed.lengthSync(),
+          };
+        }
+      }
+
+      final docDir = await getDocumentsDirectory();
       final candidate = File('${docDir.path}/$effectiveName');
       if (candidate.existsSync() && candidate.lengthSync() > 0) {
         return <String, dynamic>{
@@ -400,13 +486,14 @@ class CircleConnectFileService {
     _activeDownloads[downloadId] = client;
 
     try {
-      final docDir = await getDocumentsDirectory();
       final effectiveName = (fileName != null && fileName.trim().isNotEmpty)
           ? _sanitizeFileName(fileName, 'dat')
           : _sanitizeFileName(
               cleanUrl.split('/').last.split('?').first,
               'dat',
             );
+      final docDir =
+          await _downloadDirectoryFor(cleanUrl, effectiveName, mimeType);
       final targetFile = File('${docDir.path}/$effectiveName');
       final tempFile = File('${docDir.path}/$effectiveName.tmp');
       if (tempFile.existsSync()) {
@@ -845,5 +932,108 @@ class CircleConnectFileService {
       'uploadId': uploadId,
       'error': 'Upload cancelled by user.',
     });
+  }
+}
+
+/// Media folder names and routing for CircleConnectFiles / CircleConnectMedia
+/// (WhatsApp-style `Media/<Space> <Type>/`). Names and the URL rule follow the
+/// Professional Space / Circle Connect storage contract.
+class CircleConnectMediaFolders {
+  CircleConnectMediaFolders._();
+
+  static const String gridImages = 'GRID Images';
+  static const String gridVideos = 'GRID Videos';
+  static const String gridDocuments = 'GRID Documents';
+  static const String circleImages = 'Circle Connect Images';
+  static const String circleVideos = 'Circle Connect Videos';
+  static const String circleAudio = 'Circle Connect Audio';
+  static const String circleVoiceNotes = 'Circle Connect Voice Notes';
+  static const String circleDocuments = 'Circle Connect Documents';
+
+  /// Every folder, e.g. for lookups when the type is not known up front.
+  static const List<String> all = <String>[
+    gridImages,
+    gridVideos,
+    gridDocuments,
+    circleImages,
+    circleVideos,
+    circleAudio,
+    circleVoiceNotes,
+    circleDocuments,
+  ];
+
+  static const Set<String> _imageExt = <String>{
+    'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'svg',
+  };
+  static const Set<String> _videoExt = <String>{
+    'mp4', 'mov', 'm4v', '3gp', 'webm', 'mkv', 'avi',
+  };
+  static const Set<String> _audioExt = <String>{
+    'mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus', 'amr', 'flac',
+  };
+
+  /// GRID (Professional Space) when the URL path has `/grid/` or
+  /// `/files/grid/`; everything else is Circle Connect (GRID Chat).
+  static bool isGridUrl(String url) {
+    var path = url.toLowerCase();
+    try {
+      path = Uri.parse(url).path.toLowerCase();
+    } catch (_) {}
+    return path.contains('/grid/') || path.contains('/files/grid/');
+  }
+
+  /// 'image' | 'video' | 'audio' | 'document' from the MIME type, otherwise
+  /// from the file / URL extension.
+  static String mediaTypeOf({String? mimeType, String? nameOrUrl}) {
+    final mime = mimeType?.trim().toLowerCase() ?? '';
+    if (mime.startsWith('image/')) return 'image';
+    if (mime.startsWith('video/')) return 'video';
+    if (mime.startsWith('audio/')) return 'audio';
+    var name = nameOrUrl?.trim().toLowerCase() ?? '';
+    try {
+      final uri = Uri.parse(name);
+      if (uri.path.isNotEmpty) name = uri.path;
+    } catch (_) {}
+    final dot = name.lastIndexOf('.');
+    final ext = dot == -1 ? '' : name.substring(dot + 1);
+    if (_imageExt.contains(ext)) return 'image';
+    if (_videoExt.contains(ext)) return 'video';
+    if (_audioExt.contains(ext)) return 'audio';
+    return 'document';
+  }
+
+  /// Folder for a remote file. GRID has no audio folder, so GRID audio goes
+  /// to GRID Documents.
+  static String folderFor(
+    String remoteUrl, {
+    String? fileName,
+    String? mimeType,
+  }) {
+    var type = mediaTypeOf(mimeType: mimeType, nameOrUrl: fileName);
+    if (type == 'document' &&
+        (mimeType == null || mimeType.trim().isEmpty) &&
+        (fileName == null || !fileName.contains('.'))) {
+      type = mediaTypeOf(nameOrUrl: remoteUrl);
+    }
+    if (isGridUrl(remoteUrl)) {
+      switch (type) {
+        case 'image':
+          return gridImages;
+        case 'video':
+          return gridVideos;
+        default:
+          return gridDocuments;
+      }
+    }
+    switch (type) {
+      case 'image':
+        return circleImages;
+      case 'video':
+        return circleVideos;
+      case 'audio':
+        return circleAudio;
+      default:
+        return circleDocuments;
+    }
   }
 }

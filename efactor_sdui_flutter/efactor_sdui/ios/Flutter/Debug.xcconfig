@@ -1,3 +1,10 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
 EXCLUDED_ARCHS[sdk=iphonesimulator*] = i386
+
+// Universal Links domain (Grid-One / Grid-Chat shared links), used by
+// Runner/*.entitlements as applinks:$(APP_LINK_HOST). The site must host
+// /.well-known/apple-app-site-association for this Team ID + bundle ID.
+APP_LINK_HOST = efactor.tech
+// Second Universal Links domain (www), used as applinks:$(APP_LINK_ALT_HOST).
+APP_LINK_ALT_HOST = www.efactor.tech

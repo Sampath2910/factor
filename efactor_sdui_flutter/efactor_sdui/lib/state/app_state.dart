@@ -2799,6 +2799,43 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// The reveal flag a command control toggles when tapped, taken from its
+  /// own tap event: the binding of an onTap / onPressed / onClick `update`
+  /// action with `toggle: true` (controls[].events first, then
+  /// component.events), other than the control's own device binding.
+  ///
+  /// Used only when the schema does not publish `revealBinding` in props, so
+  /// a Get Status button whose toggle lives only in controls[].events still
+  /// opens and closes its response panel. Returns null when there is none.
+  static String? tapRevealBindingFor(Map<String, dynamic>? control) {
+    if (control == null) return null;
+    final own = control['binding']?.toString().trim() ?? '';
+    final component = control['component'];
+    for (final source in <dynamic>[
+      control['events'],
+      if (component is Map) component['events'],
+    ]) {
+      if (source is! List) continue;
+      for (final event in source) {
+        if (event is! Map) continue;
+        final name = event['event']?.toString().trim().toLowerCase() ?? '';
+        if (name != 'ontap' && name != 'onpressed' && name != 'onclick') {
+          continue;
+        }
+        final action = event['action'];
+        if (action is! Map) continue;
+        final type = action['type']?.toString().trim().toLowerCase() ?? '';
+        final toggle = action['toggle'] == true ||
+            action['toggle']?.toString().trim().toLowerCase() == 'true';
+        final target = action['binding']?.toString().trim() ?? '';
+        if (type == 'update' && toggle && target.isNotEmpty && target != own) {
+          return target;
+        }
+      }
+    }
+    return null;
+  }
+
   /// The command frame publishes `trigger_ui` with a true entry when its
   /// response rows stay hidden until that trigger is on.
   static bool frameRevealsResponseRows(Map<String, dynamic> control) {
