@@ -13,6 +13,7 @@ import 'style.dart';
 import 'schema_guard.dart';
 import 'schema_runtime.dart';
 import 'tap_diagnostic_inspector.dart';
+import 'terminal_console_text.dart';
 import 'efactor_device_loader.dart';
 
 /// Signature for custom component builders in the SDUI renderer.
@@ -3015,7 +3016,12 @@ Widget _responseRows({
 
   final binding = trigger['binding']?.toString() ?? '';
   final topLevelReveal = trigger['revealBinding']?.toString().trim();
-  final revealBinding = revealProp(trigger, 'revealBinding')?.toString().trim();
+  // props.revealBinding, else the reveal flag from the command's own onTap
+  // update (toggle: true) in controls[].events.
+  final revealBinding = (revealProp(trigger, 'revealBinding') ??
+          AppState.tapRevealBindingFor(trigger))
+      ?.toString()
+      .trim();
   // A revealBinding published only in props is the tap toggle
   // (onTap → update revealBinding, toggle:true). The command value itself
   // (e.g. the timer seconds) must not hold the rows open in that case.
@@ -3063,6 +3069,32 @@ Widget _responseRows({
       ])
         if (revealProp(trigger, key) != null) key: revealProp(trigger, key),
     };
+    // WEB terminal look: the first control of the group (trigger first) that
+    // publishes variant "terminal" gives the prompt, colours and font.
+    Map<String, dynamic>? terminalProps;
+    for (final control in <Map<String, dynamic>>[
+      trigger,
+      ...controls.where((control) => !identical(control, trigger)),
+    ]) {
+      final variant =
+          revealProp(control, 'variant')?.toString().trim().toLowerCase();
+      if (variant != 'terminal') continue;
+      terminalProps = <String, dynamic>{
+        for (final key in const <String>[
+          'promptSymbol',
+          'promptColor',
+          'fontFamily',
+          'fontSize',
+          'fillColor',
+          'backgroundColor',
+          'textColor',
+          'valueColor',
+          'borderColor',
+        ])
+          if (revealProp(control, key) != null) key: revealProp(control, key),
+      };
+      break;
+    }
     return AnimatedBuilder(
       animation: Listenable.merge(listenables),
       builder: (context, _) {
@@ -3087,6 +3119,7 @@ Widget _responseRows({
                     consoleText,
                 state: state,
                 props: consoleProps,
+                terminal: terminalProps,
               ),
             ],
           ],
@@ -3243,11 +3276,13 @@ class _StatusConsole extends StatelessWidget {
     required this.text,
     required this.state,
     required this.props,
+    this.terminal,
   });
 
   final String text;
   final AppState state;
   final Map<String, dynamic> props;
+  final Map<String, dynamic>? terminal;
 
   @override
   Widget build(BuildContext context) {
@@ -3258,16 +3293,24 @@ class _StatusConsole extends StatelessWidget {
     final radiusTokens = theme is Map && theme['radius'] is Map
         ? theme['radius'] as Map
         : const <dynamic, dynamic>{};
+    final term = terminal ?? const <String, dynamic>{};
     final background = SduiStyle.color(
-      props['statusConsoleBackground'] ??
+      term['fillColor'] ??
+          term['backgroundColor'] ??
+          props['statusConsoleBackground'] ??
           colors['shell'] ??
           colors['background'],
     );
     final textColor = SduiStyle.color(
-      props['statusConsoleColor'] ?? colors['text'] ?? colors['textPrimary'],
+      term['textColor'] ??
+          props['statusConsoleColor'] ??
+          colors['text'] ??
+          colors['textPrimary'],
     );
     final borderColor = SduiStyle.color(
-      props['statusConsoleBorderColor'] ?? colors['border'],
+      term['borderColor'] ??
+          props['statusConsoleBorderColor'] ??
+          colors['border'],
     );
     final radius = _schemaNumber(radiusTokens['button']) ??
         _schemaNumber(radiusTokens['card']);
@@ -3288,15 +3331,48 @@ class _StatusConsole extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius ?? 0),
         border: borderColor == null ? null : Border.all(color: borderColor),
       ),
-      child: SelectableText(
-        text,
-        style: TextStyle(
-          color: textColor,
-          fontFamily: 'monospace',
-          fontSize: 13,
-          height: 1.4,
-        ),
+      child: terminal == null
+          ? SelectableText(
+              text,
+              style: TextStyle(
+                color: textColor,
+                fontFamily: 'monospace',
+                fontSize: 13,
+                height: 1.4,
+              ),
+            )
+          : _terminalText(textColor),
+    );
+  }
+
+  /// WEB terminal text: one prompt per line, keys in textColor and values in
+  /// valueColor. Font family and size come from the schema when published;
+  /// otherwise the console's existing font is kept.
+  Widget _terminalText(Color keyColor) {
+    final term = terminal!;
+    final fontFamily = term['fontFamily']?.toString().trim();
+    final base = TextStyle(
+      color: keyColor,
+      fontFamily:
+          fontFamily == null || fontFamily.isEmpty ? 'monospace' : fontFamily,
+      fontSize: _schemaNumber(term['fontSize']) ?? 13,
+      height: 1.4,
+    );
+    final valueColor = SduiStyle.color(term['valueColor']);
+    final promptColor = SduiStyle.color(term['promptColor']);
+    final style = TerminalConsoleStyle(
+      prompt: term['promptSymbol']?.toString().trim() ?? '',
+      keyStyle: base,
+      valueStyle: valueColor == null ? base : base.copyWith(color: valueColor),
+      promptStyle:
+          promptColor == null ? base : base.copyWith(color: promptColor),
+    );
+    return SelectableText.rich(
+      TextSpan(
+        style: base,
+        children: terminalConsoleSpans(text, style, addPrompt: true),
       ),
+      style: base,
     );
   }
 }

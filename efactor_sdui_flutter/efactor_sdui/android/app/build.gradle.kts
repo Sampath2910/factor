@@ -43,6 +43,15 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
+        // Android App Links domain (Grid-One / Grid-Chat shared links). Kept in
+        // one place; override per build with -PappLinkHost=<host>. The site
+        // must host /.well-known/assetlinks.json for this package + key.
+        manifestPlaceholders["appLinkHost"] =
+            (project.findProperty("appLinkHost") as String?) ?: "efactor.tech"
+        // Second App Links domain (www). Override with -PappLinkAltHost=<host>.
+        manifestPlaceholders["appLinkAltHost"] =
+            (project.findProperty("appLinkAltHost") as String?) ?: "www.efactor.tech"
+
         // Match target-platform=android-arm64. Avoids the blocked 32-bit
         // gen_snapshot.exe used by a full release ABI set.
         ndk {

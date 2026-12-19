@@ -80,6 +80,8 @@
 	<string>Photo library write access is used only when a feature asks to save an image.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo library access is used only when a feature asks you to select an image.</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
