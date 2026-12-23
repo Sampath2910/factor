@@ -287,6 +287,30 @@ class IncomingCallService {
     return pending;
   }
 
+  // Full-screen incoming ring (the notification's full-screen intent launched
+  // the app on a ringing call, not an Answer tap). In-memory only: a ring is
+  // transient and must not survive a process death as a stale screen.
+  IncomingCallData? _pendingRing;
+  final ValueNotifier<IncomingCallData?> pendingRingListenable =
+      ValueNotifier<IncomingCallData?>(null);
+
+  IncomingCallData? get pendingRing => _pendingRing;
+
+  /// Records a ringing call to present the full-screen [IncomingCallScreen].
+  void recordNotificationRing(IncomingCallData call) {
+    if (call.callId.isEmpty) return;
+    _pendingRing = call;
+    pendingRingListenable.value = call;
+    callTrace('full-screen ring shown', call.callId);
+  }
+
+  /// Clears the full-screen ring (answered, declined, or caller cancelled).
+  void clearPendingRing() {
+    if (_pendingRing == null) return;
+    _pendingRing = null;
+    pendingRingListenable.value = null;
+  }
+
   bool get navigatorCovered {
     final nav = navigatorKey.currentState;
     if (nav == null) return false;
@@ -697,6 +721,7 @@ class IncomingCallService {
     _callTimeoutTimer?.cancel();
     _callTimeoutTimer = null;
     currentCall.value = null;
+    clearPendingRing();
     unawaited(_stopNativeRing());
   }
 

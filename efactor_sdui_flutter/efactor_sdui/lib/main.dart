@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'core/app_theme.dart';
 import 'core/theme_controller.dart';
 import 'auth_sdui/auth_gate.dart';
@@ -72,6 +73,7 @@ Future<void> main() async {
   AuthState? initialAuthState;
   final pendingHandoff =
       IncomingCallService.instance.pendingAnswer != null ||
+      IncomingCallService.instance.pendingRing != null ||
       GridChatMessageNotifications.instance.pendingOpen != null ||
       GridInAppWebViewPage.pendingTargetUrl != null;
   if (!pendingHandoff) {
@@ -126,6 +128,7 @@ class AnswerFirstShell extends StatefulWidget {
 
 class _AnswerFirstShellState extends State<AnswerFirstShell> {
   PendingCallAnswer? _latched;
+  IncomingCallData? _latchedRing;
   PendingChatOpen? _latchedChat;
   String? _latchedTargetUrl;
   final IncomingCallService _calls = IncomingCallService.instance;
@@ -138,6 +141,7 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
     _calls.answerHandoffOwnedByShell = true;
     _adoptPending();
     _calls.pendingAnswerListenable.addListener(_onPending);
+    _calls.pendingRingListenable.addListener(_onPending);
     _messages.pendingOpenListenable.addListener(_onPending);
     GridInAppWebViewPage.pendingTargetUrlListenable.addListener(_onPending);
   }
@@ -151,6 +155,7 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
   @override
   void dispose() {
     _calls.pendingAnswerListenable.removeListener(_onPending);
+    _calls.pendingRingListenable.removeListener(_onPending);
     _messages.pendingOpenListenable.removeListener(_onPending);
     GridInAppWebViewPage.pendingTargetUrlListenable.removeListener(_onPending);
     if (_calls.answerHandoffOwnedByShell) {
@@ -162,11 +167,13 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
   void _onPending() {
     if (!mounted) return;
     final beforeCall = _latched?.callId;
+    final beforeRing = _latchedRing?.callId;
     final beforeChat = _latchedChat?.conversationId;
     final beforeCompose = _latchedChat?.compose;
     final beforeTarget = _latchedTargetUrl;
     _adoptPending();
     if (_latched?.callId != beforeCall ||
+        _latchedRing?.callId != beforeRing ||
         _latchedChat?.conversationId != beforeChat ||
         _latchedChat?.compose != beforeCompose ||
         _latchedTargetUrl != beforeTarget) {
@@ -187,9 +194,25 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
         _latched = pending;
         _calls.logGridChatNavigation(pending.callId);
       }
+      // Answer wins over a still-latched ring for the same/other call.
+      _latchedRing = null;
       return;
     }
     if (_latched != null) return;
+
+    // Full-screen ring (a call rang while the app was closed/locked and its
+    // full-screen intent launched us). Shown until answered / declined / cancelled.
+    final ring = _calls.pendingRing;
+    if (ring != null && !_calls.navigatorCovered) {
+      if (_latchedRing?.callId != ring.callId) {
+        _latchedRing = ring;
+        // Show the full-screen ring over the keyguard + turn the screen on.
+        unawaited(CallPermissionHelper.wakeAndUnlock());
+      }
+      return;
+    }
+    if (_calls.pendingRing == null) _latchedRing = null;
+    if (_latchedRing != null) return;
 
     final chat = _messages.pendingOpen;
     if (chat != null && !chat.needsJs && !_calls.navigatorCovered) {
@@ -244,6 +267,26 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
         showAppBar: false,
         accessToken: widget.authState.accessToken,
         userId: _userId(),
+      );
+    }
+    final ring = _latchedRing;
+    if (ring != null) {
+      return IncomingCallScreen(
+        key: ValueKey<String>('ring-${ring.callId}'),
+        call: ring,
+        onAccept: () {
+          // Records the answer; this shell then rebuilds into the Circle
+          // Connect WebView (answerHandoffOwnedByShell).
+          unawaited(_calls.answerCall(ring, context: context));
+          _calls.clearPendingRing();
+        },
+        onDecline: () async {
+          await _calls.declineCall(ring);
+          _calls.clearPendingRing();
+          // The app was launched only for this ring (over the lock screen);
+          // declining returns to the lock screen rather than revealing Home.
+          await SystemNavigator.pop();
+        },
       );
     }
     final chat = _latchedChat;
