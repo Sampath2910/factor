@@ -739,6 +739,54 @@ class MainActivity : FlutterActivity() {
                     stopPreviewSound()
                     result.success(true)
                 }
+                "launchAppByPackage" -> {
+                    // Opens another installed app by package name (schema-driven,
+                    // e.g. Google Home "manage.package"). Returns false when it is
+                    // not installed so Flutter opens the fallback URL instead.
+                    // startActivity + ActivityNotFoundException needs no <queries>.
+                    val pkg = call.argument<String>("package")?.trim().orEmpty()
+                    if (pkg.isEmpty()) {
+                        result.success(false)
+                    } else {
+                        try {
+                            val intent = packageManager.getLaunchIntentForPackage(pkg)
+                                ?: Intent(Intent.ACTION_MAIN).apply {
+                                    addCategory(Intent.CATEGORY_LAUNCHER)
+                                    setPackage(pkg)
+                                }
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
+                "openUrlInPackage" -> {
+                    // Opens a link directly in one app (schema-driven, e.g. the
+                    // Google Home linking deep link). Targeting the package skips
+                    // Android's app-link verification, so it works even when the
+                    // OEM (e.g. Vivo FunTouch) leaves "Open supported links" off.
+                    // Returns false when the app isn't installed or doesn't accept
+                    // the link, so Flutter falls back to the browser.
+                    val url = call.argument<String>("url")?.trim().orEmpty()
+                    val pkg = call.argument<String>("package")?.trim().orEmpty()
+                    if (url.isEmpty() || pkg.isEmpty()) {
+                        result.success(false)
+                    } else {
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                setPackage(pkg)
+                                addCategory(Intent.CATEGORY_BROWSABLE)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
                 "getActiveNotificationChannels" -> {
                     val prefs = getPrefs()
                     val callsChannelId = prefs.getString(PREF_CALLS_CHANNEL_ID, "calls") ?: "calls"

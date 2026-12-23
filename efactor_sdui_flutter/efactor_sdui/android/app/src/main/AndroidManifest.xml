@@ -92,6 +92,68 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Shared links are read by the app_links plugin, so Flutter's own
+                 deep-link routing stays off (it would push the path as a route). -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
+
+            <!-- Android App Links: Grid-One (Professional Space) and Grid-Chat
+                 (Circle Connect) shared links open in the app. Host comes from
+                 the appLinkHost build setting (android/app/build.gradle.kts).
+                 Android filters can only include paths, so only the agreed
+                 shareable paths are listed: /api and /admin are never matched
+                 and keep opening in the browser. Second host (www) comes from
+                 the appLinkAltHost build setting. Query strings (?post=,
+                 ?invite=, ?workspace= ...) are not part of path matching. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${appLinkHost}" />
+                <data android:scheme="https" android:host="${appLinkAltHost}" />
+                <!-- Grid-Chat (Circle Connect) -->
+                <data android:path="/grid-chat" />
+                <data android:path="/index.php/grid-chat" />
+                <data android:path="/grid-chat/channels" />
+                <data android:path="/index.php/grid-chat/channels" />
+                <data android:pathPrefix="/grid-chat/moments" />
+                <data android:pathPrefix="/index.php/grid-chat/moments" />
+                <data android:path="/grid-chat/media" />
+                <data android:path="/index.php/grid-chat/media" />
+                <data android:pathPrefix="/grid-chat/media/" />
+                <data android:pathPrefix="/index.php/grid-chat/media/" />
+                <data android:pathPrefix="/grid-chat/channels/" />
+                <data android:pathPrefix="/index.php/grid-chat/channels/" />
+                <data android:pathPrefix="/grid-chat/reels" />
+                <data android:pathPrefix="/index.php/grid-chat/reels" />
+                <data android:pathPrefix="/grid-chat/live/" />
+                <data android:pathPrefix="/index.php/grid-chat/live/" />
+                <data android:pathPrefix="/grid-chat/connect" />
+                <data android:pathPrefix="/index.php/grid-chat/connect" />
+                <!-- Grid-One (Professional Space) -->
+                <data android:path="/grid" />
+                <data android:path="/index.php/grid" />
+                <data android:pathPrefix="/grid/profile" />
+                <data android:pathPrefix="/index.php/grid/profile" />
+                <data android:pathPrefix="/grid/company/" />
+                <data android:pathPrefix="/index.php/grid/company/" />
+                <data android:pathPrefix="/grid/team/join/" />
+                <data android:pathPrefix="/index.php/grid/team/join/" />
+                <data android:path="/grid/team" />
+                <data android:path="/index.php/grid/team" />
+                <data android:path="/grid/connect" />
+                <data android:path="/index.php/grid/connect" />
+                <data android:pathPrefix="/grid/messaging" />
+                <data android:pathPrefix="/index.php/grid/messaging" />
+                <data android:pathPrefix="/grid/notifications" />
+                <data android:pathPrefix="/index.php/grid/notifications" />
+                <data android:pathPrefix="/grid/jobs" />
+                <data android:pathPrefix="/index.php/grid/jobs" />
+                <data android:pathPrefix="/grid/network" />
+                <data android:pathPrefix="/index.php/grid/network" />
+            </intent-filter>
         </activity>
 
         <meta-data
@@ -170,6 +232,17 @@
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />
         </intent>
+        <!-- Android 11+ package visibility: lets url_launcher's canLaunchUrl
+             see a browser/app for web links (Voice Assistant sheet: Google
+             Home Link / Relink / Manage fallback URL). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <!-- Google Home app, opened for "Manage in Google Home" (schema
+             manage.package). The manifest cannot read the schema, so this
+             package name must be listed here. -->
+        <package android:name="com.google.android.apps.chromecast.app" />
     </queries>
 
 </manifest>

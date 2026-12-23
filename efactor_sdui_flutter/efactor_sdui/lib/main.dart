@@ -26,6 +26,7 @@ import 'services/incoming_call_service.dart';
 import 'services/location_startup_gate.dart';
 import 'services/push_notification_bootstrap.dart';
 import 'services/schema_prefetch.dart';
+import 'services/shared_link_service.dart';
 import 'services/user_location_service.dart';
 
 Future<void> main() async {
@@ -98,6 +99,10 @@ Future<void> main() async {
       initialState: initialAuthState,
     ),
   );
+
+  // Shared Grid-One / Grid-Chat links (App Links / Universal Links). Started
+  // early so the cold-start link is caught; it opens after sign-in.
+  SharedLinkService.instance.start();
 
   // Initialize push notifications and offline outbox sync asynchronously.
   unawaited(PushNotificationBootstrap.instance.initialize());
@@ -333,6 +338,11 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
     String? identity,
   ) async {
     final uid = _authenticatedUserId()?.toString() ?? '';
+    // A shared Grid link tapped before / during sign-in opens now.
+    SharedLinkService.instance.attachSession(
+      accessToken: token,
+      userId: _authenticatedUserId(),
+    );
     if (uid.isNotEmpty) {
       // Prioritize push token registration immediately upon authentication
       // so backend has device token ready without waiting for schema prefetches.
@@ -440,6 +450,22 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
     return raw == null || raw.isEmpty ? null : raw;
   }
 
+  /// 401 recovery for the IoT pages (e.g. Google Home status). Same steps as
+  /// the device screens' onAuthenticationFailure: refresh the token first and
+  /// only clear the session if the refresh also fails.
+  Future<void> _recoverIotSessionAfter401() async {
+    if (await widget.authState.refreshSession()) {
+      return;
+    }
+    final currentUserId = _authenticatedUserId();
+    final currentToken = widget.authState.accessToken;
+    await AppCacheManager.clearAllOnLogout(
+      userId: currentUserId,
+      accessToken: currentToken,
+    );
+    await widget.authState.clearSession();
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUserId = _authenticatedUserId();
@@ -452,9 +478,11 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
           email: _authenticatedEmail(),
           username: _authenticatedUsername(),
           roles: _authenticatedRoles(),
+          onAuthenticationFailure: _recoverIotSessionAfter401,
           onLogout: () async {
             final currentUserId = _authenticatedUserId();
             final currentToken = widget.authState.accessToken;
+            SharedLinkService.instance.detachSession();
             // Stop GPS tracking if it was running (no-op when disabled).
             FieldTrackerIntegration.instance.stop();
             await IncomingCallService.instance.unregisterDeviceTokenOnLogout(
@@ -543,6 +571,7 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
                 builder: (_) => DynamicIotSduiPage(
                   accessToken: token,
                   source: IotSchemaSource.fromEnvironment(),
+                  onAuthenticationFailure: _recoverIotSessionAfter401,
                   onOpenDevice: ({
                     required String modelId,
                     required String nodeId,

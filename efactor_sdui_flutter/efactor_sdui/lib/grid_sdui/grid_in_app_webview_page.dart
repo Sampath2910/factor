@@ -932,8 +932,7 @@ class GridInAppWebViewPage extends StatefulWidget {
     if (cleanUrl.isEmpty) return false;
     final uri = Uri.tryParse(cleanUrl);
     if (uri == null) return false;
-    final host = uri.host.toLowerCase();
-    if (host != 'efactor.tech' && !host.endsWith('.efactor.tech')) {
+    if (!_isAllowedTargetHost(uri)) {
       debugPrint('[GridInAppWebView] Blocked non-efactor host: ${uri.host}');
       return false;
     }
@@ -986,6 +985,64 @@ class GridInAppWebViewPage extends StatefulWidget {
       }
       return true;
     }
+  }
+
+  static bool _isAllowedTargetHost(Uri uri) {
+    final host = uri.host.toLowerCase();
+    return host == 'efactor.tech' || host.endsWith('.efactor.tech');
+  }
+
+  /// Opens a link shared from outside the app (App Links / Universal Links).
+  ///
+  /// Unlike [loadTargetUrl] (notification taps), this opens exactly one page:
+  /// it reuses the visible Grid page, or pushes one page that carries the
+  /// signed-in [accessToken] / [userId]. It never sets the pending target
+  /// that the startup shell also adopts, so the page is not opened twice.
+  /// [navigatorWait] bounds how long a cold start waits for the navigator.
+  static Future<bool> openSharedLink(
+    String targetUrl, {
+    String? accessToken,
+    int? userId,
+    required Duration navigatorWait,
+  }) async {
+    final uri = Uri.tryParse(targetUrl.trim());
+    if (uri == null) return false;
+    if (!_isAllowedTargetHost(uri)) {
+      debugPrint('[GridInAppWebView] Blocked non-efactor host: ${uri.host}');
+      return false;
+    }
+    final active = _activeState;
+    if (active != null && active.mounted) {
+      try {
+        await active._controller.loadRequest(uri);
+        return true;
+      } catch (e) {
+        debugPrint('[GridInAppWebView] openSharedLink failed: $e');
+        return false;
+      }
+    }
+    final deadline = DateTime.now().add(navigatorWait);
+    var nav = IncomingCallService.instance.navigatorKey.currentState;
+    while (nav == null && DateTime.now().isBefore(deadline)) {
+      await WidgetsBinding.instance.endOfFrame;
+      nav = IncomingCallService.instance.navigatorKey.currentState;
+    }
+    if (nav == null) {
+      debugPrint('[GridInAppWebView] openSharedLink: navigator not ready');
+      return false;
+    }
+    unawaited(
+      nav.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => GridInAppWebViewPage(
+            uri: uri,
+            accessToken: accessToken,
+            userId: userId,
+          ),
+        ),
+      ),
+    );
+    return true;
   }
 
   /// Refreshes FCM token in the active web page bridge
@@ -1406,12 +1463,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         Connectivity().onConnectivityChanged.listen(_handleConnectivityChange);
     CircleConnectDeviceKeyStore.instance
         .addKeyStatusListener(_onDeviceKeyStatusChanged);
-    _tokenRefreshSub =
-        FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-      if (newToken.isNotEmpty && mounted) {
-        GridInAppWebViewPage.updatePushTokenInWeb(newToken);
-      }
-    });
+    _listenPushTokenRefresh();
     CircleConnectFileService.instance.onBridgeEvent = (eventName, data) {
       if (!mounted) return;
       final js =
@@ -2166,10 +2218,35 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     }
   }
 
+  /// Pushes FCM token refreshes into the web page. Firebase may not be
+  /// initialized yet when this page opens from a cold-start shared link, so
+  /// the listener is attached only once the default Firebase app exists.
+  void _listenPushTokenRefresh() {
+    if (_tokenRefreshSub != null || !mounted) return;
+    if (!PushNotificationBootstrap.firebaseAppReady) {
+      unawaited(
+        PushNotificationBootstrap.instance.firebaseReady.then((_) {
+          if (mounted && PushNotificationBootstrap.firebaseAppReady) {
+            _listenPushTokenRefresh();
+          }
+        }),
+      );
+      return;
+    }
+    _tokenRefreshSub =
+        FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+      if (newToken.isNotEmpty && mounted) {
+        GridInAppWebViewPage.updatePushTokenInWeb(newToken);
+      }
+    });
+  }
+
   /// Injects the `window.CircleConnectPush` bridge into the web page.
   Future<void> _injectCircleConnectPushBridge() async {
     var token = (IncomingCallService.instance.deviceToken ?? '').trim();
-    if (token.isEmpty && !kIsWeb) {
+    if (token.isEmpty &&
+        !kIsWeb &&
+        PushNotificationBootstrap.firebaseAppReady) {
       try {
         final fcmToken = await FirebaseMessaging.instance.getToken();
         if (fcmToken != null && fcmToken.isNotEmpty) {

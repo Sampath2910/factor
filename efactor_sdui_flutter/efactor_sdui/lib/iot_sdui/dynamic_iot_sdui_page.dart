@@ -26,10 +26,15 @@ class DynamicIotSduiPage extends StatefulWidget {
     required this.accessToken,
     required this.source,
     this.onOpenDevice,
+    this.onAuthenticationFailure,
     this.embedInHostShell = false,
     this.isActive = true,
     this.schemaRefreshEpoch = 0,
   });
+
+  /// Optional host recovery for an expired session (401): the host refreshes
+  /// the token, else logs out. Null keeps the previous behaviour.
+  final Future<void> Function()? onAuthenticationFailure;
 
   /// Current authenticated token from the existing AuthState.
   ///
@@ -426,6 +431,7 @@ class _DynamicIotSduiPageState extends State<DynamicIotSduiPage>
 
       nextState.reloadHandler = () => _load(forceRefresh: true);
       nextState.hostActionHandler = _handleHostAction;
+      nextState.authFailureHandler = widget.onAuthenticationFailure;
       nextState.deviceOpenHandler =
           ({
             required String modelId,

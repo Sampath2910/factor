@@ -1,6 +1,7 @@
 import 'package:efactor_sdui/iot_sdui/iot_sdui_renderer.dart';
 import 'package:efactor_sdui/iot_sdui/iot_sdui_state.dart';
 import 'package:efactor_sdui/services/alexa_link_service.dart';
+import 'package:efactor_sdui/services/google_link_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -336,5 +337,102 @@ void main() {
       expect(find.text('Alexa'), findsOneWidget);
       expect(find.text('Google Home'), findsOneWidget);
     }
+  });
+
+  testWidgets(
+      'Google Home row (googleAccountLink + onTap.linkUrl) opens the Google Home app, never the Alexa OAuth flow',
+      (WidgetTester tester) async {
+    const linkUrl =
+        'https://home.google.com/home-app/?deeplink=setup%2Fha_linking%3Fagent_id%3Defactor-internet-of-everything';
+    var alexaAuthCalls = 0;
+    AlexaLinkService.testAuthenticate = (url, callbackScheme) async {
+      alexaAuthCalls++;
+      return 'efactorapp://alexa/linked';
+    };
+    AlexaLinkService.testHttpClient = MockClient(
+        (request) async => http.Response('{"success":true,"state":"UNLINKED"}', 200));
+    GoogleLinkService.testHttpClient = MockClient((request) async => http.Response(
+        '{"status":"success","google_linked":false,"connection_status":"NOT_LINKED"}',
+        200));
+    const nativeChannel = MethodChannel('tech.efactor/circle_connect');
+    final nativeCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(nativeChannel, (MethodCall call) async {
+      nativeCalls.add(call);
+      return call.method == 'openUrlInPackage';
+    });
+    addTearDown(() {
+      AlexaLinkService.testAuthenticate = null;
+      AlexaLinkService.testHttpClient = null;
+      GoogleLinkService.testHttpClient = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(nativeChannel, null);
+    });
+
+    final schema = _buildIotSchema(displayMode: 'voiceAssistantSheet');
+    final items = (schema['page']['components'] as List)[0]['items'] as List;
+    items[0] = <String, dynamic>{
+      'id': 'alexa',
+      'label': 'Alexa',
+      'icon': 'alexaBrand',
+      'url': 'https://efactor.tech/alexa/link/',
+    };
+    // Exact block from the Google Home backend contract.
+    items[1] = <String, dynamic>{
+      'id': 'google-home',
+      'label': 'Google Home',
+      'icon': 'googleHomeBrand',
+      'onTap': <String, dynamic>{
+        'action': 'googleAccountLink',
+        'external': true,
+        'linkUrl': linkUrl,
+        'api': <String, dynamic>{
+          'base': 'https://efactor.tech/ask-sdk/google-link-status.php',
+          'status': <String, dynamic>{'method': 'GET', 'authScheme': 'raw'},
+        },
+        'statusBindings': <String, dynamic>{
+          'linked': <String>['CONNECTED'],
+          'unlinked': <String>['NOT_LINKED'],
+          'relinkRequired': <String>['RELINK_REQUIRED'],
+        },
+        'manage': <String, dynamic>{
+          'package': 'com.google.android.apps.chromecast.app',
+          'fallbackUrl': 'https://home.google.com/home-app/',
+        },
+        'labels': <String, dynamic>{
+          'link': 'Link Google',
+          'notLinked': 'Not connected',
+          'manage': 'Manage in Google Home',
+        },
+      },
+    };
+
+    final state = IotSduiState(schema: schema, accessToken: 'test-token');
+    final renderer = IotSduiRenderer(state);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SafeArea(child: Builder(builder: renderer.build))),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Voice assistants'));
+    await tester.pumpAndSettle();
+
+    // Google row uses the Google labels (not Alexa's defaults).
+    expect(find.text('Not connected'), findsOneWidget);
+    expect(find.text('Link Google'), findsOneWidget);
+
+    await tester.tap(find.text('Link Google'));
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+
+    // Never the Alexa OAuth / Custom Tab flow.
+    expect(alexaAuthCalls, 0);
+    // Opened directly in the Google Home app.
+    final open = nativeCalls.where((c) => c.method == 'openUrlInPackage').toList();
+    expect(open, hasLength(1));
+    expect((open.single.arguments as Map)['url'], linkUrl);
+    expect((open.single.arguments as Map)['package'],
+        'com.google.android.apps.chromecast.app');
+    // No browser launch.
+    expect(launchedUrls, isEmpty);
   });
 }

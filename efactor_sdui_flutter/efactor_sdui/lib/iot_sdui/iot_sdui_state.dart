@@ -46,6 +46,12 @@ class IotSduiState extends ChangeNotifier {
   Future<void> Function()? reloadHandler;
   Future<dynamic> Function(Map<String, dynamic> action)? hostActionHandler;
 
+  /// Optional host hook for an expired session (HTTP 401). The host runs its
+  /// existing recovery: refresh the token, else log out. Null = no action
+  /// (previous behaviour). Used by the Google Home status call.
+  Future<void> Function()? authFailureHandler;
+  bool _googleReauthRequested = false;
+
   /// Host-owned bridge to the existing Device SDUI.
   ///
   /// modelId/nodeId are resolved only from the selected live device record and
@@ -224,6 +230,8 @@ class IotSduiState extends ChangeNotifier {
   /// mid-flight (logout / account switch).
   Future<GoogleLinkStatus> refreshGoogleLinkStatus({
     String? statusUrl,
+    String? authScheme,
+    Map<String, List<String>>? statusBindings,
     bool showLoading = true,
   }) async {
     final tokenAtStart = accessToken;
@@ -235,6 +243,8 @@ class IotSduiState extends ChangeNotifier {
       final result = await GoogleLinkService.instance.fetchStatus(
         token: accessToken,
         url: statusUrl,
+        authScheme: authScheme,
+        statusBindings: statusBindings,
       );
       if (accessToken != tokenAtStart) return _googleLinkStatus;
       if (result.transientError) {
@@ -242,6 +252,17 @@ class IotSduiState extends ChangeNotifier {
       } else if (result.authExpired) {
         // Keep last-known; do not show "not connected" on an auth error.
         _googleStatusUnavailable = false;
+        // Ask the host to re-login, once per session state, so repeated
+        // resume refreshes can't loop.
+        final handler = authFailureHandler;
+        if (handler != null && !_googleReauthRequested) {
+          _googleReauthRequested = true;
+          unawaited(
+            handler().catchError((Object e) {
+              logDebug('[GOOGLE] re-login after 401 failed: $e');
+            }),
+          );
+        }
       } else {
         _googleLinkStatus = result.status;
         _googleStatusUnavailable = false;

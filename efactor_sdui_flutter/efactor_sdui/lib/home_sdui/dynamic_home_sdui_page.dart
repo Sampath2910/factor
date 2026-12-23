@@ -32,9 +32,14 @@ class DynamicHomeSduiPage extends StatefulWidget {
     this.onOpenIot,
     this.onOpenGrid,
     this.onOpenDevice,
+    this.onAuthenticationFailure,
     this.enableAutoRefresh = true,
     this.initialSchema,
   });
+
+  /// Optional host recovery for an expired session (401), passed to the
+  /// embedded IoT page. Null keeps the previous behaviour.
+  final Future<void> Function()? onAuthenticationFailure;
 
   final bool enableAutoRefresh;
   final Map<String, dynamic>? initialSchema;
@@ -1300,6 +1305,7 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
                     embedInHostShell: true,
                     isActive: embedIot,
                     schemaRefreshEpoch: _iotRefreshEpoch,
+                    onAuthenticationFailure: widget.onAuthenticationFailure,
                     onOpenDevice: ({
                       required String modelId,
                       required String nodeId,

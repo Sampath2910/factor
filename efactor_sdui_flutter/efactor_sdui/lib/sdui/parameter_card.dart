@@ -1219,7 +1219,13 @@ class ParameterCard extends StatelessWidget {
       return null;
     }
 
-    final revealBinding = prop('revealBinding')?.toString().trim() ?? '';
+    // props.revealBinding, else the reveal flag from the control's own
+    // onTap update (toggle: true) in controls[].events.
+    final revealBinding = (prop('revealBinding') ??
+                AppState.tapRevealBindingFor(control))
+            ?.toString()
+            .trim() ??
+        '';
     if (revealBinding.isEmpty) return child;
 
     // Use the first event list that declares a tap; the same list is often

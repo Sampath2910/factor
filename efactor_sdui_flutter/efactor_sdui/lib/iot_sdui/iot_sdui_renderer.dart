@@ -1078,6 +1078,10 @@ class IotSduiRenderer {
   }
 
   bool _isAlexaManagedItem(Map<String, dynamic> item) {
+    // A Google Home row is never Alexa. Both use `linkUrl`, and without this
+    // check the Google row fell into the Alexa OAuth flow (flutter_web_auth_2
+    // → Custom Tab) instead of opening the Google Home app.
+    if (_isGoogleManagedItem(item)) return false;
     final onTap = _map(item['onTap']);
     final action = (onTap?['action'] ?? onTap?['type'])?.toString().trim();
     if (action == 'alexaLink' ||
@@ -1102,12 +1106,16 @@ class IotSduiRenderer {
   bool _isGoogleManagedItem(Map<String, dynamic> item) {
     final onTap = _map(item['onTap']);
     final action = (onTap?['action'] ?? onTap?['type'])?.toString().trim();
-    if (action == 'googleLink' ||
+    if (action == 'googleAccountLink' ||
+        action == 'googleLink' ||
         action == 'googleManage' ||
         action == 'googleLinkStatus') {
       return true;
     }
-    final url = (onTap?['url'] ?? item['url'] ?? item['linkUrl'])
+    final url = (onTap?['url'] ??
+                onTap?['linkUrl'] ??
+                item['url'] ??
+                item['linkUrl'])
             ?.toString()
             .trim()
             .toLowerCase() ??
@@ -3877,9 +3885,11 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody>
   }
 
   void _refreshGoogleFor(Map<String, dynamic> item) {
-    final onTap = widget.asMap(item['onTap']);
+    final config = GoogleLinkConfig.fromItem(item);
     widget.state.refreshGoogleLinkStatus(
-      statusUrl: _nonEmpty(item['statusUrl'] ?? onTap?['statusUrl']),
+      statusUrl: config.statusUrl,
+      authScheme: config.authScheme,
+      statusBindings: config.statusBindings,
     );
   }
 
@@ -3906,21 +3916,40 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody>
       _refreshGoogleFor(item);
       return;
     }
-    final onTap = widget.asMap(item['onTap']);
+    final config = GoogleLinkConfig.fromItem(item);
     final status = widget.state.googleLinkStatus;
     if (status == GoogleLinkStatus.connected) {
-      // Manage: open the Google Home app. Status refreshes on resume.
-      final manageUrl = _nonEmpty(item['manageUrl'] ?? onTap?['manageUrl']) ??
-          GoogleLinkService.manageUrl;
-      await widget.onOpenExternalUrl(manageUrl);
+      // Manage: open the Google Home app by `manage.package` first (Android),
+      // otherwise `manage.fallbackUrl`. Status refreshes on resume.
+      final pkg = config.managePackage;
+      if (pkg != null &&
+          await GoogleLinkService.instance.openAppByPackage(pkg)) {
+        return;
+      }
+      await widget
+          .onOpenExternalUrl(config.manageUrl ?? GoogleLinkService.manageUrl);
       return;
     }
     // NOT_LINKED / RELINK_REQUIRED / UNKNOWN: open the (same) link deep link.
-    final linkUrl = _nonEmpty(
-          item['linkUrl'] ?? onTap?['linkUrl'] ?? onTap?['url'] ?? item['url'],
-        ) ??
-        GoogleLinkService.linkDeepLink;
-    await widget.onOpenExternalUrl(linkUrl);
+    final linkUrl = config.linkUrl ?? GoogleLinkService.linkDeepLink;
+    // 1. Hand the deep link straight to the installed Google Home app
+    //    (Android, explicit package), so it isn't routed to a browser even when
+    //    app-link verification is off (e.g. Vivo FunTouch).
+    // 2. Else let Android pick a verified non-browser app
+    //    (externalNonBrowserApplication) so Chrome can't take it.
+    // 3. Only when no app handles it (Google Home not installed): open the
+    //    schema's fallbackUrl in the browser.
+    final linkPkg = config.linkPackage;
+    var opened = linkPkg != null &&
+        await GoogleLinkService.instance.openUrlInPackage(linkUrl, linkPkg);
+    if (!opened) {
+      opened = await GoogleLinkService.instance.openInNonBrowserApp(linkUrl);
+    }
+    if (!opened) {
+      await widget.onOpenExternalUrl(
+        config.manageUrl ?? GoogleLinkService.manageUrl,
+      );
+    }
     _scheduleGoogleRetries(item);
   }
 
@@ -4177,22 +4206,34 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody>
           ? (override('unlinkLabel') ?? 'Unlink')
           : (override('actionLabel') ?? widget.defaultActionLabel);
     } else if (isGoogleManaged) {
-      // Labels follow the locked Google contract; schema may override.
+      // Labels: flat item keys first, then the schema's `labels{}` block
+      // (googleAccountLink contract), then the built-in fallbacks.
+      final g = GoogleLinkConfig.fromItem(item);
+      String? flat(String key) {
+        final v = override(key);
+        return (v == null || v.isEmpty) ? null : v;
+      }
+
       if (isBusy) {
-        statusLabel = 'Checking...';
+        statusLabel = g.label('loading') ?? 'Checking...';
       } else if (googleUnavailable) {
         statusLabel = override('unavailableLabel') ?? 'Status unavailable';
       } else {
         switch (googleStatus) {
           case GoogleLinkStatus.connected:
-            statusLabel = override('connectedStatusLabel') ?? 'Connected';
+            statusLabel = flat('connectedStatusLabel') ??
+                g.label('linked') ??
+                'Connected';
             break;
           case GoogleLinkStatus.relinkRequired:
-            statusLabel =
-                override('relinkStatusLabel') ?? 'Connection needs attention';
+            statusLabel = flat('relinkStatusLabel') ??
+                g.label('relinkRequired') ??
+                'Connection needs attention';
             break;
           case GoogleLinkStatus.notLinked:
-            statusLabel = override('statusLabel') ?? 'Not connected';
+            statusLabel = flat('statusLabel') ??
+                g.label('notLinked') ??
+                'Not connected';
             break;
           case GoogleLinkStatus.unknown:
             statusLabel = override('statusLabel') ?? widget.defaultStatus;
@@ -4202,11 +4243,15 @@ class _VoiceAssistantSheetBodyState extends State<_VoiceAssistantSheetBody>
       if (googleUnavailable) {
         actionLabel = override('retryLabel') ?? 'Retry';
       } else if (googleStatus == GoogleLinkStatus.connected) {
-        actionLabel = override('manageLabel') ?? 'Manage in Google Home';
+        actionLabel = flat('manageLabel') ??
+            g.label('manage') ??
+            'Manage in Google Home';
       } else if (googleStatus == GoogleLinkStatus.relinkRequired) {
-        actionLabel = override('relinkLabel') ?? 'Relink with Google';
+        actionLabel =
+            flat('relinkLabel') ?? g.label('relink') ?? 'Relink with Google';
       } else {
-        actionLabel = override('actionLabel') ?? 'Link Google Home';
+        actionLabel =
+            flat('actionLabel') ?? g.label('link') ?? 'Link Google Home';
       }
     } else {
       statusLabel = override('statusLabel') ?? widget.defaultStatus;

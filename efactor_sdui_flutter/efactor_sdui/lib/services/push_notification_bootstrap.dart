@@ -1655,6 +1655,29 @@ class PushNotificationBootstrap {
   bool get isReady => _ready;
   String? get activeConversationId => _activeConversationId;
 
+  /// Completes once the Firebase.initializeApp() step of [initialize] has
+  /// finished, whether it succeeded or failed, so waiters never hang.
+  final Completer<void> _firebaseInitDone = Completer<void>();
+
+  /// For code that must not touch Firebase before it is initialized (e.g. a
+  /// page opened from a cold-start link). Check [firebaseAppReady] after.
+  Future<void> get firebaseReady =>
+      firebaseAppReady ? Future<void>.value() : _firebaseInitDone.future;
+
+  /// True when the default Firebase app exists. Never throws (false when the
+  /// Firebase platform is unavailable, e.g. in tests).
+  static bool get firebaseAppReady {
+    try {
+      return Firebase.apps.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _markFirebaseInitDone() {
+    if (!_firebaseInitDone.isCompleted) _firebaseInitDone.complete();
+  }
+
   /// Sets the currently active conversation in Circle Connect chat.
   /// When set, foreground notification banners for this conversation are suppressed.
   void setActiveConversationId(String? conversationId) {
@@ -1722,12 +1745,14 @@ class PushNotificationBootstrap {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
+      _markFirebaseInitDone();
     } catch (e) {
       logDebug(
         '[PushBootstrap] Firebase not configured ($e). '
         'Copy google-services.json and GoogleService-Info.plist then rebuild.',
       );
       _initFuture = null;
+      _markFirebaseInitDone();
       return;
     }
 

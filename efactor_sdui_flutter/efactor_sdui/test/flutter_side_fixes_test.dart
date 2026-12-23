@@ -840,6 +840,57 @@ void main() {
       state.dispose();
     });
   });
+
+  testWidgets(
+      'Dropdown with duplicate option values (EF_smart_plug LED OFF) renders without the red error and shows each value once',
+      (tester) async {
+    // Exact list the live schema sent for 3:all_config:command-4-drop-down.
+    final dupOptions = <Map<String, dynamic>>[
+      {'label': '10Amps', 'value': '00'},
+      {'label': '16Amps', 'value': '01'},
+      {'label': '32Amps', 'value': '02'},
+      for (var i = 0; i < 2; i++) ...[
+        {'label': 'OFF', 'value': '00'},
+        {'label': 'WHITE', 'value': '01'},
+        {'label': 'RED', 'value': '02'},
+        {'label': 'GREEN', 'value': '03'},
+        {'label': 'BLUE', 'value': '04'},
+      ],
+    ];
+    final control = <String, dynamic>{
+      'id': '3:all_config:command-4-drop-down',
+      'parameter': 'LED OFF Colour',
+      'label': 'LED OFF Colour',
+      'binding': 'device.parameters.3_all_config_command_4_drop_down',
+      'componentType': 'dropdown',
+      'value': '00',
+      'initialValue': '00',
+      'props': {'options': dupOptions},
+    };
+    final state = AppState(<String, dynamic>{
+      ...testTheme,
+      'controls': [control],
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ParameterCard(control: control, state: state, embedded: true),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byType(DropdownButton<dynamic>), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // One item per value (first one kept): 00..04 -> 5 entries.
+    final menuItems = tester
+        .widgetList<DropdownMenuItem<dynamic>>(find.byType(DropdownMenuItem<dynamic>))
+        .map((i) => i.value)
+        .toSet();
+    expect(menuItems, {'00', '01', '02', '03', '04'});
+  });
 }
 
 

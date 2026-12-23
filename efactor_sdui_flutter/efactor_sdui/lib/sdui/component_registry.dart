@@ -9,6 +9,7 @@ import 'renderer.dart';
 import 'style.dart';
 import 'schema_guard.dart';
 import 'tap_diagnostic_inspector.dart';
+import 'terminal_console_text.dart';
 
 /// Signature for component builders in the SDUI framework.
 typedef SduiComponentBuilder =
@@ -1080,7 +1081,8 @@ class ComponentRegistry {
               // on revealBinding opens / closes the response console.
               _applyRevealTapAction(
                 state: state,
-                revealBinding: triggerProp('revealBinding'),
+                revealBinding: triggerProp('revealBinding') ??
+                    AppState.tapRevealBindingFor(triggerControl),
                 eventSources: <dynamic>[
                   props['events'],
                   triggerControl?['events'],
@@ -1222,7 +1224,8 @@ class ComponentRegistry {
                       : null) ??
                   (componentProps is Map
                       ? componentProps['revealBinding']
-                      : null);
+                      : null) ??
+                  AppState.tapRevealBindingFor(control);
               _applyRevealTapAction(
                 state: state,
                 revealBinding: revealBinding,
@@ -1385,14 +1388,26 @@ class ComponentRegistry {
           : (declaredMax as num?)?.toInt() ?? 1;
       final minLines = (props['minLines'] as num?)?.toInt();
       final promptColor = SduiStyle.color(props['promptColor']);
-      final effectiveTextColor =
-          variant == 'terminal' && promptColor != null ? promptColor : textColor;
+      // WEB terminal look: with a schema valueColor, keys keep textColor,
+      // values use valueColor and the prompt uses promptColor (else
+      // textColor). Without valueColor the field is drawn as before.
+      final terminalValueColor = variant == 'terminal'
+          ? SduiStyle.color(props['valueColor'])
+          : null;
+      final effectiveTextColor = terminalValueColor != null
+          ? textColor
+          : variant == 'terminal' && promptColor != null
+              ? promptColor
+              : textColor;
 
       Widget buildField({_EditGate? gate}) => _SchemaBoundTextField(
         binding: binding,
         value: value,
         state: state,
         terminal: variant == 'terminal',
+        terminalValueColor: terminalValueColor,
+        terminalPromptColor: promptColor,
+        terminalPrompt: props['promptSymbol']?.toString().trim() ?? '',
         readOnly: readOnly,
         enabled: enabled,
         hasSendButton: hasSendButton,
@@ -3848,6 +3863,9 @@ class _SchemaBoundTextField extends StatefulWidget {
     required this.value,
     required this.state,
     required this.terminal,
+    this.terminalValueColor,
+    this.terminalPromptColor,
+    this.terminalPrompt = '',
     required this.readOnly,
     required this.enabled,
     this.hasSendButton = false,
@@ -3876,6 +3894,12 @@ class _SchemaBoundTextField extends StatefulWidget {
   final String value;
   final AppState state;
   final bool terminal;
+
+  /// Schema valueColor / promptColor / promptSymbol for a terminal field.
+  /// With a valueColor the lines are painted prompt / key / value.
+  final Color? terminalValueColor;
+  final Color? terminalPromptColor;
+  final String terminalPrompt;
   final bool readOnly;
 
   /// Edit/Done gate (commitMode editDone). Null for every other text field.
@@ -3918,7 +3942,15 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.value);
+    final valueColor = widget.terminal ? widget.terminalValueColor : null;
+    _controller = valueColor == null
+        ? TextEditingController(text: widget.value)
+        : TerminalTextEditingController(
+            text: widget.value,
+            prompt: widget.terminalPrompt,
+            promptColor: widget.terminalPromptColor,
+            valueColor: valueColor,
+          );
     if (widget.terminal) _scroll = ScrollController();
     _wasLocked = _locked;
     widget.gate?.addListener(_onGateChanged);
@@ -3958,6 +3990,14 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
       oldWidget.gate?.removeListener(_onGateChanged);
       widget.gate?.addListener(_onGateChanged);
       _wasLocked = _locked;
+    }
+    final controller = _controller;
+    final valueColor = widget.terminalValueColor;
+    if (controller is TerminalTextEditingController && valueColor != null) {
+      controller
+        ..prompt = widget.terminalPrompt
+        ..promptColor = widget.terminalPromptColor
+        ..valueColor = valueColor;
     }
     if (widget.value != _controller.text && widget.value != oldWidget.value) {
       _controller.value = TextEditingValue(
@@ -4845,8 +4885,23 @@ class _SduiDropdownState extends State<_SduiDropdown> {
             ? widget.itemHeight
             : null;
 
+    // Safety guard for schema mistakes: Flutter's DropdownButton throws (red
+    // error box) when two options share a value, or when the selected value
+    // is not exactly one of the items. Keep the first option for each value
+    // and show no selection if the value isn't in the list. Lists without
+    // duplicates render exactly as before.
+    final uniqueOptions = <Map<String, dynamic>>[];
+    for (final o in widget.options) {
+      final v = o['value'];
+      if (uniqueOptions.every((u) => u['value'] != v)) uniqueOptions.add(o);
+    }
+    final selectedValue =
+        uniqueOptions.any((o) => o['value'] == _localSelected)
+            ? _localSelected
+            : null;
+
     Widget dropdown = DropdownButton<dynamic>(
-      value: widget.options.isEmpty ? null : _localSelected,
+      value: uniqueOptions.isEmpty ? null : selectedValue,
       hint: Text(
         widget.hintText,
         style: widget.dropdownStyle.copyWith(
@@ -4865,10 +4920,10 @@ class _SduiDropdownState extends State<_SduiDropdown> {
           ? null
           : BorderRadius.circular(widget.borderRadius!),
       style: widget.dropdownStyle,
-      items: widget.options.isEmpty
+      items: uniqueOptions.isEmpty
           ? const <DropdownMenuItem<dynamic>>[]
           : [
-              for (final o in widget.options)
+              for (final o in uniqueOptions)
                 DropdownMenuItem(
                   value: o['value'],
                   child: Text(
