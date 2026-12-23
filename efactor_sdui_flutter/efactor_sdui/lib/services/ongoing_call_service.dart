@@ -63,6 +63,8 @@ class OngoingCallService {
     required String callType,
     required String name,
     bool isGroup = false,
+    String peerGridId = '',
+    String conversationId = '',
   }) async {
     _isCallActive = true;
     _activeCallId = callId.trim();
@@ -84,6 +86,9 @@ class OngoingCallService {
           'callType': _activeCallType,
           'name': _activeCallerName,
           'isGroup': _isGroup,
+          // For the notification Hang-up button -> call/end.
+          'peerGridId': peerGridId.trim(),
+          'conversationId': conversationId.trim(),
         });
       } catch (e) {
         debugPrint('[OngoingCallService] Failed starting ongoing call service: $e');

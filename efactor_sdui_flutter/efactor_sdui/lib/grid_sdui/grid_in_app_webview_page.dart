@@ -3590,6 +3590,10 @@ $subjectCutoutJs
         final callType = data['callType']?.toString() ?? 'audio';
         final name = data['name']?.toString() ?? '';
         final isGroup = data['isGroup'] == true;
+        // peerGridId (1:1) / conversationId (group) for the notification
+        // Hang-up -> call/end. Each omitted by the web when not applicable.
+        final peerGridId = data['peerGridId']?.toString() ?? '';
+        final conversationId = data['conversationId']?.toString() ?? '';
 
         IncomingCallService.instance.stopRingingFromWeb(callId);
         if (_isConnectingCall && mounted) {
@@ -3601,6 +3605,8 @@ $subjectCutoutJs
           callType: callType,
           name: name,
           isGroup: isGroup,
+          peerGridId: peerGridId,
+          conversationId: conversationId,
         ));
       } else if (action == 'callEnded') {
         final callId = data['callId']?.toString() ?? '';
