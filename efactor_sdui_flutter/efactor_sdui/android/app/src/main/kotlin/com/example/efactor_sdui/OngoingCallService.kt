@@ -11,9 +11,15 @@ import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import android.webkit.CookieManager
 import androidx.core.app.NotificationCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Foreground Service that keeps WebRTC audio and video streaming active when
@@ -32,11 +38,19 @@ class OngoingCallService : Service() {
 
         const val ACTION_START_CALL = "com.example.efactor_sdui.action.START_ONGOING_CALL"
         const val ACTION_STOP_CALL = "com.example.efactor_sdui.action.STOP_ONGOING_CALL"
+        const val ACTION_HANGUP = "com.example.efactor_sdui.action.HANGUP_ONGOING_CALL"
 
         const val EXTRA_CALL_ID = "call_id"
         const val EXTRA_CALL_TYPE = "call_type"
         const val EXTRA_NAME = "name"
         const val EXTRA_IS_GROUP = "is_group"
+        const val EXTRA_PEER_GRID_ID = "peer_grid_id"
+        const val EXTRA_CONVERSATION_ID = "conversation_id"
+
+        // Circle Connect end-call endpoint (symmetric hang-up, either party).
+        private const val END_CALL_URL =
+            "https://efactor.tech/index.php/grid-chat/api/call/end"
+        private const val COOKIE_ORIGIN = "https://efactor.tech"
 
         var isCallActive: Boolean = false
             private set
@@ -46,6 +60,9 @@ class OngoingCallService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var activePeerGridId: String = ""
+    private var activeConversationId: String = ""
+    private var activeIsGroup: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,11 +80,17 @@ class OngoingCallService : Service() {
                 val callType = intent.getStringExtra(EXTRA_CALL_TYPE) ?: "audio"
                 val name = intent.getStringExtra(EXTRA_NAME) ?: ""
                 val isGroup = intent.getBooleanExtra(EXTRA_IS_GROUP, false)
+                activePeerGridId = intent.getStringExtra(EXTRA_PEER_GRID_ID) ?: ""
+                activeConversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID) ?: ""
+                activeIsGroup = isGroup
 
                 startOngoingCallForeground(callId, callType, name, isGroup)
             }
             ACTION_STOP_CALL -> {
                 stopOngoingCallForeground()
+            }
+            ACTION_HANGUP -> {
+                hangUpCall()
             }
         }
 
@@ -164,6 +187,18 @@ class OngoingCallService : Service() {
             "Ongoing call · tap to return"
         }
 
+        // "Hang up" action: ends the call server-side via call/end without
+        // bringing the app forward (handled in-service, see hangUpCall()).
+        val hangupIntent = Intent(this, OngoingCallService::class.java).apply {
+            action = ACTION_HANGUP
+        }
+        val hangupPending = PendingIntent.getService(
+            this,
+            NOTIFICATION_ID + 1,
+            hangupIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -174,6 +209,7 @@ class OngoingCallService : Service() {
             .setAutoCancel(false)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(pendingIntent)
+            .addAction(R.drawable.ic_notification, "Hang up", hangupPending)
             .build()
 
         promoteToForeground(notification, isVideo)
@@ -208,6 +244,68 @@ class OngoingCallService : Service() {
 
         startForeground(NOTIFICATION_ID, notification, microphone)
         Log.i(TAG, "Foreground service type=microphone")
+    }
+
+    /**
+     * Hang up from the ongoing-call notification without bringing the app
+     * forward. Posts Circle Connect's symmetric call/end with the WebView's
+     * session cookie; Circle Connect then tears down the WebRTC session over
+     * its realtime socket (reflected by `self_delivered`). The foreground
+     * service + locks are released here regardless.
+     */
+    private fun hangUpCall() {
+        val callId = activeCallId ?: ""
+        val isGroup = activeIsGroup
+        val peerGridId = activePeerGridId
+        val conversationId = activeConversationId
+        Log.i(TAG, "Hang up tapped: callId=$callId isGroup=$isGroup")
+
+        Thread {
+            try {
+                val cookie = CookieManager.getInstance().getCookie(COOKIE_ORIGIN) ?: ""
+                val body = JSONObject().apply {
+                    put("call_id", callId)
+                    if (isGroup) put("conversation_id", conversationId)
+                    else put("peer_grid_id", peerGridId)
+                }.toString()
+
+                val conn = (URL(END_CALL_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("X-Requested-With", "XMLHttpRequest")
+                    if (cookie.isNotEmpty()) setRequestProperty("Cookie", cookie)
+                }
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val resp = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                conn.disconnect()
+                Log.i(TAG, "call/end -> HTTP $code $resp")
+                if (code in 200..299) {
+                    val selfDelivered = try {
+                        JSONObject(resp).optInt("self_delivered", -1)
+                    } catch (_: Exception) {
+                        -1
+                    }
+                    if (selfDelivered == 0) {
+                        Log.w(
+                            TAG,
+                            "call/end self_delivered=0: WebView never got teardown; " +
+                                "mic may still be live (callId=$callId)"
+                        )
+                    }
+                } else {
+                    Log.w(TAG, "call/end failed HTTP $code for callId=$callId")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "call/end error: ${e.message}")
+            } finally {
+                Handler(Looper.getMainLooper()).post { stopOngoingCallForeground() }
+            }
+        }.start()
     }
 
     private fun stopOngoingCallForeground() {
