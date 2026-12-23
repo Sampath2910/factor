@@ -301,5 +301,44 @@ void main() {
       expect(body['token_type'], 'fcm');
     });
   });
+
+  group('full-screen ring (pendingRing)', () {
+    final call = IncomingCallData.fromJson(<String, dynamic>{
+      'call_id': 'ring_1',
+      'caller_name': 'Pavan',
+      'call_type': 'video',
+    });
+
+    tearDown(() => IncomingCallService.instance.clearPendingRing());
+
+    test('recordNotificationRing exposes the ring and notifies', () {
+      final service = IncomingCallService.instance;
+      var notified = 0;
+      void listener() => notified++;
+      service.pendingRingListenable.addListener(listener);
+      addTearDown(() => service.pendingRingListenable.removeListener(listener));
+
+      service.recordNotificationRing(call);
+      expect(service.pendingRing?.callId, 'ring_1');
+      expect(notified, 1);
+    });
+
+    test('an empty call_id is ignored', () {
+      final service = IncomingCallService.instance;
+      service.recordNotificationRing(
+        IncomingCallData.fromJson(<String, dynamic>{'caller_name': 'X'}),
+      );
+      expect(service.pendingRing, isNull);
+    });
+
+    test('dismissCall clears the ring (caller cancelled / answered / declined)',
+        () {
+      final service = IncomingCallService.instance;
+      service.recordNotificationRing(call);
+      expect(service.pendingRing, isNotNull);
+      service.dismissCall();
+      expect(service.pendingRing, isNull);
+    });
+  });
 }
 

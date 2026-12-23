@@ -1713,6 +1713,18 @@ class PushNotificationBootstrap {
         await IncomingCallService.instance.recordNotificationAnswer(call);
         return;
       }
+      // Full-screen intent (or body tap) launched the app on a ringing call,
+      // with no Answer/Decline action. Present the full-screen ring screen.
+      final launchType =
+          (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
+      if ((response.actionId == null || response.actionId!.isEmpty) &&
+          CallLifecycleTracker.kRingCallTypes.contains(launchType)) {
+        final call = IncomingCallData.fromJson(data);
+        if (call.callId.isEmpty) return;
+        if (await CallLifecycleTracker.isCallFinished(call.callId)) return;
+        IncomingCallService.instance.recordNotificationRing(call);
+        return;
+      }
       if (isProfessionalSpacePush(data)) {
         return;
       }
