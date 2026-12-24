@@ -68,4 +68,48 @@ void main() {
       expect(copy, {'1': 'x'});
     });
   });
+
+  group('redactSecrets', () {
+    const jwt = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9'
+        '.eyJzdWIiOiI3MTYiLCJwaG9uZV92ZXJpZmllZCI6dHJ1ZX0'
+        '.c2lnbmF0dXJlLXBhcnQ';
+
+    test('hides a token field in a WebSocket message (GC-11)', () {
+      final out = redactSecrets(
+          '[EfactorCloud][WS_RECV] Message Sent Successfully: '
+          '{"token":"$jwt","action":"getAllNodesStatus"}');
+      expect(out, isNot(contains('eyJ')));
+      expect(out, contains('"token":"<redacted>"'));
+      expect(out, contains('"action":"getAllNodesStatus"'));
+    });
+
+    test('hides a bare JWT anywhere in the text', () {
+      final out = redactSecrets('Authorization: Bearer $jwt (retry 1)');
+      expect(out, isNot(contains(jwt)));
+      expect(out, contains('(retry 1)'));
+    });
+
+    test('hides credential query parameters', () {
+      final out = redactSecrets(
+          'GET https://efactor.tech/x?user_id=716&access_token=abc123&ts=1');
+      expect(out, isNot(contains('abc123')));
+      expect(out, contains('user_id=716'));
+      expect(out, contains('ts=1'));
+    });
+
+    test('hides passwords', () {
+      expect(redactSecrets('{"password":"Secret#1"}'),
+          '{"password":"<redacted>"}');
+    });
+
+    test('leaves fields that only contain the word token alone', () {
+      const text = '{"token_kind":"voip","voip_token_saved":true,"n":1}';
+      expect(redactSecrets(text), text);
+    });
+
+    test('leaves ordinary log lines unchanged', () {
+      const text = '[GRID_SDUI][FETCH_SCHEMA] HTTP 200 bytes=42658';
+      expect(redactSecrets(text), text);
+    });
+  });
 }

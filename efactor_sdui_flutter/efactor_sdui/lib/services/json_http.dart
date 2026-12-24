@@ -6,7 +6,29 @@ void logDebug(String message) {
   // them out of production avoids synchronous logcat I/O on hot paths.
   if (kReleaseMode) return;
   // ignore: avoid_print
-  print(message);
+  print(redactSecrets(message));
+}
+
+/// JWTs (header.payload.signature, base64url, header starts with `eyJ`).
+final RegExp _jwtPattern =
+    RegExp(r'eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*');
+
+/// JSON / query fields that hold credentials, e.g. `"token":"…"`,
+/// `access_token=…`, `"password": "…"`.
+final RegExp _secretFieldPattern = RegExp(
+  r'''(["']?(?:access_token|refresh_token|id_token|token|password|passwd|secret|api_key|apikey|authorization)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,&}\]]+)''',
+  caseSensitive: false,
+);
+
+/// Hides credentials before text reaches a log. Replaces JWTs and the values
+/// of credential fields with `<redacted>`; everything else is unchanged.
+String redactSecrets(String text) {
+  if (text.isEmpty) return text;
+  final noJwt = text.replaceAll(_jwtPattern, '<redacted-jwt>');
+  return noJwt.replaceAllMapped(
+    _secretFieldPattern,
+    (m) => '${m.group(1)}"<redacted>"',
+  );
 }
 
 bool looksLikeHtml(String body) {
