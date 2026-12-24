@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'call_lifecycle_tracker.dart';
+import 'circle_connect_channel.dart';
 
 /// Service managing the active, connected call state.
 /// Runs an Android Foreground Service (microphone, plus camera for video)
@@ -10,7 +11,9 @@ import 'call_lifecycle_tracker.dart';
 class OngoingCallService {
   OngoingCallService._() {
     CallLifecycleTracker.isForegroundCallActive = () => _isCallActive;
-    _channel.setMethodCallHandler(_handleNativeCall);
+    // Register only our method; a channel-wide setMethodCallHandler here
+    // replaced the push-tap handler and dropped warm notification taps.
+    CircleConnectChannel.register('onAudioRoutesChanged', _handleNativeCall);
   }
   static final OngoingCallService instance = OngoingCallService._();
 

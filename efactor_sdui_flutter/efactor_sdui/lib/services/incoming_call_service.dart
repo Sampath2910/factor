@@ -1145,8 +1145,29 @@ class IncomingCallService {
     await _displayIncomingCallModal(call);
   }
 
+  /// How long a pending chat open waits for GRID Chat's chatUiReady before
+  /// the conversation URL is loaded directly.
+  static const Duration _pendingChatOpenTimeout = Duration(seconds: 3);
+
+  /// Loads the conversation URL into the GRID Chat page that is already open.
+  Future<void> _loadConversationInActivePage(
+    String conversationId, {
+    required bool compose,
+  }) async {
+    final target = GridChatMessageNotifications.conversationUri(
+      conversationId,
+      compose: compose,
+    ).toString();
+    logDebug('[IncomingCall] chat open fallback: loading $target');
+    final loaded = await GridInAppWebViewPage.loadTargetUrl(target);
+    if (!loaded) {
+      logDebug('[IncomingCall] chat open fallback: load failed for $target');
+    }
+  }
+
   /// Opens or focuses chat by conversationId.
-  /// A loaded GRID Chat page gets one gridChatOpenChat call.
+  /// A loaded GRID Chat page gets one gridChatOpenChat call; when that
+  /// handler does not run, the conversation URL is loaded instead.
   /// A cold start opens the grid-chat URL and does not cover a pending Answer.
   Future<void> openChatFromNotification({
     required String conversationId,
@@ -1171,6 +1192,12 @@ class IncomingCallService {
           await messages.clearPendingOpen(reason: 'delivered');
           return;
         }
+        // The page is ready but its gridChatOpenChat handler did not run
+        // (missing, or threw). Load the conversation URL instead so the tap
+        // still opens the chat.
+        await messages.clearPendingOpen(reason: 'js_fallback');
+        await _loadConversationInActivePage(id, compose: compose);
+        return;
       }
       final current = GridInAppWebViewPage.activeCircleConnectUri;
       if (current != null &&
@@ -1184,6 +1211,22 @@ class IncomingCallService {
           compose: compose,
           needsJs: true,
         );
+        // Safety net: chatUiReady normally consumes this pending open. On an
+        // already-loaded page it may never fire again, which left the tap
+        // doing nothing. If it is still unconsumed after the window, load the
+        // conversation URL.
+        unawaited(Future<void>.delayed(_pendingChatOpenTimeout, () async {
+          final pending = messages.pendingOpen;
+          if (pending == null ||
+              pending.conversationId != id ||
+              pending.compose != compose ||
+              !pending.needsJs) {
+            return;
+          }
+          if (!GridInAppWebViewPage.isActiveCircleConnect) return;
+          await messages.clearPendingOpen(reason: 'ready_timeout');
+          await _loadConversationInActivePage(id, compose: compose);
+        }));
         return;
       }
       final existing = messages.pendingOpen;

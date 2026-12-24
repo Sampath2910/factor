@@ -864,7 +864,12 @@ class GridInAppWebViewPage extends StatefulWidget {
   }
 
   /// Opens the conversation once with gridChatOpenChat.
-  /// Returns false when that function is not on the page yet.
+  ///
+  /// Returns true only when the page's gridChatOpenChat handler ran. The
+  /// `circleConnectOpenChat` event is still dispatched for listeners, but a
+  /// dispatched event is not proof that anything opened the chat (it succeeds
+  /// even with no listener), so the caller falls back to loading the
+  /// conversation URL when this returns false.
   static Future<bool> openChat({
     required String conversationId,
     bool compose = false,
@@ -876,7 +881,6 @@ class GridInAppWebViewPage extends StatefulWidget {
     });
     final js = '''
 (function() {
-  var dispatched = false;
   try {
     window.dispatchEvent(new CustomEvent('circleConnectOpenChat', {
       detail: {
@@ -885,18 +889,17 @@ class GridInAppWebViewPage extends StatefulWidget {
         compose: $compose
       }
     }));
-    dispatched = true;
   } catch(e) {}
   if (typeof window.gridChatOpenChat === 'function') {
     try {
       window.gridChatOpenChat($payload);
-      return true;
+      return 'handled';
     } catch (e) {
       console.error('gridChatOpenChat error:', e);
-      return dispatched;
+      return 'error';
     }
   }
-  return dispatched;
+  return 'no_handler';
 })()
 ''';
     try {
@@ -904,9 +907,10 @@ class GridInAppWebViewPage extends StatefulWidget {
           await _activeState?._controller.runJavaScriptReturningResult(js);
       final text =
           result?.toString().trim().toLowerCase().replaceAll('"', '') ?? '';
-      return text == 'true' || text == '1';
+      logDebug('[GridInAppWebView] openChat($conversationId) -> $text');
+      return text == 'handled';
     } catch (e) {
-      debugPrint('[GridInAppWebView] openChat JS failed: $e');
+      logDebug('[GridInAppWebView] openChat JS failed: $e');
       return false;
     }
   }
