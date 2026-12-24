@@ -13,6 +13,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'call_lifecycle_tracker.dart';
+import 'circle_connect_channel.dart';
 import 'circle_connect_device_key_store.dart';
 import 'field_tracker_integration.dart';
 import 'grid_chat_message_notification.dart';
@@ -1768,18 +1769,21 @@ class PushNotificationBootstrap {
     FirebaseMessaging.onMessage.listen(_onForegroundMessage);
     FirebaseMessaging.onMessageOpenedApp.listen(_onMessageOpened);
 
-    const MethodChannel('tech.efactor/circle_connect')
-        .setMethodCallHandler((call) async {
-      if (call.method == 'openSettingsUrl') {
-        final url = (call.arguments as Map?)?['url']?.toString() ??
-            'https://efactor.tech/index.php/grid-chat/settings';
-        if (isSafeEfactorUrl(url)) {
-          unawaited(GridInAppWebViewPage.loadTargetUrl(url));
-        }
-      } else if (call.method == 'openNotificationPayload') {
-        final data = _coerceStringMap(call.arguments);
-        if (data != null && data.isNotEmpty) _handleRemoteTapData(data);
+    // Per-method registration: the channel is shared with OngoingCallService,
+    // and a channel-wide handler here would be replaced by (or replace) its.
+    CircleConnectChannel.register('openSettingsUrl', (call) async {
+      final url = (call.arguments as Map?)?['url']?.toString() ??
+          'https://efactor.tech/index.php/grid-chat/settings';
+      if (isSafeEfactorUrl(url)) {
+        unawaited(GridInAppWebViewPage.loadTargetUrl(url));
       }
+      return null;
+    });
+    CircleConnectChannel.register('openNotificationPayload', (call) async {
+      final data = _coerceStringMap(call.arguments);
+      logDebug('[PushBootstrap] native tap received '
+          'keys=${data?.keys.join(',') ?? '-'}');
+      if (data != null && data.isNotEmpty) _handleRemoteTapData(data);
       return null;
     });
     try {

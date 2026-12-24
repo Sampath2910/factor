@@ -733,8 +733,19 @@ import WebKit
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
+    // iOS requires the completion handler to be called exactly once. For
+    // remote pushes no plugin calls it (we handle the tap ourselves), so iOS
+    // logged "completion handler was never called"; guard so it runs once
+    // whether a plugin or we call it.
+    var completed = false
+    let completeOnce: () -> Void = {
+      guard !completed else { return }
+      completed = true
+      completionHandler()
+    }
     let userInfo = response.notification.request.content.userInfo
-    if !isLocalNotification(userInfo) {
+    let isLocal = isLocalNotification(userInfo)
+    if !isLocal {
       captureRemoteTap(
         userInfo,
         actionId: response.actionIdentifier,
@@ -743,7 +754,11 @@ import WebKit
     }
     // Keep flutter_local_notifications and other plugins working (call/chat
     // action buttons are owned there).
-    super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
+    super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completeOnce)
+    // Remote taps are fully handled by captureRemoteTap.
+    if !isLocal {
+      completeOnce()
+    }
   }
 
   /// Cold-start tap forwarded from SceneDelegate (UIScene path).
