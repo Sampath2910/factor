@@ -1513,9 +1513,55 @@ Token snippet: ${token.length > 25 ? token.substring(0, 25) : token}...
     return success;
   }
 
+  /// Test seam for deleting the FCM token on logout. Production uses
+  /// `FirebaseMessaging.instance.deleteToken`.
+  @visibleForTesting
+  Future<void> Function()? deletePushTokenOverride;
+
+  /// The cached push token (null after logout). Exposed for tests.
+  @visibleForTesting
+  String? get deviceTokenForTesting => _deviceToken;
+
   /// Unregister device token upon user logout so the device stops receiving
-  /// calls meant for that account.
+  /// calls and messages meant for that account.
+  ///
+  /// The token is registered on two servers at login (the main API and GRID
+  /// Chat's `push/native-token`), but only the main API has an unregister
+  /// call. So after telling the main API, the FCM token itself is deleted:
+  /// the old token then stops working on every server, and the next login
+  /// fetches and registers a fresh one (see [syncDeviceTokenOnLogin]).
   Future<bool> unregisterDeviceTokenOnLogout({
+    String? userId,
+    String? accessToken,
+    String? backendUrl,
+    http.Client? client,
+  }) async {
+    try {
+      return await _unregisterDeviceTokenOnMainApi(
+        userId: userId,
+        accessToken: accessToken,
+        backendUrl: backendUrl,
+        client: client,
+      );
+    } finally {
+      await _deleteLocalPushToken();
+    }
+  }
+
+  /// Deletes the FCM token so no server can push to this install any more.
+  /// Always runs on logout, even if the unregister request failed.
+  Future<void> _deleteLocalPushToken() async {
+    _deviceToken = null;
+    if (kIsWeb && deletePushTokenOverride == null) return;
+    try {
+      await (deletePushTokenOverride ?? FirebaseMessaging.instance.deleteToken)();
+      logDebug('[IncomingCallService] Push token deleted on logout');
+    } catch (e) {
+      logDebug('[IncomingCallService] Push token delete on logout failed: $e');
+    }
+  }
+
+  Future<bool> _unregisterDeviceTokenOnMainApi({
     String? userId,
     String? accessToken,
     String? backendUrl,

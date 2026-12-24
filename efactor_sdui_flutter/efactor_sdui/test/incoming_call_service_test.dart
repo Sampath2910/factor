@@ -243,6 +243,106 @@ void main() {
       expect(body['user_id'], '999');
     });
 
+    group('logout deletes the push token (GC-12)', () {
+      late int deleteCalls;
+
+      setUp(() {
+        deleteCalls = 0;
+        IncomingCallService.instance.deletePushTokenOverride = () async {
+          deleteCalls++;
+        };
+      });
+
+      tearDown(() {
+        IncomingCallService.instance.deletePushTokenOverride = null;
+      });
+
+      test('unregisters with the old token, then deletes it', () async {
+        final service = IncomingCallService.instance;
+        String? sentToken;
+        final mockClient = MockClient((request) async {
+          sentToken = (jsonDecode(request.body) as Map)['device_token'] as String?;
+          // The token must still be present while the unregister is sent.
+          expect(deleteCalls, 0);
+          return http.Response('{"status":"ok"}', 200);
+        });
+        service.setDeviceToken('old_token');
+        service.activeUserId = 716;
+
+        await service.unregisterDeviceTokenOnLogout(client: mockClient);
+
+        expect(sentToken, 'old_token');
+        expect(deleteCalls, 1);
+        expect(service.deviceTokenForTesting, isNull);
+      });
+
+      test('still deletes the token when the unregister request fails',
+          () async {
+        final service = IncomingCallService.instance;
+        final mockClient = MockClient((_) async => throw Exception('offline'));
+        service.setDeviceToken('old_token');
+        service.activeUserId = 716;
+
+        final ok =
+            await service.unregisterDeviceTokenOnLogout(client: mockClient);
+
+        expect(ok, isFalse);
+        expect(deleteCalls, 1);
+        expect(service.deviceTokenForTesting, isNull);
+      });
+
+      test('still deletes the token when no user is known', () async {
+        final service = IncomingCallService.instance;
+        service.setDeviceToken('old_token');
+        service.activeUserId = null;
+
+        final ok = await service.unregisterDeviceTokenOnLogout();
+
+        expect(ok, isFalse);
+        expect(deleteCalls, 1);
+        expect(service.deviceTokenForTesting, isNull);
+      });
+
+      test('a failing delete does not break logout', () async {
+        final service = IncomingCallService.instance;
+        service.deletePushTokenOverride = () async => throw Exception('fcm');
+        final mockClient =
+            MockClient((_) async => http.Response('{"status":"ok"}', 200));
+        service.setDeviceToken('old_token');
+        service.activeUserId = 716;
+
+        final ok =
+            await service.unregisterDeviceTokenOnLogout(client: mockClient);
+
+        expect(ok, isTrue);
+        expect(service.deviceTokenForTesting, isNull);
+      });
+
+      test('next login registers the new token, not the deleted one',
+          () async {
+        final service = IncomingCallService.instance;
+        await service.unregisterDeviceTokenOnLogout(
+          userId: '716',
+          client: MockClient((_) async => http.Response('{}', 200)),
+        );
+        final sent = <String?>[];
+        final mockClient = MockClient((request) async {
+          sent.add((jsonDecode(request.body) as Map)['device_token'] as String?);
+          return http.Response('{"status":"ok"}', 200);
+        });
+
+        await service.syncDeviceTokenOnLogin(
+          userId: '716',
+          accessToken: 'jwt',
+          tokenOverride: 'fresh_token',
+          client: mockClient,
+        );
+
+        expect(sent, isNotEmpty);
+        expect(sent, everyElement('fresh_token'));
+      });
+    });
+
     test('declineCall posts native_action decline payload to backend when action_token is present', () async {
       final service = IncomingCallService.instance;
       http.Request? capturedRequest;
