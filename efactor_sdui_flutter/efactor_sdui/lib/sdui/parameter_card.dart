@@ -679,6 +679,19 @@ class ParameterCard extends StatelessWidget {
                       }()
                     : const SizedBox.shrink();
 
+        // A button / power button the schema places on the right
+        // (rightAccessory placement trailing) keeps its own size at the end of
+        // the row (web), instead of filling or centring in the card. Only used
+        // where the control takes the whole content area; with a caption the
+        // control is already the trailing accessory.
+        final trailingAccessory =
+            AppState.isTrailingAccessoryControl(control) &&
+                componentWidget is! SizedBox &&
+                componentWidget is! SchemaIssueWidget;
+        Widget placeAtEnd(Widget child) => trailingAccessory
+            ? Align(alignment: AlignmentDirectional.centerEnd, child: child)
+            : child;
+        final placedComponentWidget = placeAtEnd(componentWidget);
         final rowComponentWidget =
             isHeaderOnlyValue ? const SizedBox.shrink() : componentWidget;
 
@@ -781,9 +794,27 @@ class ParameterCard extends StatelessWidget {
         if (schemaHidesLabel) {
           caption = '';
         }
+        // Inside a group the outer header already paints the group title
+        // (group.label / deviceFrame.name / parameter). An inner caption that
+        // only repeats it (GET STATUS above GET STATUS) is not painted again.
+        // Rows whose declared value is ON / OFF keep the parameter caption,
+        // matching web (COMMAND GET STATUS / OFF).
+        final declaredOnOff = (_nonEmptyText(control['value']) ??
+                _nonEmptyText(
+                  control['component'] is Map
+                      ? control['component']['displayValue']
+                      : null,
+                ) ??
+                '')
+            .toUpperCase();
+        final repeatsGroupTitle = embedded &&
+            !(!isResponse &&
+                (declaredOnOff == 'ON' || declaredOnOff == 'OFF')) &&
+            _matchesGroupTitle(control, caption);
         final showCaption = caption.isNotEmpty &&
             caption.toLowerCase() != displayValue.toLowerCase() &&
-            !_isUiComponentTypeName(caption);
+            !_isUiComponentTypeName(caption) &&
+            !repeatsGroupTitle;
         // Schema value first (including the published placeholder), then the
         // same text updates when the cloud replaces the binding. An explicit
         // showValueInHeader wins. Otherwise a visible text field or dropdown
@@ -910,7 +941,7 @@ class ParameterCard extends StatelessWidget {
                                       fieldLabel['marginBottom'],
                                     )!,
                                   ),
-                                  componentWidget,
+                                  placedComponentWidget,
                                 ],
                               ],
                             ),
@@ -1167,7 +1198,7 @@ class ParameterCard extends StatelessWidget {
                                   else
                                     Expanded(
                                       child: rowComponentWidget is! SizedBox
-                                          ? rowComponentWidget
+                                          ? placeAtEnd(rowComponentWidget)
                                           : const SizedBox.shrink(),
                                     ),
                                   if ((showCaption || showHeaderValue) &&
@@ -1285,6 +1316,34 @@ class ParameterCard extends StatelessWidget {
     Map<String, dynamic>? catalogComponent,
   ]) =>
       _resolvedFieldLabel(sourceControl, catalogComponent);
+
+  static String? _nonEmptyText(dynamic value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  /// True when [caption] is the same text as the title the outer group
+  /// header paints for [control] (same sources and order as the group).
+  /// Case, spaces and punctuation are ignored, so "get_status" matches
+  /// "Get Status".
+  static bool _matchesGroupTitle(Map<String, dynamic> control, String caption) {
+    String norm(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final target = norm(caption);
+    if (target.isEmpty) return false;
+    final group = control['group'];
+    final frame = control['deviceFrame'];
+    final raw = _nonEmptyText(group is Map ? group['label'] : null) ??
+        _nonEmptyText(frame is Map ? frame['name'] : null) ??
+        _nonEmptyText(control['parameter']) ??
+        _nonEmptyText(control['parameterName']);
+    if (raw == null) return false;
+    final title = raw.replaceFirst(
+      RegExp(r'^Page\d+\.\s*', caseSensitive: false),
+      '',
+    );
+    return norm(title) == target;
+  }
 
   String _resolvedFieldLabel(
     Map<String, dynamic> sourceControl,

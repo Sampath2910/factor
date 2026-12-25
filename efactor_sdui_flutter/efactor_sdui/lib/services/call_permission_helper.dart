@@ -135,10 +135,25 @@ class CallPermissionHelper {
   }
 
   /// Explicitly requests native activity to wake the screen and dismiss keyguard.
-  static Future<void> wakeAndUnlock() async {
+  /// [ringingHold] keeps the app allowed over the lock screen while a call rings.
+  static Future<void> wakeAndUnlock({Duration? ringingHold}) async {
     if (!_isAndroid) return;
     try {
-      await _channel.invokeMethod<bool>('wakeAndUnlock');
+      await _channel.invokeMethod<bool>(
+        'wakeAndUnlock',
+        ringingHold == null
+            ? null
+            : <String, dynamic>{'ringingHoldMs': ringingHold.inMilliseconds},
+      );
+    } catch (_) {}
+  }
+
+  /// Ringing ended without an answer: stop showing over the lock screen
+  /// (unless a call is active).
+  static Future<void> clearRingingLock() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('clearRingingLock');
     } catch (_) {}
   }
 

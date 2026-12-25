@@ -1,0 +1,3298 @@
+{
+ "_comment": "EF-001SOCKET_6A01 Page 2 controls (schema 2026-12-23 11:50 IST): Device Reset trailing trigger button and Resistor Calibration slider with two hidden (visible:false, renderable:false) ARRAY rows.",
+ "controls": [
+  {
+   "id": "2:Device Reset:command-1-trigger",
+   "parameterKey": "2_device_reset_command_1_trigger",
+   "parameter": "Device Reset",
+   "parameterName": "Device Reset",
+   "telemetryKey": "Device Reset",
+   "pageNo": "2",
+   "pageName": "Page10.Operation",
+   "pageId": "page_2",
+   "sequence": 9,
+   "componentType": "elevatedButton",
+   "controlType": "elevatedButton",
+   "catalogComponentType": "trigger",
+   "componentTypeSource": "api",
+   "valueType": "trigger",
+   "renderAs": "ParameterCard",
+   "variant": "elevatedButton",
+   "flutterWidget": "ElevatedButton",
+   "binding": "device.parameters.2_device_reset_command_1_trigger",
+   "initialValue": null,
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": false,
+   "loadingText": null,
+   "component": {
+    "type": "elevatedButton",
+    "catalogComponentType": "trigger",
+    "renderMode": "dynamic",
+    "flutterWidget": "ElevatedButton",
+    "binding": "device.parameters.2_device_reset_command_1_trigger",
+    "widgetTree": {
+     "type": "ParameterCard",
+     "properties": {
+      "binding": "device.parameters.2_device_reset_command_1_trigger",
+      "props": {
+       "label": "",
+       "title": "",
+       "showTitle": false,
+       "hideLabel": true,
+       "value": "0",
+       "icon": "cpu",
+       "variant": "elevatedButton",
+       "catalogComponentType": "trigger",
+       "layout": "row",
+       "cardStyle": {
+        "backgroundColor": "#00000000",
+        "borderColor": "#00000000",
+        "borderWidth": 0,
+        "borderRadius": 0,
+        "padding": {
+         "top": 8,
+         "right": 4,
+         "bottom": 8,
+         "left": 4
+        },
+        "minHeight": 44,
+        "gap": 10,
+        "alignItems": "center",
+        "mainAxisAlignment": "spaceBetween",
+        "justifyContent": "space-between",
+        "crossAxisAlignment": "center",
+        "accessoryAlign": "end",
+        "accessoryPlacement": "trailing",
+        "layout": {
+         "type": "grid",
+         "columns": [
+          "auto",
+          "1fr",
+          "auto"
+         ],
+         "mainAxisAlignment": "spaceBetween",
+         "justifyContent": "space-between",
+         "alignItems": "center",
+         "crossAxisAlignment": "center",
+         "gap": 10,
+         "width": "expanded",
+         "accessoryAlign": "end",
+         "accessoryPlacement": "trailing",
+         "slots": {
+          "icon": {
+           "flex": 0,
+           "align": "start"
+          },
+          "content": {
+           "flex": 1,
+           "expand": true,
+           "width": "expanded"
+          },
+          "accessory": {
+           "flex": 0,
+           "align": "end"
+          }
+         }
+        },
+        "leftAccent": {
+         "visible": false,
+         "width": 3,
+         "insetVertical": 14,
+         "colorStart": "#64748B",
+         "colorEnd": "#60A5FA"
+        },
+        "iconBubble": {
+         "size": 42,
+         "width": 42,
+         "height": 42,
+         "shape": "circle",
+         "iconSize": 22,
+         "backgroundColor": "#242563EB",
+         "innerBorder": {
+          "width": 1,
+          "color": "#2E2563EB"
+         },
+         "iconColor": "#60A5FA"
+        },
+        "fieldLabel": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 10,
+         "fontWeight": 600,
+         "letterSpacing": 0.08,
+         "lineHeight": 1.15,
+         "marginBottom": 4,
+         "color": "#94A3B8",
+         "uppercase": true,
+         "textAlign": "left"
+        },
+        "fieldValue": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 15,
+         "fontWeight": 600,
+         "letterSpacing": -0.015,
+         "lineHeight": 1.35,
+         "color": "#F8FAFC",
+         "textAlign": "left",
+         "overflow": "ellipsis",
+         "maxLines": 1
+        }
+       },
+       "metaIcon": "gauge",
+       "metaValue": "9",
+       "metaChip": {
+        "label": "",
+        "text": "",
+        "title": "",
+        "value": "9"
+       },
+       "styleRef": "designSystem.componentStyles.parameterCard"
+      },
+      "events": [
+       {
+        "event": "onTap",
+        "action": {
+         "type": "send",
+         "binding": "device.parameters.2_device_reset_command_1_trigger"
+        }
+       }
+      ],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     },
+     "children": [
+      {
+       "type": "ElevatedButton",
+       "properties": {
+        "binding": "device.parameters.2_device_reset_command_1_trigger",
+        "props": {
+         "labelBinding": "device.parameters.2_device_reset_command_1_trigger",
+         "backgroundColor": "#60A5FA",
+         "textColor": "#FFFFFF",
+         "useLiveBinding": true
+        },
+        "events": [
+         {
+          "event": "onTap",
+          "action": {
+           "type": "send",
+           "binding": "device.parameters.2_device_reset_command_1_trigger"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "style": {
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC",
+      "valueColor": "#F8FAFC"
+     }
+    },
+    "initialValue": null,
+    "displayValue": "",
+    "props": {
+     "showGroupCount": false,
+     "hideGroupCount": true,
+     "label": "COMMAND",
+     "title": "",
+     "showTitle": false,
+     "hideLabel": true,
+     "readOnly": false,
+     "enabled": true,
+     "interactive": true,
+     "textColor": "#F8FAFC",
+     "valueColor": "#F8FAFC",
+     "options": [
+      {
+       "label": "0",
+       "value": "F0"
+      },
+      {
+       "label": "1",
+       "value": "F0"
+      }
+     ],
+     "valueLoading": false,
+     "loading": false
+    },
+    "events": [
+     {
+      "event": "onTap",
+      "action": {
+       "type": "send",
+       "binding": "device.parameters.2_device_reset_command_1_trigger"
+      }
+     }
+    ],
+    "valueType": "trigger",
+    "readOnly": false,
+    "interactive": true,
+    "options": [
+     {
+      "label": "0",
+      "value": "F0"
+     },
+     {
+      "label": "1",
+      "value": "F0"
+     }
+    ],
+    "valueLoading": false
+   },
+   "componentLabel": "Trigger",
+   "icon": "cpu",
+   "metaIcon": "gauge",
+   "label": "COMMAND",
+   "value": "",
+   "visible": true,
+   "events": [
+    {
+     "event": "onTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_device_reset_command_1_trigger"
+     }
+    }
+   ],
+   "action": "update_2_Device_Reset_command_1_trigger",
+   "rightAccessory": {
+    "type": "elevatedButton",
+    "label": "0",
+    "backgroundColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "options": [
+    {
+     "label": "0",
+     "value": "F0"
+    },
+    {
+     "label": "1",
+     "value": "F0"
+    }
+   ],
+   "constraints": {
+    "minimum": 240,
+    "maximum": 240,
+    "step": null
+   },
+   "protocolMeta": {
+    "command_id": "A2",
+    "function_code": "",
+    "action_id": "",
+    "ui_type": "Trigger",
+    "ui_type_source": "command",
+    "access": "Read/Write",
+    "field_description": "Device Reset",
+    "field_name": null,
+    "field_index": 1,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [
+     "0",
+     "1"
+    ],
+    "item_values": [
+     "F0",
+     "F0"
+    ],
+    "sno_asperui": [
+     "[]",
+     "[]",
+     "[]"
+    ],
+    "minimum": "240",
+    "maximum": "240",
+    "step": null,
+    "default": "0",
+    "frame": {
+     "name": "Device Reset",
+     "multiple_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "false",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "CommandId",
+       "value": "A2",
+       "Field_description": "CommandId",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "A2"
+      },
+      {
+       "default_name": "Device Reset",
+       "value": "F0",
+       "asperui_value": "0",
+       "Field_description": "Data",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 2,
+       "ui_type": "Trigger",
+       "local_control": "enable",
+       "ui_ids": 22,
+       "asperui": [
+        "0",
+        "1"
+       ],
+       "sno_asperui": [
+        "00",
+        "01"
+       ],
+       "asperui_values": [
+        "F0",
+        "F0"
+       ],
+       "ui_description": "Read/Write",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "240",
+        "max": "240"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "value": "0A",
+       "Field_description": "Terminator",
+       "no_of_bytes": 1,
+       "byte_start_position": 3,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "0A"
+      }
+     ],
+     "response": [],
+     "error": [],
+     "commandId": "A2"
+    },
+    "commandId": "A2",
+    "ui_components": [
+     {
+      "ui_type": "Trigger"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Device Reset",
+    "multiple_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "false",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "value": "A2",
+      "Field_description": "CommandId",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "A2"
+     },
+     {
+      "default_name": "Device Reset",
+      "value": "F0",
+      "asperui_value": "0",
+      "Field_description": "Data",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "Trigger",
+      "local_control": "enable",
+      "ui_ids": 22,
+      "asperui": [
+       "0",
+       "1"
+      ],
+      "sno_asperui": [
+       "00",
+       "01"
+      ],
+      "asperui_values": [
+       "F0",
+       "F0"
+      ],
+      "ui_description": "Read/Write",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "240",
+       "max": "240"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "value": "0A",
+      "Field_description": "Terminator",
+      "no_of_bytes": 1,
+      "byte_start_position": 3,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "0A"
+     }
+    ],
+    "response": [],
+    "error": [],
+    "commandId": "A2"
+   },
+   "override": {
+    "title": null,
+    "value": "0",
+    "hidden": false,
+    "componentType": "trigger",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "valueColor": "#F8FAFC",
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": false,
+   "writable": true,
+   "interactive": true,
+   "groupParameter": "Device Reset",
+   "uiCount": 1,
+   "relatedUiCount": 1,
+   "showGroupCount": false,
+   "props": {
+    "showGroupCount": false,
+    "hideGroupCount": true,
+    "readOnly": false,
+    "enabled": true,
+    "interactive": true,
+    "options": [
+     {
+      "label": "0",
+      "value": "F0"
+     },
+     {
+      "label": "1",
+      "value": "F0"
+     }
+    ]
+   },
+   "flutterBinding": "state.parameters.2_device_reset_command_1_trigger.value",
+   "fieldLabel": "",
+   "apiComponentIndex": 0,
+   "apiComponentKey": "command-1-trigger",
+   "renderable": true,
+   "access": "Read/Write",
+   "enabled": true,
+   "name": "Device Reset",
+   "type": "trigger",
+   "commands": [
+    {
+     "default_name": "CommandId",
+     "value": "A2",
+     "Field_description": "CommandId",
+     "no_of_bytes": 1,
+     "byte_start_position": 1,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "A2"
+    },
+    {
+     "default_name": "Device Reset",
+     "value": "F0",
+     "asperui_value": "0",
+     "Field_description": "Data",
+     "type": "Fixed Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 1,
+     "byte_start_position": 2,
+     "ui_type": "Trigger",
+     "local_control": "enable",
+     "ui_ids": 22,
+     "asperui": [
+      "0",
+      "1"
+     ],
+     "sno_asperui": [
+      "00",
+      "01"
+     ],
+     "asperui_values": [
+      "F0",
+      "F0"
+     ],
+     "ui_description": "Read/Write",
+     "slider_step_value": "",
+     "display_value": {
+      "min": "240",
+      "max": "240"
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    },
+    {
+     "default_name": "Terminator",
+     "value": "0A",
+     "Field_description": "Terminator",
+     "no_of_bytes": 1,
+     "byte_start_position": 3,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "0A"
+    }
+   ],
+   "writeReady": true,
+   "deviceWriteSupported": true,
+   "preferredTransport": "device",
+   "missingFrameValues": [],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.2_device_reset_command_1_trigger",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": true,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  },
+  {
+   "id": "2:resistor_calibration:command-2-slider",
+   "parameterKey": "2_resistor_calibration_command_2_slider",
+   "parameter": "Resistor Calibration",
+   "parameterName": "Resistor Calibration",
+   "telemetryKey": "Resistor Calibration",
+   "pageNo": "2",
+   "pageName": "Page10.Operation",
+   "pageId": "page_2",
+   "sequence": 13,
+   "componentType": "slider",
+   "controlType": "slider",
+   "catalogComponentType": "slider",
+   "componentTypeSource": "api",
+   "valueType": "number",
+   "renderAs": "ParameterCard",
+   "variant": "slider",
+   "flutterWidget": "Slider",
+   "binding": "device.parameters.2_resistor_calibration_command_2_slider",
+   "initialValue": 0,
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": false,
+   "loadingText": null,
+   "component": {
+    "type": "slider",
+    "catalogComponentType": "slider",
+    "renderMode": "dynamic",
+    "flutterWidget": "Slider",
+    "binding": "device.parameters.2_resistor_calibration_command_2_slider",
+    "widgetTree": {
+     "type": "ParameterCard",
+     "properties": {
+      "binding": "device.parameters.2_resistor_calibration_command_2_slider",
+      "props": {
+       "label": "Resistor Calibration",
+       "title": "Resistor Calibration",
+       "showTitle": true,
+       "hideLabel": false,
+       "value": 0,
+       "icon": "settings",
+       "variant": "slider",
+       "catalogComponentType": null,
+       "layout": "stacked",
+       "cardStyle": {
+        "backgroundColor": "#00000000",
+        "borderColor": "#00000000",
+        "borderWidth": 0,
+        "borderRadius": 0,
+        "padding": {
+         "top": 8,
+         "right": 4,
+         "bottom": 8,
+         "left": 4
+        },
+        "minHeight": 44,
+        "gap": 10,
+        "alignItems": "center",
+        "mainAxisAlignment": "spaceBetween",
+        "justifyContent": "space-between",
+        "crossAxisAlignment": "center",
+        "accessoryAlign": "end",
+        "accessoryPlacement": "trailing",
+        "layout": {
+         "type": "grid",
+         "columns": [
+          "auto",
+          "1fr",
+          "auto"
+         ],
+         "mainAxisAlignment": "spaceBetween",
+         "justifyContent": "space-between",
+         "alignItems": "center",
+         "crossAxisAlignment": "center",
+         "gap": 10,
+         "width": "expanded",
+         "accessoryAlign": "end",
+         "accessoryPlacement": "trailing",
+         "slots": {
+          "icon": {
+           "flex": 0,
+           "align": "start"
+          },
+          "content": {
+           "flex": 1,
+           "expand": true,
+           "width": "expanded"
+          },
+          "accessory": {
+           "flex": 0,
+           "align": "end"
+          }
+         }
+        },
+        "leftAccent": {
+         "visible": false,
+         "width": 3,
+         "insetVertical": 14,
+         "colorStart": "#64748B",
+         "colorEnd": "#60A5FA"
+        },
+        "iconBubble": {
+         "size": 42,
+         "width": 42,
+         "height": 42,
+         "shape": "circle",
+         "iconSize": 22,
+         "backgroundColor": "#242563EB",
+         "innerBorder": {
+          "width": 1,
+          "color": "#2E2563EB"
+         },
+         "iconColor": "#60A5FA"
+        },
+        "fieldLabel": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 10,
+         "fontWeight": 600,
+         "letterSpacing": 0.08,
+         "lineHeight": 1.15,
+         "marginBottom": 4,
+         "color": "#94A3B8",
+         "uppercase": true,
+         "textAlign": "left"
+        },
+        "fieldValue": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 15,
+         "fontWeight": 600,
+         "letterSpacing": -0.015,
+         "lineHeight": 1.35,
+         "color": "#F8FAFC",
+         "textAlign": "left",
+         "overflow": "ellipsis",
+         "maxLines": 1
+        }
+       },
+       "metaIcon": "gauge",
+       "metaValue": "13",
+       "metaChip": {
+        "label": "Resistor Calibration",
+        "text": "Resistor Calibration",
+        "title": "Resistor Calibration",
+        "value": "13"
+       },
+       "rangeFontWeight": 600,
+       "currentValueFontWeight": 600,
+       "showTickMarks": false,
+       "kickerFontSize": 10,
+       "kickerFontWeight": 800,
+       "styleRef": "designSystem.componentStyles.parameterCard"
+      },
+      "events": [
+       {
+        "event": "onChanged",
+        "action": {
+         "type": "update",
+         "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+        }
+       },
+       {
+        "event": "onChangeEnd",
+        "action": {
+         "type": "send",
+         "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+        }
+       },
+       {
+        "event": "onValueCommitted",
+        "action": {
+         "type": "send",
+         "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+        }
+       }
+      ],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     },
+     "children": [
+      {
+       "type": "metaChip",
+       "properties": {
+        "binding": "device.parameters.2_resistor_calibration_command_2_slider",
+        "props": {
+         "icon": "gauge",
+         "value": 0,
+         "label": "Resistor Calibration",
+         "text": "Resistor Calibration",
+         "title": "Resistor Calibration",
+         "backgroundColor": "#1F2563EB",
+         "textColor": "#60A5FA",
+         "iconColor": "#60A5FA",
+         "readOnly": true
+        },
+        "events": []
+       }
+      },
+      {
+       "type": "schemaSlider",
+       "properties": {
+        "binding": "device.parameters.2_resistor_calibration_command_2_slider",
+        "props": {
+         "min": 0,
+         "max": 5000,
+         "step": 1,
+         "useLiveBinding": true,
+         "showMinMaxLabels": true,
+         "activeColor": "#60A5FA",
+         "inactiveColor": "#E2E8F0",
+         "activeTrackColor": "#60A5FA",
+         "inactiveTrackColor": "#E2E8F0",
+         "thumbColor": "#60A5FA",
+         "trackGradient": "linear-gradient(90deg,#60A5FA 0%,#60A5FA var(--range-progress), #E2E8F0 var(--range-progress), #E2E8F0 100%)",
+         "variant": "default",
+         "visual": {
+          "variant": "default",
+          "componentType": "slider",
+          "label": null,
+          "icon": "gauge",
+          "valueSuffix": "",
+          "minLabel": "Min 0",
+          "maxLabel": "Max 5000",
+          "currentValue": 4006,
+          "currentValueText": "4006",
+          "rangeFontSize": 10,
+          "rangeFontWeight": 600,
+          "currentValueFontSize": 13,
+          "currentValueFontWeight": 600,
+          "kickerFontSize": 10,
+          "kickerFontWeight": 800,
+          "showTickMarks": false,
+          "trackHeight": 8,
+          "thumbSize": 22,
+          "thumbBorderColor": "#FFFFFF",
+          "thumbBorderWidth": 3,
+          "background": "linear-gradient(180deg, rgba(248,250,252,.95), rgba(241,245,249,.88))",
+          "trackGradient": "linear-gradient(90deg,#60A5FA 0%,#60A5FA var(--range-progress), #E2E8F0 var(--range-progress), #E2E8F0 100%)",
+          "activeTrackColor": "#60A5FA",
+          "inactiveTrackColor": "#E2E8F0",
+          "thumbColor": "#60A5FA"
+         },
+         "trackMode": "fill",
+         "thumbFromHue": false,
+         "valueSuffix": null,
+         "kicker": null,
+         "container": {
+          "visible": true,
+          "backgroundColor": "#F8FAFC",
+          "borderColor": "#00000000",
+          "borderWidth": 0,
+          "borderRadius": 16,
+          "padding": 14
+         },
+         "trackHeight": 8,
+         "thumbRadius": 9,
+         "thumbBorderColor": "#FFFFFF",
+         "thumbBorderWidth": 2,
+         "labelColor": "#94A3B8",
+         "valueColor": "#60A5FA",
+         "rangeFontSize": 10,
+         "rangeFontWeight": 600,
+         "currentValueFontSize": 13,
+         "currentValueFontWeight": 600,
+         "kickerFontSize": 10,
+         "kickerFontWeight": 800,
+         "showTickMarks": false,
+         "minimum": 0,
+         "maximum": 5000,
+         "value": 0
+        },
+        "events": [
+         {
+          "event": "onChanged",
+          "action": {
+           "type": "update",
+           "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+          }
+         },
+         {
+          "event": "onChangeEnd",
+          "action": {
+           "type": "send",
+           "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+          }
+         },
+         {
+          "event": "onValueCommitted",
+          "action": {
+           "type": "send",
+           "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "style": {
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC",
+      "valueColor": "#F8FAFC"
+     }
+    },
+    "initialValue": 0,
+    "displayValue": "0",
+    "props": {
+     "variant": "default",
+     "kicker": null,
+     "valueSuffix": null,
+     "min": 0,
+     "max": 5000,
+     "step": 1,
+     "activeColor": "#60A5FA",
+     "inactiveColor": "#475569",
+     "minimum": 0,
+     "maximum": 5000,
+     "showGroupCount": true,
+     "hideGroupCount": false,
+     "rangeFontWeight": 600,
+     "currentValueFontWeight": 600,
+     "showTickMarks": false,
+     "kickerFontSize": 10,
+     "kickerFontWeight": 800,
+     "readOnly": false,
+     "enabled": true,
+     "interactive": true,
+     "label": "Resistor Calibration",
+     "title": "Resistor Calibration",
+     "showTitle": true,
+     "hideLabel": false,
+     "container": {
+      "visible": true,
+      "backgroundColor": "transparent",
+      "borderColor": "transparent",
+      "borderWidth": 0,
+      "borderRadius": 16,
+      "padding": 14
+     },
+     "inactiveTrackColor": "#475569",
+     "textColor": "#F8FAFC",
+     "valueColor": "#F8FAFC",
+     "valueLoading": false,
+     "loading": false,
+     "value": 0
+    },
+    "events": [
+     {
+      "event": "onChanged",
+      "action": {
+       "type": "update",
+       "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+      }
+     },
+     {
+      "event": "onChangeEnd",
+      "action": {
+       "type": "send",
+       "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+      }
+     },
+     {
+      "event": "onValueCommitted",
+      "action": {
+       "type": "send",
+       "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+      }
+     }
+    ],
+    "valueType": "number",
+    "readOnly": false,
+    "interactive": true,
+    "valueLoading": false
+   },
+   "componentLabel": "Slider",
+   "icon": "settings",
+   "metaIcon": "gauge",
+   "label": "Resistor Calibration",
+   "value": 0,
+   "visible": true,
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+     }
+    },
+    {
+     "event": "onValueCommitted",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.2_resistor_calibration_command_2_slider"
+     }
+    }
+   ],
+   "action": "update_2_resistor_calibration_command_2_slider",
+   "rightAccessory": {
+    "type": "sliderRange",
+    "icon": "gauge",
+    "value": 0,
+    "min": 0,
+    "max": 5000,
+    "step": 1,
+    "backgroundColor": "#10B981",
+    "textColor": "#60A5FA",
+    "activeColor": "#60A5FA",
+    "inactiveColor": "#E2E8F0",
+    "trackColor": "#60A5FA",
+    "activeTrackColor": "#60A5FA",
+    "inactiveTrackColor": "#E2E8F0",
+    "activeThumbColor": "#60A5FA",
+    "trackGradient": "linear-gradient(90deg,#60A5FA 0%,#60A5FA var(--range-progress), #E2E8F0 var(--range-progress), #E2E8F0 100%)",
+    "visual": {
+     "variant": "default",
+     "componentType": "slider",
+     "label": null,
+     "icon": "gauge",
+     "valueSuffix": "",
+     "minLabel": "Min 0",
+     "maxLabel": "Max 5000",
+     "currentValue": 4006,
+     "currentValueText": "4006",
+     "rangeFontSize": 10,
+     "rangeFontWeight": 600,
+     "currentValueFontSize": 13,
+     "currentValueFontWeight": 600,
+     "kickerFontSize": 10,
+     "kickerFontWeight": 800,
+     "showTickMarks": false,
+     "trackHeight": 8,
+     "thumbSize": 22,
+     "thumbBorderColor": "#FFFFFF",
+     "thumbBorderWidth": 3,
+     "background": "linear-gradient(180deg, rgba(248,250,252,.95), rgba(241,245,249,.88))",
+     "trackGradient": "linear-gradient(90deg,#60A5FA 0%,#60A5FA var(--range-progress), #E2E8F0 var(--range-progress), #E2E8F0 100%)",
+     "activeTrackColor": "#60A5FA",
+     "inactiveTrackColor": "#E2E8F0",
+     "thumbColor": "#60A5FA"
+    },
+    "minimum": 0,
+    "maximum": 5000,
+    "align": "end",
+    "placement": "trailing"
+   },
+   "options": [],
+   "constraints": {
+    "minimum": 0,
+    "maximum": 5000,
+    "step": 1,
+    "unit": null
+   },
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "CA",
+    "action_id": "",
+    "ui_type": "Slider",
+    "ui_type_source": "command",
+    "access": "Read/Write",
+    "field_description": "Resistor Calibration",
+    "field_name": null,
+    "field_index": 2,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [
+     "[]",
+     "[]",
+     "[]",
+     "[]"
+    ],
+    "item_values": [
+     "[]",
+     "[]",
+     "[]",
+     "[]"
+    ],
+    "sno_asperui": [
+     "[]",
+     "[]",
+     "[]",
+     "[]"
+    ],
+    "minimum": "0000",
+    "maximum": "5000",
+    "step": 1,
+    "default": "Resistor Calibration",
+    "frame": {
+     "name": "Resistor Calibration",
+     "multiple_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "false",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "CommandId",
+       "value": "A1",
+       "Field_description": "CommandId",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "A1"
+      },
+      {
+       "default_name": "Function Code",
+       "value": "CA",
+       "Field_description": "Function Code",
+       "no_of_bytes": 1,
+       "byte_start_position": 2,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "CA"
+      },
+      {
+       "default_name": "Resistor Calibration",
+       "value": "0000",
+       "asperui_value": 0,
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 2,
+       "byte_start_position": 3,
+       "ui_type": "Slider",
+       "local_control": "enable",
+       "ui_ids": 26,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read/Write",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "0000",
+        "max": "5000"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "value": "0A",
+       "Field_description": "Terminator",
+       "no_of_bytes": 1,
+       "byte_start_position": 5,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "0A"
+      }
+     ],
+     "response": [
+      {
+       "default_name": "Array",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Array",
+       "data_type": "Array",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "Array",
+       "local_control": "enable",
+       "ui_ids": 27,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Array",
+       "slider_step_value": "Array",
+       "display_value": {
+        "min": "Array",
+        "max": "Array"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ],
+     "error": [
+      {
+       "default_name": "Array",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Array",
+       "data_type": "Array",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "Array",
+       "local_control": "enable",
+       "ui_ids": 28,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Array",
+       "slider_step_value": "Array",
+       "display_value": {
+        "min": "Array",
+        "max": "Array"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ],
+     "commandId": "A1"
+    },
+    "commandId": "A1",
+    "ui_components": [
+     {
+      "ui_type": "Slider"
+     },
+     {
+      "ui_type": "Array"
+     },
+     {
+      "ui_type": "Array"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Resistor Calibration",
+    "multiple_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "false",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "value": "A1",
+      "Field_description": "CommandId",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "A1"
+     },
+     {
+      "default_name": "Function Code",
+      "value": "CA",
+      "Field_description": "Function Code",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "CA"
+     },
+     {
+      "default_name": "Resistor Calibration",
+      "value": "0000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 3,
+      "ui_type": "Slider",
+      "local_control": "enable",
+      "ui_ids": 26,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read/Write",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "0000",
+       "max": "5000"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "value": "0A",
+      "Field_description": "Terminator",
+      "no_of_bytes": 1,
+      "byte_start_position": 5,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "0A"
+     }
+    ],
+    "response": [
+     {
+      "default_name": "Array",
+      "value": "00",
+      "asperui_value": "",
+      "Field_description": "Data",
+      "type": "Array",
+      "data_type": "Array",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "Array",
+      "local_control": "enable",
+      "ui_ids": 27,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Array",
+      "slider_step_value": "Array",
+      "display_value": {
+       "min": "Array",
+       "max": "Array"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ],
+    "error": [
+     {
+      "default_name": "Array",
+      "value": "00",
+      "asperui_value": "",
+      "Field_description": "Data",
+      "type": "Array",
+      "data_type": "Array",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "Array",
+      "local_control": "enable",
+      "ui_ids": 28,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Array",
+      "slider_step_value": "Array",
+      "display_value": {
+       "min": "Array",
+       "max": "Array"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ],
+    "commandId": "A1"
+   },
+   "override": {
+    "title": null,
+    "value": "4006",
+    "hidden": false,
+    "componentType": "slider",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "valueColor": "#F8FAFC",
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": false,
+   "writable": true,
+   "interactive": true,
+   "groupParameter": "Resistor Calibration",
+   "uiCount": 3,
+   "relatedUiCount": 3,
+   "showGroupCount": true,
+   "props": {
+    "rangeFontWeight": 600,
+    "currentValueFontWeight": 600,
+    "showTickMarks": false,
+    "kickerFontSize": 10,
+    "kickerFontWeight": 800,
+    "variant": "default",
+    "kicker": null,
+    "valueSuffix": null,
+    "min": 0,
+    "max": 5000,
+    "step": 1,
+    "activeColor": "#60A5FA",
+    "inactiveColor": "#D9DEEB",
+    "minimum": 0,
+    "maximum": 5000,
+    "showGroupCount": true,
+    "hideGroupCount": false,
+    "readOnly": false,
+    "enabled": true,
+    "interactive": true
+   },
+   "flutterBinding": "state.parameters.2_resistor_calibration_command_2_slider.value",
+   "apiComponentIndex": 0,
+   "apiComponentKey": "command-2-slider",
+   "renderable": true,
+   "access": "Read/Write",
+   "fieldLabel": "Resistor Calibration",
+   "enabled": true,
+   "name": "Resistor Calibration",
+   "type": "slider",
+   "commands": [
+    {
+     "default_name": "CommandId",
+     "value": "A1",
+     "Field_description": "CommandId",
+     "no_of_bytes": 1,
+     "byte_start_position": 1,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "A1"
+    },
+    {
+     "default_name": "Function Code",
+     "value": "CA",
+     "Field_description": "Function Code",
+     "no_of_bytes": 1,
+     "byte_start_position": 2,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "CA"
+    },
+    {
+     "default_name": "Resistor Calibration",
+     "value": "0000",
+     "asperui_value": 0,
+     "Field_description": "Data",
+     "type": "Range Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 2,
+     "byte_start_position": 3,
+     "ui_type": "Slider",
+     "local_control": "enable",
+     "ui_ids": 26,
+     "asperui": null,
+     "sno_asperui": null,
+     "asperui_values": null,
+     "ui_description": "Read/Write",
+     "slider_step_value": "",
+     "display_value": {
+      "min": "0000",
+      "max": "5000"
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    },
+    {
+     "default_name": "Terminator",
+     "value": "0A",
+     "Field_description": "Terminator",
+     "no_of_bytes": 1,
+     "byte_start_position": 5,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "0A"
+    }
+   ],
+   "writeReady": true,
+   "deviceWriteSupported": true,
+   "preferredTransport": "device",
+   "missingFrameValues": [],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.2_resistor_calibration_command_2_slider",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": true,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  },
+  {
+   "id": "2:resistor_calibration:response-0-array",
+   "parameterKey": "2_resistor_calibration_response_0_array",
+   "parameter": "Resistor Calibration",
+   "parameterName": "Resistor Calibration",
+   "telemetryKey": "Resistor Calibration",
+   "pageNo": "2",
+   "pageName": "Page10.Operation",
+   "pageId": "page_2",
+   "sequence": 13,
+   "componentType": "auto",
+   "controlType": "auto",
+   "catalogComponentType": null,
+   "componentTypeSource": "api",
+   "valueType": "string",
+   "renderAs": "ParameterCard",
+   "variant": "status",
+   "flutterWidget": "ListTile",
+   "binding": "device.parameters.2_resistor_calibration_response_0_array",
+   "initialValue": null,
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": true,
+   "loadingText": "Loading...",
+   "component": {
+    "type": "auto",
+    "catalogComponentType": null,
+    "renderMode": "dynamic",
+    "flutterWidget": "ListTile",
+    "binding": "device.parameters.2_resistor_calibration_response_0_array",
+    "widgetTree": {
+     "type": "ParameterCard",
+     "properties": {
+      "binding": "device.parameters.2_resistor_calibration_response_0_array",
+      "props": {
+       "label": "Array",
+       "title": "Array",
+       "showTitle": true,
+       "hideLabel": false,
+       "value": "00",
+       "icon": "gauge",
+       "variant": "auto",
+       "catalogComponentType": null,
+       "layout": "row",
+       "cardStyle": {
+        "backgroundColor": "#00000000",
+        "borderColor": "#00000000",
+        "borderWidth": 0,
+        "borderRadius": 0,
+        "padding": {
+         "top": 8,
+         "right": 4,
+         "bottom": 8,
+         "left": 4
+        },
+        "minHeight": 44,
+        "gap": 10,
+        "alignItems": "center",
+        "mainAxisAlignment": "spaceBetween",
+        "justifyContent": "space-between",
+        "crossAxisAlignment": "center",
+        "accessoryAlign": "end",
+        "accessoryPlacement": "trailing",
+        "layout": {
+         "type": "grid",
+         "columns": [
+          "auto",
+          "1fr",
+          "auto"
+         ],
+         "mainAxisAlignment": "spaceBetween",
+         "justifyContent": "space-between",
+         "alignItems": "center",
+         "crossAxisAlignment": "center",
+         "gap": 10,
+         "width": "expanded",
+         "accessoryAlign": "end",
+         "accessoryPlacement": "trailing",
+         "slots": {
+          "icon": {
+           "flex": 0,
+           "align": "start"
+          },
+          "content": {
+           "flex": 1,
+           "expand": true,
+           "width": "expanded"
+          },
+          "accessory": {
+           "flex": 0,
+           "align": "end"
+          }
+         }
+        },
+        "leftAccent": {
+         "visible": false,
+         "width": 3,
+         "insetVertical": 14,
+         "colorStart": "#64748B",
+         "colorEnd": "#60A5FA"
+        },
+        "iconBubble": {
+         "size": 42,
+         "width": 42,
+         "height": 42,
+         "shape": "circle",
+         "iconSize": 22,
+         "backgroundColor": "#242563EB",
+         "innerBorder": {
+          "width": 1,
+          "color": "#2E2563EB"
+         },
+         "iconColor": "#60A5FA"
+        },
+        "fieldLabel": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 10,
+         "fontWeight": 600,
+         "letterSpacing": 0.08,
+         "lineHeight": 1.15,
+         "marginBottom": 4,
+         "color": "#94A3B8",
+         "uppercase": true,
+         "textAlign": "left"
+        },
+        "fieldValue": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 15,
+         "fontWeight": 600,
+         "letterSpacing": -0.015,
+         "lineHeight": 1.35,
+         "color": "#F8FAFC",
+         "textAlign": "left",
+         "overflow": "ellipsis",
+         "maxLines": 1
+        }
+       },
+       "metaIcon": "gauge",
+       "metaValue": "13",
+       "metaChip": {
+        "label": "Array",
+        "text": "Array",
+        "title": "Array",
+        "value": "13"
+       },
+       "styleRef": "designSystem.componentStyles.parameterCard"
+      },
+      "events": [],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     },
+     "children": [
+      {
+       "type": "Text",
+       "properties": {
+        "binding": "device.parameters.2_resistor_calibration_response_0_array",
+        "props": {
+         "readOnly": true,
+         "textTemplate": "{value}",
+         "valueTemplate": "{value}",
+         "useLiveBinding": true
+        }
+       }
+      }
+     ],
+     "style": {
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC",
+      "valueColor": "#F8FAFC"
+     }
+    },
+    "initialValue": null,
+    "displayValue": "",
+    "events": [],
+    "readOnly": true,
+    "interactive": false,
+    "props": {
+     "readOnly": true,
+     "enabled": true,
+     "interactive": false,
+     "disabledOpacity": 1,
+     "textColor": "#F8FAFC",
+     "valueColor": "#F8FAFC",
+     "disabledTextColor": "#F8FAFC",
+     "readOnlyTextColor": "#F8FAFC",
+     "showGroupCount": true,
+     "hideGroupCount": false,
+     "label": "Array",
+     "title": "Array",
+     "showTitle": true,
+     "hideLabel": false,
+     "valueLoading": true,
+     "loading": true,
+     "loadingText": "Loading...",
+     "placeholder": "Loading..."
+    },
+    "style": {
+     "color": "#F8FAFC",
+     "textColor": "#F8FAFC",
+     "disabled": {
+      "opacity": 1,
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC"
+     }
+    },
+    "valueLoading": true
+   },
+   "componentLabel": "Auto",
+   "icon": "settings",
+   "metaIcon": "gauge",
+   "label": "Array",
+   "value": "",
+   "visible": false,
+   "events": [],
+   "rightAccessory": null,
+   "options": [],
+   "constraints": {
+    "minimum": null,
+    "maximum": null,
+    "step": null
+   },
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "CA",
+    "action_id": "",
+    "ui_type": "Array",
+    "ui_type_source": "response",
+    "access": "Array",
+    "field_description": "Array",
+    "field_name": null,
+    "field_index": 0,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [],
+    "item_values": [],
+    "sno_asperui": [],
+    "minimum": "Array",
+    "maximum": "Array",
+    "step": "Array",
+    "default": "Resistor Calibration",
+    "frame": {
+     "name": "Resistor Calibration",
+     "multiple_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "false",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "CommandId",
+       "value": "A1",
+       "Field_description": "CommandId",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "A1"
+      },
+      {
+       "default_name": "Function Code",
+       "value": "CA",
+       "Field_description": "Function Code",
+       "no_of_bytes": 1,
+       "byte_start_position": 2,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "CA"
+      },
+      {
+       "default_name": "Resistor Calibration",
+       "value": "0000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 2,
+       "byte_start_position": 3,
+       "ui_type": "Slider",
+       "local_control": "enable",
+       "ui_ids": 32,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read/Write",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "0000",
+        "max": "5000"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "value": "0A",
+       "Field_description": "Terminator",
+       "no_of_bytes": 1,
+       "byte_start_position": 5,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "0A"
+      }
+     ],
+     "response": [
+      {
+       "default_name": "Array",
+       "value": "00",
+       "asperui_value": "00",
+       "Field_description": "Data",
+       "type": "Array",
+       "data_type": "Array",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "Array",
+       "local_control": "enable",
+       "ui_ids": 33,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Array",
+       "slider_step_value": "Array",
+       "display_value": {
+        "min": "Array",
+        "max": "Array"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ],
+     "error": [
+      {
+       "default_name": "Array",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Array",
+       "data_type": "Array",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "Array",
+       "local_control": "enable",
+       "ui_ids": 34,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Array",
+       "slider_step_value": "Array",
+       "display_value": {
+        "min": "Array",
+        "max": "Array"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ],
+     "commandId": "A1"
+    },
+    "ui_components": [
+     {
+      "ui_type": "Slider"
+     },
+     {
+      "ui_type": "Array"
+     },
+     {
+      "ui_type": "Array"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Resistor Calibration",
+    "multiple_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "false",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "value": "A1",
+      "Field_description": "CommandId",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "A1"
+     },
+     {
+      "default_name": "Function Code",
+      "value": "CA",
+      "Field_description": "Function Code",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "CA"
+     },
+     {
+      "default_name": "Resistor Calibration",
+      "value": "0000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 3,
+      "ui_type": "Slider",
+      "local_control": "enable",
+      "ui_ids": 32,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read/Write",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "0000",
+       "max": "5000"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "value": "0A",
+      "Field_description": "Terminator",
+      "no_of_bytes": 1,
+      "byte_start_position": 5,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "0A"
+     }
+    ],
+    "response": [
+     {
+      "default_name": "Array",
+      "value": "00",
+      "asperui_value": "00",
+      "Field_description": "Data",
+      "type": "Array",
+      "data_type": "Array",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "Array",
+      "local_control": "enable",
+      "ui_ids": 33,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Array",
+      "slider_step_value": "Array",
+      "display_value": {
+       "min": "Array",
+       "max": "Array"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ],
+    "error": [
+     {
+      "default_name": "Array",
+      "value": "00",
+      "asperui_value": "",
+      "Field_description": "Data",
+      "type": "Array",
+      "data_type": "Array",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "Array",
+      "local_control": "enable",
+      "ui_ids": 34,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Array",
+      "slider_step_value": "Array",
+      "display_value": {
+       "min": "Array",
+       "max": "Array"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ],
+    "commandId": "A1"
+   },
+   "override": {
+    "title": null,
+    "value": "Loading…",
+    "hidden": false,
+    "componentType": "auto",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "valueColor": "#F8FAFC",
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": true,
+   "writable": false,
+   "interactive": false,
+   "groupParameter": "Resistor Calibration",
+   "uiCount": 3,
+   "relatedUiCount": 3,
+   "showGroupCount": true,
+   "renderable": false,
+   "parserOnly": true,
+   "props": {
+    "readOnly": true,
+    "enabled": false,
+    "interactive": false,
+    "disabledOpacity": 1,
+    "textColor": "#F8FAFC",
+    "valueColor": "#F8FAFC",
+    "disabledTextColor": "#F8FAFC",
+    "readOnlyTextColor": "#F8FAFC",
+    "showGroupCount": true,
+    "hideGroupCount": false
+   },
+   "flutterBinding": "state.parameters.2_resistor_calibration_response_0_array.value",
+   "apiComponentIndex": 1,
+   "apiComponentKey": "response-0-array",
+   "fieldLabel": "Array",
+   "enabled": false,
+   "name": "Resistor Calibration",
+   "type": "array",
+   "commands": [
+    {
+     "default_name": "CommandId",
+     "value": "A1",
+     "Field_description": "CommandId",
+     "no_of_bytes": 1,
+     "byte_start_position": 1,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "A1"
+    },
+    {
+     "default_name": "Function Code",
+     "value": "CA",
+     "Field_description": "Function Code",
+     "no_of_bytes": 1,
+     "byte_start_position": 2,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "CA"
+    },
+    {
+     "default_name": "Resistor Calibration",
+     "value": "0000",
+     "asperui_value": "",
+     "Field_description": "Data",
+     "type": "Range Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 2,
+     "byte_start_position": 3,
+     "ui_type": "Slider",
+     "local_control": "enable",
+     "ui_ids": 32,
+     "asperui": null,
+     "sno_asperui": null,
+     "asperui_values": null,
+     "ui_description": "Read/Write",
+     "slider_step_value": "",
+     "display_value": {
+      "min": "0000",
+      "max": "5000"
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    },
+    {
+     "default_name": "Terminator",
+     "value": "0A",
+     "Field_description": "Terminator",
+     "no_of_bytes": 1,
+     "byte_start_position": 5,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "0A"
+    }
+   ],
+   "writeReady": false,
+   "deviceWriteSupported": false,
+   "preferredTransport": "cloud",
+   "missingFrameValues": [],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.2_resistor_calibration_response_0_array",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": false,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  },
+  {
+   "id": "2:resistor_calibration:error-0-array",
+   "parameterKey": "2_resistor_calibration_error_0_array",
+   "parameter": "Resistor Calibration",
+   "parameterName": "Resistor Calibration",
+   "telemetryKey": "Resistor Calibration",
+   "pageNo": "2",
+   "pageName": "Page10.Operation",
+   "pageId": "page_2",
+   "sequence": 13,
+   "componentType": "auto",
+   "controlType": "auto",
+   "catalogComponentType": null,
+   "componentTypeSource": "api",
+   "valueType": "string",
+   "renderAs": "ParameterCard",
+   "variant": "status",
+   "flutterWidget": "ListTile",
+   "binding": "device.parameters.2_resistor_calibration_error_0_array",
+   "initialValue": null,
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": true,
+   "loadingText": "Loading...",
+   "component": {
+    "type": "auto",
+    "catalogComponentType": null,
+    "renderMode": "dynamic",
+    "flutterWidget": "ListTile",
+    "binding": "device.parameters.2_resistor_calibration_error_0_array",
+    "widgetTree": {
+     "type": "ParameterCard",
+     "properties": {
+      "binding": "device.parameters.2_resistor_calibration_error_0_array",
+      "props": {
+       "label": "Array",
+       "title": "Array",
+       "showTitle": true,
+       "hideLabel": false,
+       "value": "00",
+       "icon": "gauge",
+       "variant": "auto",
+       "catalogComponentType": null,
+       "layout": "row",
+       "cardStyle": {
+        "backgroundColor": "#00000000",
+        "borderColor": "#00000000",
+        "borderWidth": 0,
+        "borderRadius": 0,
+        "padding": {
+         "top": 8,
+         "right": 4,
+         "bottom": 8,
+         "left": 4
+        },
+        "minHeight": 44,
+        "gap": 10,
+        "alignItems": "center",
+        "mainAxisAlignment": "spaceBetween",
+        "justifyContent": "space-between",
+        "crossAxisAlignment": "center",
+        "accessoryAlign": "end",
+        "accessoryPlacement": "trailing",
+        "layout": {
+         "type": "grid",
+         "columns": [
+          "auto",
+          "1fr",
+          "auto"
+         ],
+         "mainAxisAlignment": "spaceBetween",
+         "justifyContent": "space-between",
+         "alignItems": "center",
+         "crossAxisAlignment": "center",
+         "gap": 10,
+         "width": "expanded",
+         "accessoryAlign": "end",
+         "accessoryPlacement": "trailing",
+         "slots": {
+          "icon": {
+           "flex": 0,
+           "align": "start"
+          },
+          "content": {
+           "flex": 1,
+           "expand": true,
+           "width": "expanded"
+          },
+          "accessory": {
+           "flex": 0,
+           "align": "end"
+          }
+         }
+        },
+        "leftAccent": {
+         "visible": false,
+         "width": 3,
+         "insetVertical": 14,
+         "colorStart": "#64748B",
+         "colorEnd": "#60A5FA"
+        },
+        "iconBubble": {
+         "size": 42,
+         "width": 42,
+         "height": 42,
+         "shape": "circle",
+         "iconSize": 22,
+         "backgroundColor": "#242563EB",
+         "innerBorder": {
+          "width": 1,
+          "color": "#2E2563EB"
+         },
+         "iconColor": "#60A5FA"
+        },
+        "fieldLabel": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 10,
+         "fontWeight": 600,
+         "letterSpacing": 0.08,
+         "lineHeight": 1.15,
+         "marginBottom": 4,
+         "color": "#94A3B8",
+         "uppercase": true,
+         "textAlign": "left"
+        },
+        "fieldValue": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 15,
+         "fontWeight": 600,
+         "letterSpacing": -0.015,
+         "lineHeight": 1.35,
+         "color": "#F8FAFC",
+         "textAlign": "left",
+         "overflow": "ellipsis",
+         "maxLines": 1
+        }
+       },
+       "metaIcon": "gauge",
+       "metaValue": "13",
+       "metaChip": {
+        "label": "Array",
+        "text": "Array",
+        "title": "Array",
+        "value": "13"
+       },
+       "styleRef": "designSystem.componentStyles.parameterCard"
+      },
+      "events": [],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     },
+     "children": [
+      {
+       "type": "Text",
+       "properties": {
+        "binding": "device.parameters.2_resistor_calibration_error_0_array",
+        "props": {
+         "readOnly": true,
+         "textTemplate": "{value}",
+         "valueTemplate": "{value}",
+         "useLiveBinding": true
+        }
+       }
+      }
+     ],
+     "style": {
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC",
+      "valueColor": "#F8FAFC"
+     }
+    },
+    "initialValue": null,
+    "displayValue": "",
+    "events": [],
+    "readOnly": true,
+    "interactive": false,
+    "props": {
+     "readOnly": true,
+     "enabled": true,
+     "interactive": false,
+     "disabledOpacity": 1,
+     "textColor": "#F8FAFC",
+     "valueColor": "#F8FAFC",
+     "disabledTextColor": "#F8FAFC",
+     "readOnlyTextColor": "#F8FAFC",
+     "showGroupCount": true,
+     "hideGroupCount": false,
+     "label": "Array",
+     "title": "Array",
+     "showTitle": true,
+     "hideLabel": false,
+     "valueLoading": true,
+     "loading": true,
+     "loadingText": "Loading...",
+     "placeholder": "Loading..."
+    },
+    "style": {
+     "color": "#F8FAFC",
+     "textColor": "#F8FAFC",
+     "disabled": {
+      "opacity": 1,
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC"
+     }
+    },
+    "valueLoading": true
+   },
+   "componentLabel": "Auto",
+   "icon": "settings",
+   "metaIcon": "gauge",
+   "label": "Array",
+   "value": "",
+   "visible": false,
+   "events": [],
+   "rightAccessory": null,
+   "options": [],
+   "constraints": {
+    "minimum": null,
+    "maximum": null,
+    "step": null
+   },
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "CA",
+    "action_id": "",
+    "ui_type": "Array",
+    "ui_type_source": "error",
+    "access": "Array",
+    "field_description": "Array",
+    "field_name": null,
+    "field_index": 0,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [],
+    "item_values": [],
+    "sno_asperui": [],
+    "minimum": "Array",
+    "maximum": "Array",
+    "step": "Array",
+    "default": "Resistor Calibration",
+    "frame": {
+     "name": "Resistor Calibration",
+     "multiple_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "false",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "CommandId",
+       "value": "A1",
+       "Field_description": "CommandId",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "A1"
+      },
+      {
+       "default_name": "Function Code",
+       "value": "CA",
+       "Field_description": "Function Code",
+       "no_of_bytes": 1,
+       "byte_start_position": 2,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "CA"
+      },
+      {
+       "default_name": "Resistor Calibration",
+       "value": "0000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 2,
+       "byte_start_position": 3,
+       "ui_type": "Slider",
+       "local_control": "enable",
+       "ui_ids": 32,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read/Write",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "0000",
+        "max": "5000"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "value": "0A",
+       "Field_description": "Terminator",
+       "no_of_bytes": 1,
+       "byte_start_position": 5,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "0A"
+      }
+     ],
+     "response": [
+      {
+       "default_name": "Array",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Array",
+       "data_type": "Array",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "Array",
+       "local_control": "enable",
+       "ui_ids": 33,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Array",
+       "slider_step_value": "Array",
+       "display_value": {
+        "min": "Array",
+        "max": "Array"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ],
+     "error": [
+      {
+       "default_name": "Array",
+       "value": "00",
+       "asperui_value": "00",
+       "Field_description": "Data",
+       "type": "Array",
+       "data_type": "Array",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "Array",
+       "local_control": "enable",
+       "ui_ids": 34,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Array",
+       "slider_step_value": "Array",
+       "display_value": {
+        "min": "Array",
+        "max": "Array"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ],
+     "commandId": "A1"
+    },
+    "ui_components": [
+     {
+      "ui_type": "Slider"
+     },
+     {
+      "ui_type": "Array"
+     },
+     {
+      "ui_type": "Array"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Resistor Calibration",
+    "multiple_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "false",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "value": "A1",
+      "Field_description": "CommandId",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "A1"
+     },
+     {
+      "default_name": "Function Code",
+      "value": "CA",
+      "Field_description": "Function Code",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "CA"
+     },
+     {
+      "default_name": "Resistor Calibration",
+      "value": "0000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 3,
+      "ui_type": "Slider",
+      "local_control": "enable",
+      "ui_ids": 32,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read/Write",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "0000",
+       "max": "5000"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "value": "0A",
+      "Field_description": "Terminator",
+      "no_of_bytes": 1,
+      "byte_start_position": 5,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "0A"
+     }
+    ],
+    "response": [
+     {
+      "default_name": "Array",
+      "value": "00",
+      "asperui_value": "",
+      "Field_description": "Data",
+      "type": "Array",
+      "data_type": "Array",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "Array",
+      "local_control": "enable",
+      "ui_ids": 33,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Array",
+      "slider_step_value": "Array",
+      "display_value": {
+       "min": "Array",
+       "max": "Array"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ],
+    "error": [
+     {
+      "default_name": "Array",
+      "value": "00",
+      "asperui_value": "00",
+      "Field_description": "Data",
+      "type": "Array",
+      "data_type": "Array",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "Array",
+      "local_control": "enable",
+      "ui_ids": 34,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Array",
+      "slider_step_value": "Array",
+      "display_value": {
+       "min": "Array",
+       "max": "Array"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ],
+    "commandId": "A1"
+   },
+   "override": {
+    "title": null,
+    "value": "Loading…",
+    "hidden": false,
+    "componentType": "auto",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "valueColor": "#F8FAFC",
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": true,
+   "writable": false,
+   "interactive": false,
+   "groupParameter": "Resistor Calibration",
+   "uiCount": 3,
+   "relatedUiCount": 3,
+   "showGroupCount": true,
+   "renderable": false,
+   "parserOnly": true,
+   "props": {
+    "readOnly": true,
+    "enabled": false,
+    "interactive": false,
+    "disabledOpacity": 1,
+    "textColor": "#F8FAFC",
+    "valueColor": "#F8FAFC",
+    "disabledTextColor": "#F8FAFC",
+    "readOnlyTextColor": "#F8FAFC",
+    "showGroupCount": true,
+    "hideGroupCount": false
+   },
+   "flutterBinding": "state.parameters.2_resistor_calibration_error_0_array.value",
+   "apiComponentIndex": 2,
+   "apiComponentKey": "error-0-array",
+   "fieldLabel": "Array",
+   "enabled": false,
+   "name": "Resistor Calibration",
+   "type": "array",
+   "commands": [
+    {
+     "default_name": "CommandId",
+     "value": "A1",
+     "Field_description": "CommandId",
+     "no_of_bytes": 1,
+     "byte_start_position": 1,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "A1"
+    },
+    {
+     "default_name": "Function Code",
+     "value": "CA",
+     "Field_description": "Function Code",
+     "no_of_bytes": 1,
+     "byte_start_position": 2,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "CA"
+    },
+    {
+     "default_name": "Resistor Calibration",
+     "value": "0000",
+     "asperui_value": "",
+     "Field_description": "Data",
+     "type": "Range Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 2,
+     "byte_start_position": 3,
+     "ui_type": "Slider",
+     "local_control": "enable",
+     "ui_ids": 32,
+     "asperui": null,
+     "sno_asperui": null,
+     "asperui_values": null,
+     "ui_description": "Read/Write",
+     "slider_step_value": "",
+     "display_value": {
+      "min": "0000",
+      "max": "5000"
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    },
+    {
+     "default_name": "Terminator",
+     "value": "0A",
+     "Field_description": "Terminator",
+     "no_of_bytes": 1,
+     "byte_start_position": 5,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "0A"
+    }
+   ],
+   "writeReady": false,
+   "deviceWriteSupported": false,
+   "preferredTransport": "cloud",
+   "missingFrameValues": [],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.2_resistor_calibration_error_0_array",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": false,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  }
+ ]
+}

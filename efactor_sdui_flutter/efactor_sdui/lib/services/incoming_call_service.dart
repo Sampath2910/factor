@@ -623,6 +623,9 @@ class IncomingCallService {
         (payload['call_id'] ?? payload['callId'] ?? payload['id'] ?? '').toString().trim();
 
     if (CallLifecycleTracker.kEndCallTypes.contains(type)) {
+      if (!isAnswerInProgress(callId)) {
+        unawaited(CallPermissionHelper.clearRingingLock());
+      }
       if (callId.isNotEmpty) {
         unawaited(CallLifecycleTracker.markCallFinished(callId));
       }
@@ -659,7 +662,7 @@ class IncomingCallService {
 
       // Spec rule: Automatically stop ringing after 60 seconds
       _callTimeoutTimer?.cancel();
-      _callTimeoutTimer = Timer(const Duration(seconds: 60), () {
+      _callTimeoutTimer = Timer(ringTimeout, () {
         if (currentCall.value?.callId == call.callId) {
           debugPrint(
             '[IncomingCallService] 60s timeout reached, auto-stopping ringing for callId=${call.callId}',
@@ -668,6 +671,7 @@ class IncomingCallService {
             unawaited(CallLifecycleTracker.markCallFinished(call.callId));
           }
           dismissCall();
+          unawaited(CallPermissionHelper.clearRingingLock());
           PushNotificationBootstrap.instance.cancelCallNotification(call.callId);
         }
       });
@@ -681,7 +685,7 @@ class IncomingCallService {
         ));
       }
 
-      unawaited(CallPermissionHelper.wakeAndUnlock());
+      unawaited(CallPermissionHelper.wakeAndUnlock(ringingHold: ringTimeout));
       // The in-app banner owns the UI while GRID Chat is visible. The native
       // modal is only for when that page is not open.
       if (!isCallPageOpen && !isCallRingingInWeb(call.callId)) {
@@ -690,6 +694,9 @@ class IncomingCallService {
       unawaited(_syncIncomingCallPresentation());
     }
   }
+
+  /// How long an incoming call rings before it auto-stops.
+  static const Duration ringTimeout = Duration(seconds: 60);
 
   /// Dismiss the active incoming call banner/screen and stop native ringing.
   void dismissCall() {
@@ -971,6 +978,7 @@ class IncomingCallService {
     }
     await clearPendingAnswer(reason: 'decline', callId: call.callId);
     dismissCall();
+    unawaited(CallPermissionHelper.clearRingingLock());
     await PushNotificationBootstrap.instance.cancelCallNotification(call.callId);
 
     // Case A: If GRID Chat WebView is already open in foreground -> call window.gridChatCallAction

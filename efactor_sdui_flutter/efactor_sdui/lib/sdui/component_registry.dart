@@ -884,6 +884,8 @@ class ComponentRegistry {
 
       final rawStaticLabel = firstNonEmpty([
         triggerProp('buttonText'),
+        // A plain right-side trigger button shows its accessory label (web).
+        AppState.trailingTriggerButtonLabel(triggerControl),
         props['label'],
         props['actionText'],
         props['text'],
@@ -3939,6 +3941,27 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
 
   bool get _locked => widget.gate?.locked ?? false;
 
+  /// A terminal field with a schema promptSymbol shows that prompt before the
+  /// hint while it has no text (web "> Loading..."), in the prompt colour.
+  Widget? _terminalPromptHint() {
+    final prompt = widget.terminalPrompt;
+    final hint = widget.hintText ?? '';
+    if (!widget.terminal || prompt.isEmpty || hint.isEmpty) return null;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$prompt ',
+            style: TextStyle(color: widget.terminalPromptColor),
+          ),
+          TextSpan(text: hint),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -4047,7 +4070,9 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
         fontWeight: widget.fontWeight,
       ),
       decoration: InputDecoration(
-        hintText: widget.hintText,
+        hint: _terminalPromptHint(),
+        hintText:
+            _terminalPromptHint() == null ? widget.hintText : null,
         filled: widget.fillColor != null,
         fillColor: widget.fillColor,
         contentPadding: widget.contentPadding,
@@ -4136,7 +4161,9 @@ class _SchemaBoundTextFieldState extends State<_SchemaBoundTextField> {
                 fontWeight: widget.fontWeight,
               ),
               decoration: InputDecoration(
-                hintText: widget.hintText,
+                hint: _terminalPromptHint(),
+                hintText:
+                    _terminalPromptHint() == null ? widget.hintText : null,
                 filled: widget.fillColor != null,
                 fillColor: widget.fillColor,
                 contentPadding: widget.contentPadding,
@@ -4637,10 +4664,44 @@ class _SendDataModeFieldState extends State<_SendDataModeField> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // inputMode.variant "radio" (web): ○ Hexa ○ Text. Otherwise chips.
+    final isRadio =
+        widget.inputMode['variant']?.toString().trim().toLowerCase() ==
+            'radio';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isRadio)
+          RadioGroup<String>(
+            groupValue: _mode,
+            onChanged: (opt) {
+              if (opt != null) setState(() => _mode = opt);
+            },
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final opt in _options)
+                  InkWell(
+                    onTap: () => setState(() => _mode = opt),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Radio<String>(
+                          value: opt,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        Text(opt),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          )
+        else
         Wrap(
           spacing: 8,
           children: [
