@@ -891,6 +891,131 @@ void main() {
         .toSet();
     expect(menuItems, {'00', '01', '02', '03', '04'});
   });
+  testWidgets(
+      'Get Status group with a timer slider paints the GET STATUS title once',
+      (tester) async {
+    // Same shape as EF-001SOCKET_6A01 Page 1: the group title and the timer
+    // row label are both "Get Status".
+    const reveal = 'state.getStatusResponse.1_get_status.open';
+    final sliderProps = <String, dynamic>{
+      'variant': 'timer',
+      'kicker': 'TIMER',
+      'valueSuffix': 's',
+      'min': 0,
+      'max': 255,
+      'step': 1,
+      'activeColor': '#10B981',
+      'inactiveColor': '#D1FAE5',
+      'labelColor': '#64748B',
+      'valueColor': '#1E293B',
+      'rangeFontSize': 12,
+      'currentValueFontSize': 14,
+      'rangeFontWeight': 600,
+      'currentValueFontWeight': 600,
+      'kickerColor': '#64748B',
+      'kickerFontSize': 12,
+      'kickerFontWeight': 800,
+      'trackHeight': 8,
+      'thumbRadius': 9,
+      'thumbBorderColor': '#FFFFFF',
+      'thumbBorderWidth': 2,
+      'showTickMarks': false,
+      'revealsResponse': true,
+      'revealBinding': reveal,
+      'label': 'Get Status',
+      'buttonText': 'Check Status',
+    };
+    final timer = <String, dynamic>{
+      'id': '1:get_status:command-3-auto-trigger-with-timer',
+      'parameter': 'Get Status',
+      'parameterName': 'Get Status',
+      'label': 'Get Status',
+      'fieldLabel': 'Get Status',
+      'binding': 'device.parameters.1_get_status_command_3_timer',
+      'componentType': 'slider',
+      'controlType': 'slider',
+      'valueType': 'number',
+      'icon': 'clock',
+      'value': 0,
+      'revealBinding': reveal,
+      'deviceFrame': {'name': 'Get Status'},
+      'props': sliderProps,
+      'component': {'type': 'slider', 'props': sliderProps},
+    };
+    final response = <String, dynamic>{
+      'id': '1:get_status:response-11-text',
+      'parameter': 'Get Status',
+      'label': 'Current',
+      'fieldLabel': 'Current',
+      'binding': 'device.parameters.1_get_status_response_11',
+      'componentType': 'textField',
+      'valueType': 'string',
+      'icon': 'pencil',
+      'readOnly': true,
+      'revealBinding': reveal,
+      'deviceFrame': {'name': 'Get Status'},
+    };
+    final controls = [timer, response];
+    final appState = AppState(<String, dynamic>{
+      'controls': controls,
+      'theme': {
+        'colors': {
+          'cardBackground': '#FFFFFF',
+          'cardBorder': '#E2E8F0',
+          'textPrimary': '#1E293B',
+          'accent': '#3B82F6',
+          'accentEnd': '#2563EB',
+          'chipBackground': '#F1F5F9',
+          'chipText': '#64748B',
+        },
+        'radius': {'card': 12},
+        'borders': {'size': 1},
+        'spacing': {'cardPadding': 16},
+        'typography': {'bodySize': 14, 'bodyWeight': 600},
+        'metaChip': {
+          'height': 24,
+          'minWidth': 40,
+          'paddingHorizontal': 8,
+          'fontSize': 11,
+          'fontWeight': 600,
+        },
+      },
+      'extensions': {
+        'universalUi': {
+          'designSystem': {
+            'componentStyles': {
+              'parameterCard': {
+                'parts': {
+                  'label': {'uppercase': true},
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    addTearDown(appState.dispose);
+    final renderer = SduiRenderer(appState);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: renderer.renderControlGroup(
+            controls: controls,
+            embedded: false,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    // Group header only; the timer row no longer repeats it.
+    expect(find.text('GET STATUS'), findsOneWidget);
+    // The timer row itself still renders.
+    expect(find.text('TIMER'), findsOneWidget);
+  });
+
 }
 
 

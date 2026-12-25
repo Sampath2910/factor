@@ -371,6 +371,24 @@ class GridInAppWebViewPage extends StatefulWidget {
         path.endsWith('login.php');
   }
 
+  /// True when [finishedUri] is the sign-in page the app loaded with the login
+  /// token (`grid_sso`) while the page that was asked for ([targetUri]) has not
+  /// loaded yet. The token sign-in has created the web session by then, so the
+  /// asked-for page should be loaded again instead of leaving the user on the
+  /// sign-in form (e.g. Drive's first open). Never applies once the asked-for
+  /// page has loaded, so a real sign-out later still shows the sign-in page.
+  static bool shouldReloadTargetAfterSsoSignIn(
+    Uri finishedUri, {
+    required Uri targetUri,
+    required bool targetLoadedOnce,
+  }) {
+    if (targetLoadedOnce) return false;
+    if (!isMainHubSignInUrl(finishedUri)) return false;
+    final sso = finishedUri.queryParameters['grid_sso'];
+    if (sso == null || sso.isEmpty) return false;
+    return !isMainHubSignInUrl(targetUri);
+  }
+
   static bool isGridRedirectUrl(
     Uri targetUri, {
     required Uri initialUri,
@@ -1158,6 +1176,9 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   // many retries the original exit-to-Grid behavior resumes.
   int _gridHandshakeRetries = 0;
   static const int _maxGridHandshakeRetries = 2;
+  // Set once a page other than the sign-in page has finished loading. Until
+  // then a finished token sign-in page means "session ready, reload target".
+  bool _targetLoadedOnce = false;
   // Device-confirmed first-tap bounce: on the FIRST Circle Connect open the web
   // bundle navigates to ?app=exit one or more times during init (right after
   // the WS registers) with no user action, bouncing back to Grid. A real
@@ -2050,6 +2071,30 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
             // Session timeout: the Main Hub sign-in page really loaded, so give
             // the user the host bars back (see onUrlChange).
             final finishedUri = Uri.tryParse(url);
+            // First open of a page that has no token of its own (e.g. Drive):
+            // the server sent it to sign-in, the app signed in with the login
+            // token, and the server stayed on sign-in. The session exists now,
+            // so load the asked-for page again (bounded by the retry guard).
+            if (finishedUri != null &&
+                _gridHandshakeRetries < _maxGridHandshakeRetries &&
+                GridInAppWebViewPage.shouldReloadTargetAfterSsoSignIn(
+                  finishedUri,
+                  targetUri: _effectiveUri,
+                  targetLoadedOnce: _targetLoadedOnce,
+                )) {
+              _gridHandshakeRetries++;
+              debugPrint(
+                '[GridInAppWebView] Token sign-in finished before the page '
+                'loaded -> reload target (retry $_gridHandshakeRetries): '
+                '${_effectiveUri.path}',
+              );
+              unawaited(_controller.loadRequest(_effectiveUri));
+              return;
+            }
+            if (finishedUri != null &&
+                !GridInAppWebViewPage.isMainHubSignInUrl(finishedUri)) {
+              _targetLoadedOnce = true;
+            }
             if (finishedUri != null &&
                 widget.onChromeVisibilityChanged != null &&
                 (widget.revealSignal?.value ?? true) &&

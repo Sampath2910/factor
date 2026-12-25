@@ -2857,6 +2857,73 @@ class AppState extends ChangeNotifier {
     return false;
   }
 
+  /// A plain trigger button the schema places on the right of its card:
+  /// `rightAccessory` is an elevatedButton with `placement: trailing`, the
+  /// control is a trigger (elevatedButton / button), and it does not open a
+  /// response panel (no reveal flags, no Get Status console). Web paints it
+  /// as a compact right-side button with the accessory label.
+  static bool isTrailingTriggerButton(Map<String, dynamic>? control) {
+    if (control == null) return false;
+    String norm(dynamic v) =>
+        v?.toString().trim().toLowerCase().replaceAll(RegExp(r'[\s_-]'), '') ??
+        '';
+    final accessory = control['rightAccessory'];
+    if (accessory is! Map) return false;
+    if (norm(accessory['type']) != 'elevatedbutton') return false;
+    if (norm(accessory['placement']) != 'trailing') return false;
+    final type = norm(control['componentType']);
+    if (type != 'elevatedbutton' && type != 'button') return false;
+    if (norm(control['valueType']) != 'trigger') return false;
+    if (frameRevealsResponseRows(control)) return false;
+    if (tapRevealBindingFor(control) != null) return false;
+    final component = control['component'];
+    for (final source in <dynamic>[
+      control['props'],
+      if (component is Map) component['props'],
+    ]) {
+      if (source is! Map) continue;
+      if (source['revealsResponse'] == true ||
+          source['revealBinding'] != null ||
+          source['statusConsoleToggle'] == true) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// A button or power button the schema places at the end of its card row:
+  /// `rightAccessory` is an elevatedButton / powerButton with
+  /// `placement: trailing` (or `align: end`) on a button control. Web keeps
+  /// it at its own size on the right instead of stretching or centring it.
+  static bool isTrailingAccessoryControl(Map<String, dynamic>? control) {
+    if (control == null) return false;
+    String norm(dynamic v) =>
+        v?.toString().trim().toLowerCase().replaceAll(RegExp(r'[\s_-]'), '') ??
+        '';
+    final accessory = control['rightAccessory'];
+    if (accessory is! Map) return false;
+    final accessoryType = norm(accessory['type']);
+    if (accessoryType != 'elevatedbutton' && accessoryType != 'powerbutton') {
+      return false;
+    }
+    if (norm(accessory['placement']) != 'trailing' &&
+        norm(accessory['align']) != 'end') {
+      return false;
+    }
+    final type = norm(control['componentType']);
+    return type == 'elevatedbutton' ||
+        type == 'button' ||
+        type == 'powerbutton';
+  }
+
+  /// Label of the trailing accessory button, when [isTrailingTriggerButton].
+  static String? trailingTriggerButtonLabel(Map<String, dynamic>? control) {
+    if (!isTrailingTriggerButton(control)) return null;
+    final label =
+        (control!['rightAccessory'] as Map)['label']?.toString().trim() ?? '';
+    return label.isEmpty ? null : label;
+  }
+
   static bool telemetryIsOn(dynamic value) {
     if (value is bool) return value;
     if (value is num) return value != 0;

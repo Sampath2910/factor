@@ -1,0 +1,3776 @@
+{
+ "_comment": "EF-001SOCKET_6A01 Page 4 controls (schema 2026-12-23 11:50 IST): Check Status trailing button, Send Data with inputMode.variant radio, Display Log trailing power button, Display terminal console with promptSymbol.",
+ "controls": [
+  {
+   "id": "4:command_get_status:command-3-button",
+   "parameterKey": "4_command_get_status_command_3_button",
+   "parameter": "Command Get Status",
+   "parameterName": "Command Get Status",
+   "telemetryKey": "Command Get Status",
+   "pageNo": "4",
+   "pageName": "Status",
+   "pageId": "page_4",
+   "sequence": 15,
+   "componentType": "elevatedButton",
+   "controlType": "elevatedButton",
+   "catalogComponentType": "trigger",
+   "componentTypeSource": "api",
+   "valueType": "trigger",
+   "renderAs": "ParameterCard",
+   "variant": "elevatedButton",
+   "flutterWidget": "ElevatedButton",
+   "binding": "device.parameters.4_command_get_status_command_3_button",
+   "initialValue": "Check Status",
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": false,
+   "loadingText": null,
+   "component": {
+    "type": "elevatedButton",
+    "catalogComponentType": "trigger",
+    "renderMode": "dynamic",
+    "flutterWidget": "ElevatedButton",
+    "binding": "device.parameters.4_command_get_status_command_3_button",
+    "valueType": "trigger",
+    "initialValue": null,
+    "displayValue": "",
+    "props": {
+     "revealsResponse": true,
+     "revealBinding": "state.getStatusResponse.4_command_get_status.open",
+     "label": "Check Status",
+     "title": "Command Get Status",
+     "buttonText": "Check Status",
+     "statusConsoleToggle": true,
+     "showGroupCount": true,
+     "hideGroupCount": false,
+     "statusConsoleText": "powerfactor=OFF\nresistorcalibration=OFF\ntotalunits=OFF\nvoltage=OFF\ncurrent=OFF\npowerinwatts=OFF\nlock=OFF\nenableordisable=OFF\navergepowerperhr=OFF\nalarm=OFF\nusersetmaxcurrent=OFF\ndevicesupportmaxcurrent=OFF\npower=OFF",
+     "statusConsoleLines": [
+      "powerfactor=OFF",
+      "resistorcalibration=OFF",
+      "totalunits=OFF",
+      "voltage=OFF",
+      "current=OFF",
+      "powerinwatts=OFF",
+      "lock=OFF",
+      "enableordisable=OFF",
+      "avergepowerperhr=OFF",
+      "alarm=OFF",
+      "usersetmaxcurrent=OFF",
+      "devicesupportmaxcurrent=OFF",
+      "power=OFF"
+     ],
+     "useLiveBinding": true,
+     "borderRadius": 16,
+     "backgroundColor": "#2563EB",
+     "color": "#FFFFFF",
+     "textColor": "#FFFFFF",
+     "text": "Check Status",
+     "displayValue": "Check Status",
+     "initialValue": "Check Status",
+     "child": "Check Status",
+     "readOnly": false,
+     "enabled": true,
+     "interactive": true,
+     "showTitle": true,
+     "hideLabel": false,
+     "valueColor": "#F8FAFC",
+     "valueLoading": false,
+     "loading": false,
+     "icon": null,
+     "leadingIcon": null,
+     "trailingIcon": null
+    },
+    "events": [],
+    "readOnly": false,
+    "interactive": true,
+    "widgetTree": {
+     "type": "ElevatedButton",
+     "properties": {
+      "binding": "device.parameters.4_command_get_status_command_3_button",
+      "props": {
+       "label": "Check Status",
+       "color": "#60A5FA",
+       "useLiveBinding": true,
+       "title": "Command Get Status",
+       "showTitle": true,
+       "hideLabel": false,
+       "text": "Check Status"
+      },
+      "events": [
+       {
+        "event": "onTap",
+        "action": {
+         "type": "send",
+         "binding": "device.parameters.4_command_get_status_command_3_button"
+        }
+       }
+      ],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     }
+    },
+    "valueLoading": false
+   },
+   "componentLabel": "Elevated Button",
+   "icon": "check-circle",
+   "metaIcon": "gauge",
+   "label": "COMMAND",
+   "value": "Check Status",
+   "visible": true,
+   "events": [
+    {
+     "event": "onTap",
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.4_command_get_status_command_3_button"
+     }
+    },
+    {
+     "event": "onTap",
+     "action": {
+      "type": "update",
+      "binding": "state.getStatusResponse.4_command_get_status.open",
+      "toggle": true
+     }
+    }
+   ],
+   "action": "update_4_command_get_status_command_3_button",
+   "rightAccessory": {
+    "type": "elevatedButton",
+    "label": "Check Status",
+    "text": "Check Status",
+    "value": "Check Status",
+    "child": "Check Status",
+    "align": "end",
+    "placement": "trailing",
+    "icon": null
+   },
+   "options": [],
+   "constraints": {
+    "minimum": null,
+    "maximum": null,
+    "step": null
+   },
+   "protocolMeta": {
+    "command_id": "A1",
+    "function_code": "E7",
+    "action_id": "",
+    "ui_type": "Button",
+    "ui_type_source": "command",
+    "access": "Read/Write",
+    "field_description": "Trigger",
+    "field_name": null,
+    "field_index": 3,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [
+     "[]",
+     "[]",
+     "[]",
+     "[]"
+    ],
+    "item_values": [
+     "[]",
+     "[]",
+     "[]",
+     "[]"
+    ],
+    "sno_asperui": [
+     "[]",
+     "[]",
+     "[]",
+     "[]"
+    ],
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "default": "Command Get Status",
+    "frame": {
+     "name": "Command Get Status",
+     "multiple_ui": [
+      "false",
+      "true",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "true",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "true",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "CommandId",
+       "value": "A1",
+       "Field_description": "CommandId",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "A1"
+      },
+      {
+       "default_name": "Function Code",
+       "value": "E7",
+       "Field_description": "Function Code",
+       "no_of_bytes": 1,
+       "byte_start_position": 2,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "E7"
+      },
+      {
+       "default_name": "Terminator",
+       "value": "0A",
+       "Field_description": "Terminator",
+       "no_of_bytes": 1,
+       "byte_start_position": 3,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "0A"
+      },
+      {
+       "default_name": "Trigger",
+       "value": "00",
+       "asperui_value": 0,
+       "Field_description": "Trigger",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 0,
+       "byte_start_position": 0,
+       "ui_type": "ElevatedButton",
+       "local_control": "enable",
+       "ui_ids": 44,
+       "asperui": null,
+       "sno_asperui": [
+        "[]",
+        "[]",
+        "[]",
+        "[]"
+       ],
+       "asperui_values": null,
+       "ui_description": "Read/Write",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "",
+        "max": ""
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ],
+     "response": [
+      {
+       "default_name": "CommandId",
+       "value": "DE",
+       "Field_description": "CommandId",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "DE"
+      },
+      {
+       "default_name": "Function Code",
+       "value": "E7",
+       "Field_description": "Function Code",
+       "no_of_bytes": 1,
+       "byte_start_position": 2,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "E7"
+      },
+      {
+       "default_name": "power",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 3,
+       "ui_type": "Toggle Switch",
+       "local_control": "enable",
+       "ui_ids": 45,
+       "asperui": [
+        "false",
+        "true"
+       ],
+       "sno_asperui": [
+        "00",
+        "01"
+       ],
+       "asperui_values": [
+        "00",
+        "01"
+       ],
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "01"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Device Support Max Current",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 4,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 46,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "06"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "User Set Max Current",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 5,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 47,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "06"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Alarm",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 6,
+       "ui_type": "Toggle Switch",
+       "local_control": "enable",
+       "ui_ids": 48,
+       "asperui": [
+        "false",
+        "true"
+       ],
+       "sno_asperui": [
+        "00",
+        "01"
+       ],
+       "asperui_values": [
+        "00",
+        "01"
+       ],
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "01"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Lock",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 7,
+       "ui_type": "Toggle Switch",
+       "local_control": "enable",
+       "ui_ids": 49,
+       "asperui": [
+        "false",
+        "true"
+       ],
+       "sno_asperui": [
+        "00",
+        "01"
+       ],
+       "asperui_values": [
+        "00",
+        "01"
+       ],
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "01"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Averge Power per Hr",
+       "value": "0000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 2,
+       "byte_start_position": 8,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 50,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "65535"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Enable or Disable",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 10,
+       "ui_type": "Toggle Switch",
+       "local_control": "enable",
+       "ui_ids": 51,
+       "asperui": [
+        "false",
+        "true"
+       ],
+       "sno_asperui": [
+        "00",
+        "01"
+       ],
+       "asperui_values": [
+        "00",
+        "01"
+       ],
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "01"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Power Factor",
+       "value": "00",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 11,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 52,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "100"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Power in Watts",
+       "value": "00000000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "Float",
+       "no_of_bytes": 4,
+       "byte_start_position": 12,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 53,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "4294967295"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Current",
+       "value": "00000000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "Float",
+       "no_of_bytes": 4,
+       "byte_start_position": 16,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 54,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "4294967295"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Voltage",
+       "value": "0000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 2,
+       "byte_start_position": 20,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 55,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "65535"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Total Units",
+       "value": "00000000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "Float",
+       "no_of_bytes": 4,
+       "byte_start_position": 22,
+       "ui_type": "Text",
+       "local_control": "enable",
+       "ui_ids": 56,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "00",
+        "max": "4294967295"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Resistor Calibration",
+       "value": "0000",
+       "asperui_value": "",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 2,
+       "byte_start_position": 26,
+       "ui_type": "Slider",
+       "local_control": "enable",
+       "ui_ids": 57,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": "",
+       "display_value": {
+        "min": "0000",
+        "max": "5000"
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "value": "0A",
+       "Field_description": "Terminator",
+       "no_of_bytes": 1,
+       "byte_start_position": 28,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null,
+       "asperui_value": "0A"
+      }
+     ],
+     "error": [
+      {
+       "default_name": "Command Get Status",
+       "value": "00",
+       "Field_description": "Command Get Status",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "None",
+       "local_control": "enable",
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      }
+     ]
+    },
+    "commandId": "A1",
+    "ui_components": [
+     {
+      "ui_type": "Button"
+     },
+     {
+      "ui_type": "Toggle Switch"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Toggle Switch"
+     },
+     {
+      "ui_type": "Toggle Switch"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Toggle Switch"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Text"
+     },
+     {
+      "ui_type": "Slider"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Command Get Status",
+    "multiple_ui": [
+     "false",
+     "true",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "true",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "true",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "CommandId",
+      "value": "A1",
+      "Field_description": "CommandId",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "A1"
+     },
+     {
+      "default_name": "Function Code",
+      "value": "E7",
+      "Field_description": "Function Code",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "E7"
+     },
+     {
+      "default_name": "Terminator",
+      "value": "0A",
+      "Field_description": "Terminator",
+      "no_of_bytes": 1,
+      "byte_start_position": 3,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "0A"
+     },
+     {
+      "default_name": "Trigger",
+      "value": "00",
+      "asperui_value": 0,
+      "Field_description": "Trigger",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 0,
+      "byte_start_position": 0,
+      "ui_type": "ElevatedButton",
+      "local_control": "enable",
+      "ui_ids": 44,
+      "asperui": null,
+      "sno_asperui": [
+       "[]",
+       "[]",
+       "[]",
+       "[]"
+      ],
+      "asperui_values": null,
+      "ui_description": "Read/Write",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "",
+       "max": ""
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ],
+    "response": [
+     {
+      "default_name": "CommandId",
+      "value": "DE",
+      "Field_description": "CommandId",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "DE"
+     },
+     {
+      "default_name": "Function Code",
+      "value": "E7",
+      "Field_description": "Function Code",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "E7"
+     },
+     {
+      "default_name": "power",
+      "value": "00",
+      "asperui_value": "false",
+      "Field_description": "Data",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 3,
+      "ui_type": "Toggle Switch",
+      "local_control": "enable",
+      "ui_ids": 45,
+      "asperui": [
+       "false",
+       "true"
+      ],
+      "sno_asperui": [
+       "00",
+       "01"
+      ],
+      "asperui_values": [
+       "00",
+       "01"
+      ],
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "01"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Device Support Max Current",
+      "value": "00",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 4,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 46,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "06"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "User Set Max Current",
+      "value": "00",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 5,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 47,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "06"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Alarm",
+      "value": "00",
+      "asperui_value": "false",
+      "Field_description": "Data",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 6,
+      "ui_type": "Toggle Switch",
+      "local_control": "enable",
+      "ui_ids": 48,
+      "asperui": [
+       "false",
+       "true"
+      ],
+      "sno_asperui": [
+       "00",
+       "01"
+      ],
+      "asperui_values": [
+       "00",
+       "01"
+      ],
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "01"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Lock",
+      "value": "00",
+      "asperui_value": "false",
+      "Field_description": "Data",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 7,
+      "ui_type": "Toggle Switch",
+      "local_control": "enable",
+      "ui_ids": 49,
+      "asperui": [
+       "false",
+       "true"
+      ],
+      "sno_asperui": [
+       "00",
+       "01"
+      ],
+      "asperui_values": [
+       "00",
+       "01"
+      ],
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "01"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Averge Power per Hr",
+      "value": "0000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 8,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 50,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "65535"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Enable or Disable",
+      "value": "00",
+      "asperui_value": "false",
+      "Field_description": "Data",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 10,
+      "ui_type": "Toggle Switch",
+      "local_control": "enable",
+      "ui_ids": 51,
+      "asperui": [
+       "false",
+       "true"
+      ],
+      "sno_asperui": [
+       "00",
+       "01"
+      ],
+      "asperui_values": [
+       "00",
+       "01"
+      ],
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "01"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Power Factor",
+      "value": "00",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 11,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 52,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "100"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Power in Watts",
+      "value": "00000000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 12,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 53,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "4294967295"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Current",
+      "value": "00000000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 16,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 54,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "4294967295"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Voltage",
+      "value": "0000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 20,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 55,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "65535"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Total Units",
+      "value": "00000000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "Float",
+      "no_of_bytes": 4,
+      "byte_start_position": 22,
+      "ui_type": "Text",
+      "local_control": "enable",
+      "ui_ids": 56,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "00",
+       "max": "4294967295"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Resistor Calibration",
+      "value": "0000",
+      "asperui_value": 0,
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 2,
+      "byte_start_position": 26,
+      "ui_type": "Slider",
+      "local_control": "enable",
+      "ui_ids": 57,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": "",
+      "display_value": {
+       "min": "0000",
+       "max": "5000"
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "value": "0A",
+      "Field_description": "Terminator",
+      "no_of_bytes": 1,
+      "byte_start_position": 28,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null,
+      "asperui_value": "0A"
+     }
+    ],
+    "error": [
+     {
+      "default_name": "Command Get Status",
+      "value": "00",
+      "Field_description": "Command Get Status",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "None",
+      "local_control": "enable",
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     }
+    ]
+   },
+   "override": {
+    "title": null,
+    "value": "OFF",
+    "hidden": false,
+    "componentType": "trigger",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "valueColor": "#F8FAFC",
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": false,
+   "writable": true,
+   "interactive": true,
+   "groupParameter": "Command Get Status",
+   "uiCount": 1,
+   "relatedUiCount": 1,
+   "showGroupCount": true,
+   "props": {
+    "revealsResponse": true,
+    "revealBinding": "state.getStatusResponse.4_command_get_status.open",
+    "label": "Command Get Status",
+    "title": "Command Get Status",
+    "buttonText": "Check Status",
+    "statusConsoleToggle": true,
+    "showGroupCount": true,
+    "hideGroupCount": false,
+    "statusConsoleText": "powerinwatts=Power in Watts\ncurrent=Current\nvoltage=Voltage\ntotalunits=Total Units\nresistorcalibration=0\npower=OFF\ndevicesupportmaxcurrent=Device Support Max Current\nusersetmaxcurrent=User Set Max Current\nalarm=OFF\nlock=OFF\navergepowerperhr=Averge Power per Hr\nenableordisable=OFF\npowerfactor=Power Factor",
+    "statusConsoleLines": [
+     "powerinwatts=Power in Watts",
+     "current=Current",
+     "voltage=Voltage",
+     "totalunits=Total Units",
+     "resistorcalibration=0",
+     "power=OFF",
+     "devicesupportmaxcurrent=Device Support Max Current",
+     "usersetmaxcurrent=User Set Max Current",
+     "alarm=OFF",
+     "lock=OFF",
+     "avergepowerperhr=Averge Power per Hr",
+     "enableordisable=OFF",
+     "powerfactor=Power Factor"
+    ],
+    "readOnly": false,
+    "enabled": true,
+    "interactive": true
+   },
+   "flutterBinding": "state.parameters.4_command_get_status_command_3_button.value",
+   "apiComponentIndex": 0,
+   "apiComponentKey": "command-3-button",
+   "renderable": true,
+   "displayValue": "Check Status",
+   "uiParts": [
+    "elevatedButton"
+   ],
+   "access": "Read/Write",
+   "fieldLabel": "Command Get Status",
+   "enabled": true,
+   "name": "Command Get Status",
+   "type": "button",
+   "commands": [
+    {
+     "default_name": "CommandId",
+     "value": "A1",
+     "Field_description": "CommandId",
+     "no_of_bytes": 1,
+     "byte_start_position": 1,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "A1"
+    },
+    {
+     "default_name": "Function Code",
+     "value": "E7",
+     "Field_description": "Function Code",
+     "no_of_bytes": 1,
+     "byte_start_position": 2,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "E7"
+    },
+    {
+     "default_name": "Terminator",
+     "value": "0A",
+     "Field_description": "Terminator",
+     "no_of_bytes": 1,
+     "byte_start_position": 3,
+     "ui_type": "None",
+     "local_control": "enable",
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null,
+     "asperui_value": "0A"
+    },
+    {
+     "default_name": "Trigger",
+     "value": "00",
+     "asperui_value": 0,
+     "Field_description": "Trigger",
+     "type": "Fixed Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 0,
+     "byte_start_position": 0,
+     "ui_type": "Button",
+     "local_control": "enable",
+     "ui_ids": 44,
+     "asperui": null,
+     "sno_asperui": [
+      "[]",
+      "[]",
+      "[]",
+      "[]"
+     ],
+     "asperui_values": null,
+     "ui_description": "Read/Write",
+     "slider_step_value": "",
+     "display_value": {
+      "min": "",
+      "max": ""
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    }
+   ],
+   "writeReady": true,
+   "deviceWriteSupported": true,
+   "preferredTransport": "device",
+   "missingFrameValues": [],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.4_command_get_status_command_3_button",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": true,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  },
+  {
+   "id": "4:Send Data:command-0-enter-text",
+   "parameterKey": "4_send_data_command_0_enter_text",
+   "parameter": "Send Data",
+   "parameterName": "Send Data",
+   "telemetryKey": "Send Data",
+   "pageNo": "4",
+   "pageName": "Status",
+   "pageId": "page_4",
+   "sequence": 16,
+   "componentType": "textField",
+   "controlType": "textField",
+   "catalogComponentType": "enterText",
+   "componentTypeSource": "api",
+   "valueType": "string",
+   "renderAs": "ParameterCard",
+   "variant": "textField",
+   "flutterWidget": "TextField",
+   "binding": "device.parameters.4_send_data_command_0_enter_text",
+   "initialValue": "0000",
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": false,
+   "loadingText": null,
+   "component": {
+    "type": "textField",
+    "catalogComponentType": "enterText",
+    "renderMode": "dynamic",
+    "flutterWidget": "TextField",
+    "binding": "device.parameters.4_send_data_command_0_enter_text",
+    "widgetTree": {
+     "type": "ParameterCard",
+     "properties": {
+      "binding": "device.parameters.4_send_data_command_0_enter_text",
+      "props": {
+       "label": "",
+       "title": "",
+       "showTitle": false,
+       "hideLabel": true,
+       "value": "0000",
+       "icon": "zap",
+       "variant": "textField",
+       "catalogComponentType": "enterText",
+       "layout": "row",
+       "cardStyle": {
+        "backgroundColor": "#00000000",
+        "borderColor": "#00000000",
+        "borderWidth": 0,
+        "borderRadius": 0,
+        "padding": {
+         "top": 8,
+         "right": 4,
+         "bottom": 8,
+         "left": 4
+        },
+        "minHeight": 44,
+        "gap": 10,
+        "alignItems": "center",
+        "mainAxisAlignment": "spaceBetween",
+        "justifyContent": "space-between",
+        "crossAxisAlignment": "center",
+        "accessoryAlign": "end",
+        "accessoryPlacement": "trailing",
+        "layout": {
+         "type": "grid",
+         "columns": [
+          "auto",
+          "1fr",
+          "auto"
+         ],
+         "mainAxisAlignment": "spaceBetween",
+         "justifyContent": "space-between",
+         "alignItems": "center",
+         "crossAxisAlignment": "center",
+         "gap": 10,
+         "width": "expanded",
+         "accessoryAlign": "end",
+         "accessoryPlacement": "trailing",
+         "slots": {
+          "icon": {
+           "flex": 0,
+           "align": "start"
+          },
+          "content": {
+           "flex": 1,
+           "expand": true,
+           "width": "expanded"
+          },
+          "accessory": {
+           "flex": 0,
+           "align": "end"
+          }
+         }
+        },
+        "leftAccent": {
+         "visible": false,
+         "width": 3,
+         "insetVertical": 14,
+         "colorStart": "#64748B",
+         "colorEnd": "#60A5FA"
+        },
+        "iconBubble": {
+         "size": 42,
+         "width": 42,
+         "height": 42,
+         "shape": "circle",
+         "iconSize": 22,
+         "backgroundColor": "#242563EB",
+         "innerBorder": {
+          "width": 1,
+          "color": "#2E2563EB"
+         },
+         "iconColor": "#60A5FA"
+        },
+        "fieldLabel": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 10,
+         "fontWeight": 600,
+         "letterSpacing": 0.08,
+         "lineHeight": 1.15,
+         "marginBottom": 4,
+         "color": "#94A3B8",
+         "uppercase": true,
+         "textAlign": "left"
+        },
+        "fieldValue": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 15,
+         "fontWeight": 600,
+         "letterSpacing": -0.015,
+         "lineHeight": 1.35,
+         "color": "#F8FAFC",
+         "textAlign": "left",
+         "overflow": "ellipsis",
+         "maxLines": 1
+        }
+       },
+       "metaIcon": "gauge",
+       "metaValue": "16",
+       "metaChip": {
+        "label": "",
+        "text": "",
+        "title": "",
+        "value": "16"
+       },
+       "styleRef": "designSystem.componentStyles.parameterCard"
+      },
+      "events": [
+       {
+        "event": "onChanged",
+        "action": {
+         "type": "update",
+         "binding": "device.parameters.4_send_data_command_0_enter_text"
+        }
+       },
+       {
+        "event": "onSubmitted",
+        "action": {
+         "type": "update",
+         "binding": "device.parameters.4_send_data_command_0_enter_text"
+        }
+       },
+       {
+        "event": "onSendTap",
+        "action": {
+         "type": "update",
+         "binding": "device.parameters.4_send_data_command_0_enter_text"
+        }
+       }
+      ],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     },
+     "children": [
+      {
+       "type": "TextField",
+       "properties": {
+        "binding": "device.parameters.4_send_data_command_0_enter_text",
+        "props": {
+         "keyboardType": "text",
+         "hintText": "Enter hex",
+         "maxLines": 1,
+         "minLines": 1,
+         "expands": false,
+         "readOnly": false,
+         "enabled": true,
+         "interactive": true,
+         "useLiveBinding": true,
+         "valueBinding": "device.parameters.4_send_data_command_0_enter_text",
+         "initialValue": "0000",
+         "fillColor": "#1E293B",
+         "backgroundColor": "#1E293B",
+         "borderColor": "#334155",
+         "focusedBorderColor": "#60A5FA",
+         "disabledBorderColor": "#334155",
+         "borderWidth": 1,
+         "borderRadius": 12,
+         "contentPadding": {
+          "top": 10,
+          "right": 12,
+          "bottom": 10,
+          "left": 12
+         },
+         "horizontalPadding": 12,
+         "verticalPadding": 10,
+         "height": 44,
+         "minHeight": 44,
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 14,
+         "fontWeight": 600,
+         "textColor": "#F8FAFC",
+         "disabledTextColor": "#F8FAFC",
+         "readOnlyTextColor": "#F8FAFC",
+         "hintColor": "#94A3B8",
+         "inputMode": {
+          "variant": "radio",
+          "options": [
+           "Hexa",
+           "Text"
+          ],
+          "value": "Hexa",
+          "encodeTextToHex": false,
+          "convertOnSend": false,
+          "helperText": ""
+         },
+         "sendButton": {
+          "visible": true,
+          "icon": "send",
+          "size": 32,
+          "borderRadius": 9,
+          "backgroundColor": "#60A5FA",
+          "iconColor": "#FFFFFF",
+          "iconSize": 15,
+          "action": {
+           "type": "send",
+           "binding": "device.parameters.4_send_data_command_0_enter_text"
+          },
+          "inputMode": {
+           "options": [
+            "Hexa",
+            "Text"
+           ],
+           "value": "Hexa",
+           "encodeTextToHex": true,
+           "convertOnSend": true
+          },
+          "label": "Send",
+          "color": "#60A5FA"
+         },
+         "helperText": "",
+         "value": "0000"
+        },
+        "events": [
+         {
+          "event": "onChanged",
+          "action": {
+           "type": "update",
+           "binding": "device.parameters.4_send_data_command_0_enter_text"
+          }
+         },
+         {
+          "event": "onSubmitted",
+          "action": {
+           "type": "update",
+           "binding": "device.parameters.4_send_data_command_0_enter_text"
+          }
+         },
+         {
+          "event": "onSendTap",
+          "action": {
+           "type": "update",
+           "binding": "device.parameters.4_send_data_command_0_enter_text"
+          }
+         }
+        ],
+        "inputMode": {
+         "variant": "radio",
+         "options": [
+          "Hexa",
+          "Text"
+         ],
+         "value": "Hexa",
+         "encodeTextToHex": false,
+         "convertOnSend": false,
+         "helperText": ""
+        },
+        "helperText": "",
+        "hintText": "Enter hex",
+        "value": "0"
+       },
+       "style": {
+        "color": "#F8FAFC",
+        "textColor": "#F8FAFC",
+        "valueColor": "#F8FAFC"
+       }
+      }
+     ],
+     "style": {
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC",
+      "valueColor": "#F8FAFC"
+     }
+    },
+    "initialValue": "0000",
+    "displayValue": "0000",
+    "props": {
+     "hintText": "Enter hex",
+     "maxLines": 1,
+     "readOnly": false,
+     "enabled": true,
+     "interactive": true,
+     "sendButton": {
+      "visible": true,
+      "icon": "send",
+      "size": 32,
+      "borderRadius": 9,
+      "backgroundColor": "#60A5FA",
+      "iconColor": "#FFFFFF",
+      "iconSize": 15,
+      "action": {
+       "type": "send",
+       "binding": "device.parameters.4_send_data_command_0_enter_text"
+      },
+      "inputMode": {
+       "variant": "radio",
+       "options": [
+        "Hexa",
+        "Text"
+       ],
+       "value": "Hexa",
+       "encodeTextToHex": false,
+       "convertOnSend": false,
+       "helperText": ""
+      },
+      "label": "Send",
+      "color": "#60A5FA",
+      "width": 32,
+      "height": 32
+     },
+     "fillColor": "#1E293B",
+     "backgroundColor": "#1E293B",
+     "borderColor": "#334155",
+     "focusedBorderColor": "#60A5FA",
+     "disabledBorderColor": "#334155",
+     "borderWidth": 1,
+     "borderRadius": 12,
+     "contentPadding": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+     },
+     "horizontalPadding": 12,
+     "verticalPadding": 10,
+     "height": 44,
+     "minHeight": 44,
+     "fontFamily": "Plus Jakarta Sans",
+     "fontSize": 14,
+     "fontWeight": 600,
+     "textColor": "#F8FAFC",
+     "disabledTextColor": "#F8FAFC",
+     "readOnlyTextColor": "#F8FAFC",
+     "hintColor": "#94A3B8",
+     "inputMode": {
+      "variant": "radio",
+      "options": [
+       "Hexa",
+       "Text"
+      ],
+      "value": "Hexa",
+      "encodeTextToHex": false,
+      "convertOnSend": false,
+      "helperText": ""
+     },
+     "showGroupCount": false,
+     "hideGroupCount": true,
+     "label": "",
+     "title": "",
+     "showTitle": false,
+     "hideLabel": true,
+     "helperText": "",
+     "valueColor": "#F8FAFC",
+     "valueLoading": false,
+     "loading": false,
+     "icon": "zap"
+    },
+    "events": [
+     {
+      "event": "onChanged",
+      "action": {
+       "type": "update",
+       "binding": "device.parameters.4_send_data_command_0_enter_text"
+      }
+     },
+     {
+      "event": "onSubmitted",
+      "action": {
+       "type": "update",
+       "binding": "device.parameters.4_send_data_command_0_enter_text"
+      }
+     },
+     {
+      "event": "onSendTap",
+      "action": {
+       "type": "update",
+       "binding": "device.parameters.4_send_data_command_0_enter_text"
+      }
+     }
+    ],
+    "valueType": "string",
+    "readOnly": false,
+    "interactive": true,
+    "valueLoading": false
+   },
+   "componentLabel": "Text Field",
+   "icon": "zap",
+   "metaIcon": "gauge",
+   "label": "",
+   "value": "0000",
+   "visible": true,
+   "events": [
+    {
+     "event": "onChanged",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.4_send_data_command_0_enter_text"
+     }
+    },
+    {
+     "event": "onSubmitted",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.4_send_data_command_0_enter_text"
+     }
+    }
+   ],
+   "action": "update_4_Send_Data_command_0_enter_text",
+   "rightAccessory": {
+    "type": "textField",
+    "value": "0000",
+    "placeholder": "",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "options": [],
+   "constraints": {
+    "minimum": null,
+    "maximum": null,
+    "step": 0
+   },
+   "protocolMeta": {
+    "command_id": "",
+    "function_code": "",
+    "action_id": "",
+    "ui_type": "Enter Text",
+    "ui_type_source": "command",
+    "access": "Read/Write",
+    "field_description": "SendData",
+    "field_name": null,
+    "field_index": 0,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [],
+    "item_values": [],
+    "sno_asperui": [],
+    "minimum": null,
+    "maximum": null,
+    "step": 0,
+    "default": "SendData",
+    "frame": {
+     "name": "Send Data",
+     "multiple_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "false",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "SendData",
+       "value": "0000",
+       "asperui_value": "0000",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "String",
+       "no_of_bytes": 2,
+       "byte_start_position": 1,
+       "ui_type": "Enter Text",
+       "local_control": "enable",
+       "ui_ids": 58,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read/Write",
+       "slider_step_value": 0,
+       "display_value": {
+        "min": "",
+        "max": ""
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "Field_description": "Terminator",
+       "value": "0A",
+       "asperui_value": "0A",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 3,
+       "ui_type": "None",
+       "local_control": "enable"
+      }
+     ],
+     "response": [],
+     "error": []
+    },
+    "ui_components": [
+     {
+      "ui_type": "Enter Text"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Send Data",
+    "multiple_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "false",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "SendData",
+      "value": "0000",
+      "asperui_value": "0000",
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "String",
+      "no_of_bytes": 2,
+      "byte_start_position": 1,
+      "ui_type": "Enter Text",
+      "local_control": "enable",
+      "ui_ids": 58,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read/Write",
+      "slider_step_value": 0,
+      "display_value": {
+       "min": "",
+       "max": ""
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 3,
+      "ui_type": "None",
+      "local_control": "enable"
+     }
+    ],
+    "response": [],
+    "error": []
+   },
+   "override": {
+    "title": null,
+    "value": "Command",
+    "hidden": false,
+    "componentType": "enterText",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "valueColor": "#F8FAFC",
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": false,
+   "writable": true,
+   "interactive": true,
+   "groupParameter": "Send Data",
+   "uiCount": 3,
+   "relatedUiCount": 4,
+   "showGroupCount": false,
+   "uiParts": [
+    "inputMode",
+    "textField",
+    "sendButton"
+   ],
+   "props": {
+    "hintText": "Enter hex",
+    "maxLines": 1,
+    "readOnly": false,
+    "enabled": true,
+    "interactive": true,
+    "sendButton": {
+     "visible": true,
+     "icon": "send",
+     "size": 32,
+     "borderRadius": 9,
+     "backgroundColor": "#60A5FA",
+     "iconColor": "#FFFFFF",
+     "iconSize": 15,
+     "action": {
+      "type": "send",
+      "binding": "device.parameters.4_send_data_command_0_enter_text"
+     },
+     "inputMode": {
+      "options": [
+       "Hexa",
+       "Text"
+      ],
+      "value": "Hexa",
+      "encodeTextToHex": false,
+      "convertOnSend": false
+     }
+    },
+    "fillColor": "#1E293B",
+    "backgroundColor": "#1E293B",
+    "borderColor": "#334155",
+    "focusedBorderColor": "#60A5FA",
+    "disabledBorderColor": "#334155",
+    "borderWidth": 1,
+    "borderRadius": 12,
+    "contentPadding": {
+     "top": 10,
+     "right": 12,
+     "bottom": 10,
+     "left": 12
+    },
+    "horizontalPadding": 12,
+    "verticalPadding": 10,
+    "height": 44,
+    "minHeight": 44,
+    "fontFamily": "Plus Jakarta Sans",
+    "fontSize": 14,
+    "fontWeight": 600,
+    "textColor": "#F8FAFC",
+    "disabledTextColor": "#F8FAFC",
+    "readOnlyTextColor": "#F8FAFC",
+    "hintColor": "#94A3B8",
+    "inputMode": {
+     "options": [
+      "Hexa",
+      "Text"
+     ],
+     "value": "Hexa",
+     "encodeTextToHex": false,
+     "convertOnSend": false
+    },
+    "showGroupCount": false,
+    "hideGroupCount": true
+   },
+   "flutterBinding": "state.parameters.4_send_data_command_0_enter_text.value",
+   "fieldLabel": "",
+   "apiComponentIndex": 0,
+   "apiComponentKey": "command-0-enter-text",
+   "renderable": true,
+   "access": "Read/Write",
+   "enabled": true,
+   "name": "Send Data",
+   "type": "text",
+   "commands": [
+    {
+     "default_name": "SendData",
+     "value": "0000",
+     "asperui_value": "0000",
+     "Field_description": "Data",
+     "type": "Range Value",
+     "data_type": "String",
+     "no_of_bytes": 2,
+     "byte_start_position": 1,
+     "ui_type": "Enter Text",
+     "local_control": "enable",
+     "ui_ids": 58,
+     "asperui": null,
+     "sno_asperui": null,
+     "asperui_values": null,
+     "ui_description": "Read/Write",
+     "slider_step_value": 0,
+     "display_value": {
+      "min": "",
+      "max": ""
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    },
+    {
+     "default_name": "Terminator",
+     "Field_description": "Terminator",
+     "value": "0A",
+     "asperui_value": "0A",
+     "type": "Fixed Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 1,
+     "byte_start_position": 3,
+     "ui_type": "None",
+     "local_control": "enable"
+    }
+   ],
+   "writeReady": false,
+   "deviceWriteSupported": false,
+   "preferredTransport": "cloud",
+   "missingFrameValues": [
+    "CommandId"
+   ],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.4_send_data_command_0_enter_text",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": false,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  },
+  {
+   "id": "4:Display Log:command-0-button",
+   "parameterKey": "4_display_log_command_0_button",
+   "parameter": "Display Log",
+   "parameterName": "Display Log",
+   "telemetryKey": "Display Log",
+   "pageNo": "4",
+   "pageName": "Status",
+   "pageId": "page_4",
+   "sequence": 17,
+   "componentType": "button",
+   "controlType": "button",
+   "catalogComponentType": "button",
+   "componentTypeSource": "api",
+   "valueType": "trigger",
+   "renderAs": "ParameterCard",
+   "variant": "button",
+   "flutterWidget": "PowerButton",
+   "binding": "device.parameters.4_display_log_command_0_button",
+   "initialValue": null,
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": false,
+   "loadingText": null,
+   "component": {
+    "type": "button",
+    "catalogComponentType": "button",
+    "renderMode": "dynamic",
+    "flutterWidget": "PowerButton",
+    "binding": "device.parameters.4_display_log_command_0_button",
+    "widgetTree": {
+     "type": "ParameterCard",
+     "properties": {
+      "binding": "device.parameters.4_display_log_command_0_button",
+      "props": {
+       "label": "",
+       "title": "",
+       "showTitle": false,
+       "hideLabel": true,
+       "value": "ON",
+       "icon": "eye",
+       "variant": "button",
+       "catalogComponentType": null,
+       "layout": "row",
+       "cardStyle": {
+        "backgroundColor": "#00000000",
+        "borderColor": "#00000000",
+        "borderWidth": 0,
+        "borderRadius": 0,
+        "padding": {
+         "top": 8,
+         "right": 4,
+         "bottom": 8,
+         "left": 4
+        },
+        "minHeight": 44,
+        "gap": 10,
+        "alignItems": "center",
+        "mainAxisAlignment": "spaceBetween",
+        "justifyContent": "space-between",
+        "crossAxisAlignment": "center",
+        "accessoryAlign": "end",
+        "accessoryPlacement": "trailing",
+        "layout": {
+         "type": "grid",
+         "columns": [
+          "auto",
+          "1fr",
+          "auto"
+         ],
+         "mainAxisAlignment": "spaceBetween",
+         "justifyContent": "space-between",
+         "alignItems": "center",
+         "crossAxisAlignment": "center",
+         "gap": 10,
+         "width": "expanded",
+         "accessoryAlign": "end",
+         "accessoryPlacement": "trailing",
+         "slots": {
+          "icon": {
+           "flex": 0,
+           "align": "start"
+          },
+          "content": {
+           "flex": 1,
+           "expand": true,
+           "width": "expanded"
+          },
+          "accessory": {
+           "flex": 0,
+           "align": "end"
+          }
+         }
+        },
+        "leftAccent": {
+         "visible": false,
+         "width": 3,
+         "insetVertical": 14,
+         "colorStart": "#64748B",
+         "colorEnd": "#60A5FA"
+        },
+        "iconBubble": {
+         "size": 42,
+         "width": 42,
+         "height": 42,
+         "shape": "circle",
+         "iconSize": 22,
+         "backgroundColor": "#242563EB",
+         "innerBorder": {
+          "width": 1,
+          "color": "#2E2563EB"
+         },
+         "iconColor": "#60A5FA"
+        },
+        "fieldLabel": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 10,
+         "fontWeight": 600,
+         "letterSpacing": 0.08,
+         "lineHeight": 1.15,
+         "marginBottom": 4,
+         "color": "#94A3B8",
+         "uppercase": true,
+         "textAlign": "left"
+        },
+        "fieldValue": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 15,
+         "fontWeight": 600,
+         "letterSpacing": -0.015,
+         "lineHeight": 1.35,
+         "color": "#F8FAFC",
+         "textAlign": "left",
+         "overflow": "ellipsis",
+         "maxLines": 1
+        }
+       },
+       "metaIcon": "gauge",
+       "metaValue": "17",
+       "metaChip": {
+        "label": "",
+        "text": "",
+        "title": "",
+        "value": "17"
+       },
+       "size": 48,
+       "width": 48,
+       "height": 48,
+       "borderWidth": 3,
+       "shape": "circle",
+       "styleRef": "designSystem.componentStyles.parameterCard"
+      },
+      "events": [
+       {
+        "event": "onTap",
+        "action": {
+         "type": "update",
+         "binding": "device.parameters.4_display_log_command_0_button"
+        }
+       }
+      ],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     },
+     "children": [
+      {
+       "type": "PowerButton",
+       "properties": {
+        "binding": "device.parameters.4_display_log_command_0_button",
+        "props": {
+         "color": "#60A5FA",
+         "borderColor": "#60A5FA",
+         "size": 48,
+         "width": 48,
+         "height": 48,
+         "borderWidth": 3,
+         "shape": "circle",
+         "useLiveBinding": true
+        },
+        "events": [
+         {
+          "event": "onTap",
+          "action": {
+           "type": "update",
+           "binding": "device.parameters.4_display_log_command_0_button"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "style": {
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC",
+      "valueColor": "#F8FAFC"
+     }
+    },
+    "valueType": "trigger",
+    "initialValue": null,
+    "displayValue": "",
+    "props": {
+     "showGroupCount": false,
+     "hideGroupCount": true,
+     "label": "",
+     "title": "",
+     "showTitle": false,
+     "hideLabel": true,
+     "readOnly": false,
+     "enabled": true,
+     "interactive": true,
+     "size": 48,
+     "width": 48,
+     "height": 48,
+     "borderWidth": 3,
+     "shape": "circle",
+     "textColor": "#F8FAFC",
+     "valueColor": "#F8FAFC",
+     "options": [
+      {
+       "label": "false",
+       "value": "00"
+      },
+      {
+       "label": "true",
+       "value": "01"
+      }
+     ],
+     "valueLoading": false,
+     "loading": false
+    },
+    "events": [
+     {
+      "event": "onTap",
+      "action": {
+       "type": "update",
+       "binding": "device.parameters.4_display_log_command_0_button"
+      }
+     }
+    ],
+    "readOnly": false,
+    "interactive": true,
+    "options": [
+     {
+      "label": "false",
+      "value": "00"
+     },
+     {
+      "label": "true",
+      "value": "01"
+     }
+    ],
+    "valueLoading": false
+   },
+   "componentLabel": "Power Button",
+   "icon": "zap",
+   "metaIcon": "gauge",
+   "label": "",
+   "value": "",
+   "visible": true,
+   "events": [
+    {
+     "event": "onTap",
+     "action": {
+      "type": "update",
+      "binding": "device.parameters.4_display_log_command_0_button"
+     }
+    }
+   ],
+   "action": "update_4_Display_Log_command_0_button",
+   "rightAccessory": {
+    "type": "powerButton",
+    "checked": true,
+    "activeColor": "#60A5FA",
+    "inactiveColor": "#D9DEEB",
+    "size": 48,
+    "width": 48,
+    "height": 48,
+    "borderWidth": 3,
+    "shape": "circle",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "options": [
+    {
+     "label": "false",
+     "value": "00"
+    },
+    {
+     "label": "true",
+     "value": "01"
+    }
+   ],
+   "constraints": {
+    "minimum": null,
+    "maximum": null,
+    "step": 0
+   },
+   "protocolMeta": {
+    "command_id": "",
+    "function_code": "",
+    "action_id": "",
+    "ui_type": "Button",
+    "ui_type_source": "command",
+    "access": "Read/Write",
+    "field_description": "DisplayLog",
+    "field_name": null,
+    "field_index": 0,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [
+     "false",
+     "true"
+    ],
+    "item_values": [
+     "00",
+     "01"
+    ],
+    "sno_asperui": [],
+    "minimum": null,
+    "maximum": null,
+    "step": 0,
+    "default": "false",
+    "frame": {
+     "name": "Display Log",
+     "multiple_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "false",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "DisplayLog",
+       "value": "00",
+       "asperui_value": "false",
+       "Field_description": "Data",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 1,
+       "ui_type": "Button",
+       "local_control": "enable",
+       "ui_ids": 59,
+       "asperui": [
+        "false",
+        "true"
+       ],
+       "sno_asperui": [
+        "00",
+        "01"
+       ],
+       "asperui_values": [
+        "00",
+        "01"
+       ],
+       "ui_description": "Read/Write",
+       "slider_step_value": 0,
+       "display_value": {
+        "min": "",
+        "max": ""
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "Field_description": "Terminator",
+       "value": "0A",
+       "asperui_value": "0A",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 2,
+       "ui_type": "None",
+       "local_control": "enable"
+      }
+     ],
+     "response": [],
+     "error": []
+    },
+    "ui_components": [
+     {
+      "ui_type": "Button"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Display Log",
+    "multiple_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "false",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "DisplayLog",
+      "value": "00",
+      "asperui_value": "false",
+      "Field_description": "Data",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 1,
+      "ui_type": "Button",
+      "local_control": "enable",
+      "ui_ids": 59,
+      "asperui": [
+       "false",
+       "true"
+      ],
+      "sno_asperui": [
+       "00",
+       "01"
+      ],
+      "asperui_values": [
+       "00",
+       "01"
+      ],
+      "ui_description": "Read/Write",
+      "slider_step_value": 0,
+      "display_value": {
+       "min": "",
+       "max": ""
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 2,
+      "ui_type": "None",
+      "local_control": "enable"
+     }
+    ],
+    "response": [],
+    "error": []
+   },
+   "override": {
+    "title": null,
+    "value": "ON",
+    "hidden": false,
+    "componentType": "button",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "valueColor": "#F8FAFC",
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": false,
+   "writable": true,
+   "interactive": true,
+   "groupParameter": "Display Log",
+   "uiCount": 1,
+   "relatedUiCount": 1,
+   "showGroupCount": false,
+   "props": {
+    "showGroupCount": false,
+    "hideGroupCount": true,
+    "readOnly": false,
+    "enabled": true,
+    "interactive": true,
+    "options": [
+     {
+      "label": "false",
+      "value": "00"
+     },
+     {
+      "label": "true",
+      "value": "01"
+     }
+    ]
+   },
+   "flutterBinding": "state.parameters.4_display_log_command_0_button.value",
+   "fieldLabel": "",
+   "apiComponentIndex": 0,
+   "apiComponentKey": "command-0-button",
+   "renderable": true,
+   "access": "Read/Write",
+   "enabled": true,
+   "name": "Display Log",
+   "type": "button",
+   "commands": [
+    {
+     "default_name": "DisplayLog",
+     "value": "00",
+     "asperui_value": "false",
+     "Field_description": "Data",
+     "type": "Fixed Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 1,
+     "byte_start_position": 1,
+     "ui_type": "Button",
+     "local_control": "enable",
+     "ui_ids": 59,
+     "asperui": [
+      "false",
+      "true"
+     ],
+     "sno_asperui": [
+      "00",
+      "01"
+     ],
+     "asperui_values": [
+      "00",
+      "01"
+     ],
+     "ui_description": "Read/Write",
+     "slider_step_value": 0,
+     "display_value": {
+      "min": "",
+      "max": ""
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    },
+    {
+     "default_name": "Terminator",
+     "Field_description": "Terminator",
+     "value": "0A",
+     "asperui_value": "0A",
+     "type": "Fixed Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 1,
+     "byte_start_position": 2,
+     "ui_type": "None",
+     "local_control": "enable"
+    }
+   ],
+   "writeReady": false,
+   "deviceWriteSupported": false,
+   "preferredTransport": "cloud",
+   "missingFrameValues": [
+    "CommandId"
+   ],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.4_display_log_command_0_button",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": false,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  },
+  {
+   "id": "4:Display:command-0-console",
+   "parameterKey": "4_display_command_0_console",
+   "parameter": "Display",
+   "parameterName": "Display",
+   "telemetryKey": "Display",
+   "pageNo": "4",
+   "pageName": "Status",
+   "pageId": "page_4",
+   "sequence": 18,
+   "componentType": "textField",
+   "controlType": "textField",
+   "catalogComponentType": "cmd",
+   "componentTypeSource": "api",
+   "valueType": "string",
+   "renderAs": "ParameterCard",
+   "variant": "textField",
+   "flutterWidget": "TextField",
+   "binding": "device.parameters.4_display_command_0_console",
+   "initialValue": null,
+   "preferLiveState": true,
+   "valueSource": "deviceState",
+   "valueLoading": true,
+   "loadingText": "Loading...",
+   "component": {
+    "type": "textField",
+    "catalogComponentType": "cmd",
+    "renderMode": "dynamic",
+    "flutterWidget": "TextField",
+    "binding": "device.parameters.4_display_command_0_console",
+    "widgetTree": {
+     "type": "ParameterCard",
+     "properties": {
+      "binding": "device.parameters.4_display_command_0_console",
+      "props": {
+       "label": "",
+       "title": "",
+       "showTitle": false,
+       "hideLabel": true,
+       "value": "0000",
+       "icon": "code",
+       "variant": "textField",
+       "catalogComponentType": "cmd",
+       "layout": "row",
+       "cardStyle": {
+        "backgroundColor": "#00000000",
+        "borderColor": "#00000000",
+        "borderWidth": 0,
+        "borderRadius": 0,
+        "padding": {
+         "top": 8,
+         "right": 4,
+         "bottom": 8,
+         "left": 4
+        },
+        "minHeight": 44,
+        "gap": 10,
+        "alignItems": "center",
+        "mainAxisAlignment": "spaceBetween",
+        "justifyContent": "space-between",
+        "crossAxisAlignment": "center",
+        "accessoryAlign": "end",
+        "accessoryPlacement": "trailing",
+        "layout": {
+         "type": "grid",
+         "columns": [
+          "auto",
+          "1fr",
+          "auto"
+         ],
+         "mainAxisAlignment": "spaceBetween",
+         "justifyContent": "space-between",
+         "alignItems": "center",
+         "crossAxisAlignment": "center",
+         "gap": 10,
+         "width": "expanded",
+         "accessoryAlign": "end",
+         "accessoryPlacement": "trailing",
+         "slots": {
+          "icon": {
+           "flex": 0,
+           "align": "start"
+          },
+          "content": {
+           "flex": 1,
+           "expand": true,
+           "width": "expanded"
+          },
+          "accessory": {
+           "flex": 0,
+           "align": "end"
+          }
+         }
+        },
+        "leftAccent": {
+         "visible": false,
+         "width": 3,
+         "insetVertical": 14,
+         "colorStart": "#64748B",
+         "colorEnd": "#60A5FA"
+        },
+        "iconBubble": {
+         "size": 42,
+         "width": 42,
+         "height": 42,
+         "shape": "circle",
+         "iconSize": 22,
+         "backgroundColor": "#242563EB",
+         "innerBorder": {
+          "width": 1,
+          "color": "#2E2563EB"
+         },
+         "iconColor": "#60A5FA"
+        },
+        "fieldLabel": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 10,
+         "fontWeight": 600,
+         "letterSpacing": 0.08,
+         "lineHeight": 1.15,
+         "marginBottom": 4,
+         "color": "#94A3B8",
+         "uppercase": true,
+         "textAlign": "left"
+        },
+        "fieldValue": {
+         "fontFamily": "Plus Jakarta Sans",
+         "fontSize": 15,
+         "fontWeight": 600,
+         "letterSpacing": -0.015,
+         "lineHeight": 1.35,
+         "color": "#F8FAFC",
+         "textAlign": "left",
+         "overflow": "ellipsis",
+         "maxLines": 1
+        }
+       },
+       "metaIcon": "gauge",
+       "metaValue": "18",
+       "metaChip": {
+        "label": "",
+        "text": "",
+        "title": "",
+        "value": "18"
+       },
+       "styleRef": "designSystem.componentStyles.parameterCard"
+      },
+      "events": [],
+      "mainAxisAlignment": "spaceBetween",
+      "crossAxisAlignment": "center",
+      "width": "expanded"
+     },
+     "children": [
+      {
+       "type": "TextField",
+       "properties": {
+        "binding": "device.parameters.4_display_command_0_console",
+        "props": {
+         "keyboardType": "multiline",
+         "hintText": "Display",
+         "maxLines": null,
+         "minLines": 1,
+         "expands": true,
+         "readOnly": true,
+         "enabled": true,
+         "interactive": false,
+         "useLiveBinding": true,
+         "valueBinding": "device.parameters.4_display_command_0_console",
+         "initialValue": "0000",
+         "fillColor": "#0B0F17",
+         "backgroundColor": "#0B0F17",
+         "borderColor": "#1F2937",
+         "focusedBorderColor": "#1F2937",
+         "disabledBorderColor": "#334155",
+         "borderWidth": 1,
+         "borderRadius": 8,
+         "contentPadding": {
+          "top": 10,
+          "right": 12,
+          "bottom": 10,
+          "left": 12
+         },
+         "horizontalPadding": 12,
+         "verticalPadding": 10,
+         "height": 44,
+         "minHeight": 44,
+         "fontFamily": "monospace",
+         "fontSize": 12,
+         "fontWeight": 600,
+         "textColor": "#E5E7EB",
+         "disabledTextColor": "#F8FAFC",
+         "readOnlyTextColor": "#F8FAFC",
+         "hintColor": "#6B7280",
+         "variant": "terminal",
+         "promptSymbol": ">",
+         "promptColor": "#4ADE80",
+         "caretColor": "#4ADE80",
+         "selectable": true,
+         "softWrap": true,
+         "sendButton": {
+          "visible": true,
+          "label": "Send",
+          "icon": "send",
+          "size": 32,
+          "borderRadius": 9,
+          "backgroundColor": "#60A5FA",
+          "color": "#60A5FA",
+          "iconColor": "#FFFFFF",
+          "iconSize": 15,
+          "action": {
+           "type": "send",
+           "binding": "device.parameters.4_display_command_0_console"
+          }
+         }
+        },
+        "events": []
+       },
+       "props": {
+        "readOnly": true,
+        "enabled": true,
+        "interactive": false,
+        "disabledOpacity": 1,
+        "textColor": "#F8FAFC",
+        "valueColor": "#F8FAFC",
+        "disabledTextColor": "#F8FAFC",
+        "readOnlyTextColor": "#F8FAFC",
+        "sendButton": {
+         "visible": true,
+         "label": "Send",
+         "icon": "send",
+         "size": 32,
+         "borderRadius": 9,
+         "backgroundColor": "#60A5FA",
+         "color": "#60A5FA",
+         "iconColor": "#FFFFFF",
+         "iconSize": 15,
+         "action": {
+          "type": "send",
+          "binding": "device.parameters.4_display_command_0_console"
+         }
+        }
+       },
+       "style": {
+        "color": "#F8FAFC",
+        "textColor": "#F8FAFC",
+        "disabled": {
+         "opacity": 1,
+         "color": "#F8FAFC",
+         "textColor": "#F8FAFC"
+        }
+       }
+      }
+     ]
+    },
+    "initialValue": null,
+    "displayValue": "",
+    "props": {
+     "readOnly": true,
+     "enabled": false,
+     "textColor": "#F8FAFC",
+     "valueColor": "#F8FAFC",
+     "variant": "terminal",
+     "promptSymbol": ">",
+     "promptColor": "#4ADE80",
+     "caretColor": "#4ADE80",
+     "fontFamily": "monospace",
+     "fontSize": 12,
+     "fontWeight": 600,
+     "fillColor": "#0B0F17",
+     "backgroundColor": "#0B0F17",
+     "borderColor": "#1F2937",
+     "focusedBorderColor": "#1F2937",
+     "borderWidth": 1,
+     "borderRadius": 8,
+     "hintColor": "#6B7280",
+     "selectable": true,
+     "minLines": 1,
+     "maxLines": null,
+     "expands": true,
+     "softWrap": true,
+     "keyboardType": "multiline",
+     "interactive": false,
+     "disabledOpacity": 1,
+     "disabledTextColor": "#F8FAFC",
+     "readOnlyTextColor": "#F8FAFC",
+     "showGroupCount": false,
+     "hideGroupCount": true,
+     "label": "",
+     "title": "",
+     "showTitle": false,
+     "hideLabel": true,
+     "valueLoading": true,
+     "loading": true,
+     "loadingText": "Loading...",
+     "placeholder": "Loading..."
+    },
+    "events": [],
+    "readOnly": true,
+    "interactive": false,
+    "style": {
+     "color": "#F8FAFC",
+     "textColor": "#F8FAFC",
+     "disabled": {
+      "opacity": 1,
+      "color": "#F8FAFC",
+      "textColor": "#F8FAFC"
+     }
+    },
+    "valueType": "string",
+    "valueLoading": true
+   },
+   "componentLabel": "Text Field",
+   "icon": "code",
+   "metaIcon": "gauge",
+   "label": "",
+   "value": "",
+   "visible": true,
+   "events": [],
+   "rightAccessory": {
+    "type": "textField",
+    "value": "0000",
+    "align": "end",
+    "placement": "trailing"
+   },
+   "options": [],
+   "constraints": {
+    "minimum": null,
+    "maximum": null,
+    "step": 0
+   },
+   "protocolMeta": {
+    "command_id": "",
+    "function_code": "",
+    "action_id": "",
+    "ui_type": "console",
+    "ui_type_source": "command",
+    "access": "Read",
+    "field_description": "Display",
+    "field_name": null,
+    "field_index": 0,
+    "field_level": "bytewise",
+    "start_bit": null,
+    "end_bit": null,
+    "items": [],
+    "item_values": [],
+    "sno_asperui": [],
+    "minimum": null,
+    "maximum": null,
+    "step": 0,
+    "default": "Display",
+    "frame": {
+     "name": "Display",
+     "multiple_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "multiple_ui_by_source": {
+      "command": "false",
+      "response": "false",
+      "error": "false"
+     },
+     "trigger_ui": [
+      "false",
+      "false",
+      "false"
+     ],
+     "commands": [
+      {
+       "default_name": "Display",
+       "value": "0000",
+       "asperui_value": "0000",
+       "Field_description": "Data",
+       "type": "Range Value",
+       "data_type": "String",
+       "no_of_bytes": 2,
+       "byte_start_position": 1,
+       "ui_type": "console",
+       "local_control": "enable",
+       "ui_ids": 60,
+       "asperui": null,
+       "sno_asperui": null,
+       "asperui_values": null,
+       "ui_description": "Read",
+       "slider_step_value": 0,
+       "display_value": {
+        "min": "",
+        "max": ""
+       },
+       "field_level": "bytewise",
+       "parent_field_id": 0,
+       "id": 0,
+       "bitwise_mode": "Bytewise",
+       "start_bit": null,
+       "end_bit": null
+      },
+      {
+       "default_name": "Terminator",
+       "Field_description": "Terminator",
+       "value": "0A",
+       "asperui_value": "0A",
+       "type": "Fixed Value",
+       "data_type": "UnsignedInt",
+       "no_of_bytes": 1,
+       "byte_start_position": 3,
+       "ui_type": "None",
+       "local_control": "enable"
+      }
+     ],
+     "response": [],
+     "error": []
+    },
+    "ui_components": [
+     {
+      "ui_type": "console"
+     }
+    ]
+   },
+   "deviceFrame": {
+    "name": "Display",
+    "multiple_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "multiple_ui_by_source": {
+     "command": "false",
+     "response": "false",
+     "error": "false"
+    },
+    "trigger_ui": [
+     "false",
+     "false",
+     "false"
+    ],
+    "commands": [
+     {
+      "default_name": "Display",
+      "value": "0000",
+      "asperui_value": "0000",
+      "Field_description": "Data",
+      "type": "Range Value",
+      "data_type": "String",
+      "no_of_bytes": 2,
+      "byte_start_position": 1,
+      "ui_type": "console",
+      "local_control": "enable",
+      "ui_ids": 60,
+      "asperui": null,
+      "sno_asperui": null,
+      "asperui_values": null,
+      "ui_description": "Read",
+      "slider_step_value": 0,
+      "display_value": {
+       "min": "",
+       "max": ""
+      },
+      "field_level": "bytewise",
+      "parent_field_id": 0,
+      "id": 0,
+      "bitwise_mode": "Bytewise",
+      "start_bit": null,
+      "end_bit": null
+     },
+     {
+      "default_name": "Terminator",
+      "Field_description": "Terminator",
+      "value": "0A",
+      "asperui_value": "0A",
+      "type": "Fixed Value",
+      "data_type": "UnsignedInt",
+      "no_of_bytes": 1,
+      "byte_start_position": 3,
+      "ui_type": "None",
+      "local_control": "enable"
+     }
+    ],
+    "response": [],
+    "error": []
+   },
+   "override": {
+    "title": null,
+    "value": "Command",
+    "hidden": false,
+    "componentType": "cmd",
+    "metaIcon": "gauge",
+    "onLabel": null,
+    "offLabel": null,
+    "minimum": null,
+    "maximum": null,
+    "step": null,
+    "unit": null,
+    "optionsText": null,
+    "colors": {
+     "cardColor": "#1E293B",
+     "borderColor": "#334155",
+     "statusColor": "#10B981",
+     "accentColor": "#60A5FA",
+     "iconColor": "#60A5FA",
+     "textColor": "#F8FAFC"
+    }
+   },
+   "styles": {
+    "cardColor": "#1E293B",
+    "borderColor": "#334155",
+    "statusColor": "#10B981",
+    "accentColor": "#60A5FA",
+    "iconColor": "#60A5FA",
+    "textColor": "#F8FAFC",
+    "mutedTextColor": "#94A3B8",
+    "leftAccent": {
+     "width": 3,
+     "colorStart": "#64748B",
+     "colorEnd": "#60A5FA"
+    },
+    "iconBubble": {
+     "size": 42,
+     "width": 42,
+     "height": 42,
+     "shape": "circle",
+     "iconSize": 22,
+     "backgroundColor": "#242563EB",
+     "innerBorder": {
+      "width": 1,
+      "color": "#2E2563EB"
+     },
+     "iconColor": "#60A5FA"
+    },
+    "layout": {
+     "type": "grid",
+     "columns": [
+      "auto",
+      "1fr",
+      "auto"
+     ],
+     "mainAxisAlignment": "spaceBetween",
+     "justifyContent": "space-between",
+     "alignItems": "center",
+     "crossAxisAlignment": "center",
+     "gap": 10,
+     "width": "expanded",
+     "accessoryAlign": "end",
+     "accessoryPlacement": "trailing",
+     "slots": {
+      "icon": {
+       "flex": 0,
+       "align": "start"
+      },
+      "content": {
+       "flex": 1,
+       "expand": true,
+       "width": "expanded"
+      },
+      "accessory": {
+       "flex": 0,
+       "align": "end"
+      }
+     }
+    },
+    "mainAxisAlignment": "spaceBetween",
+    "justifyContent": "space-between",
+    "accessoryAlign": "end",
+    "accessoryPlacement": "trailing"
+   },
+   "readOnly": true,
+   "writable": false,
+   "interactive": false,
+   "groupParameter": "Display",
+   "uiCount": 1,
+   "relatedUiCount": 1,
+   "showGroupCount": false,
+   "props": {
+    "readOnly": true,
+    "enabled": false,
+    "textColor": "#F8FAFC",
+    "valueColor": "#F8FAFC",
+    "variant": "terminal",
+    "promptSymbol": ">",
+    "promptColor": "#4ADE80",
+    "caretColor": "#4ADE80",
+    "fontFamily": "monospace",
+    "fontSize": 12,
+    "fontWeight": 600,
+    "fillColor": "#0B0F17",
+    "backgroundColor": "#0B0F17",
+    "borderColor": "#1F2937",
+    "focusedBorderColor": "#1F2937",
+    "borderWidth": 1,
+    "borderRadius": 8,
+    "hintColor": "#6B7280",
+    "selectable": true,
+    "minLines": 1,
+    "maxLines": null,
+    "expands": true,
+    "softWrap": true,
+    "keyboardType": "multiline",
+    "interactive": false,
+    "disabledOpacity": 1,
+    "disabledTextColor": "#F8FAFC",
+    "readOnlyTextColor": "#F8FAFC",
+    "showGroupCount": false,
+    "hideGroupCount": true
+   },
+   "flutterBinding": "state.parameters.4_display_command_0_console.value",
+   "fieldLabel": "",
+   "apiComponentIndex": 0,
+   "apiComponentKey": "command-0-console",
+   "renderable": true,
+   "uiParts": [
+    "textField"
+   ],
+   "enabled": false,
+   "name": "Display",
+   "type": "console",
+   "commands": [
+    {
+     "default_name": "Display",
+     "value": "0000",
+     "asperui_value": "0000",
+     "Field_description": "Data",
+     "type": "Range Value",
+     "data_type": "String",
+     "no_of_bytes": 2,
+     "byte_start_position": 1,
+     "ui_type": "console",
+     "local_control": "enable",
+     "ui_ids": 60,
+     "asperui": null,
+     "sno_asperui": null,
+     "asperui_values": null,
+     "ui_description": "Read",
+     "slider_step_value": 0,
+     "display_value": {
+      "min": "",
+      "max": ""
+     },
+     "field_level": "bytewise",
+     "parent_field_id": 0,
+     "id": 0,
+     "bitwise_mode": "Bytewise",
+     "start_bit": null,
+     "end_bit": null
+    },
+    {
+     "default_name": "Terminator",
+     "Field_description": "Terminator",
+     "value": "0A",
+     "asperui_value": "0A",
+     "type": "Fixed Value",
+     "data_type": "UnsignedInt",
+     "no_of_bytes": 1,
+     "byte_start_position": 3,
+     "ui_type": "None",
+     "local_control": "enable"
+    }
+   ],
+   "writeReady": false,
+   "deviceWriteSupported": false,
+   "preferredTransport": "cloud",
+   "missingFrameValues": [],
+   "cloudWrite": {
+    "enabled": true,
+    "actionType": "update",
+    "binding": "device.parameters.4_display_command_0_console",
+    "transport": "cloud"
+   },
+   "deviceWrite": {
+    "enabled": false,
+    "actionType": "send",
+    "dataSource": "deviceCommands",
+    "framePath": "deviceFrame",
+    "transport": "device"
+   }
+  }
+ ]
+}

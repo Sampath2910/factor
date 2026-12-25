@@ -2443,7 +2443,12 @@ class SduiRenderer {
       controls = controls.where(hasRenderTarget).toList(growable: false);
     }
 
-    final entries = _groupApiControls(controls);
+    // A group whose controls are all marked hidden by the schema is not
+    // painted. Hidden rows inside a visible group still count in its
+    // "N UI" chip (web), but are not drawn (see _responseRows).
+    final entries = _groupApiControls(controls)
+        .where((entry) => !entry.every(_schemaHidesControl))
+        .toList(growable: false);
 
     return Padding(
       padding: style.padding.add(style.margin),
@@ -2957,6 +2962,14 @@ class _ApiControlGroup extends StatelessWidget {
   }
 }
 
+/// The schema marks a control hidden with `visible: false` or
+/// `renderable: false`.
+bool _schemaHidesControl(Map<String, dynamic> control) {
+  bool isFalse(dynamic v) =>
+      v == false || v?.toString().trim().toLowerCase() == 'false';
+  return isFalse(control['visible']) || isFalse(control['renderable']);
+}
+
 /// Response rows of a trigger command stay hidden until that trigger is on.
 ///
 /// The schema says so with `deviceFrame.trigger_ui` containing true. The
@@ -2999,7 +3012,10 @@ Widget _responseRows({
     trigger ??= control;
   }
 
-  Widget column(List<Map<String, dynamic>> visible) {
+  Widget column(List<Map<String, dynamic>> rows) {
+    final visible = rows
+        .where((control) => !_schemaHidesControl(control))
+        .toList(growable: false);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

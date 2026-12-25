@@ -77,6 +77,7 @@ class HomeIconResolver {
     'layerGroup': FontAwesomeIcons.layerGroup,
     'solidHouse': FontAwesomeIcons.solidHouse,
     'solidUser': FontAwesomeIcons.solidUser,
+    'hardDrive': FontAwesomeIcons.hardDrive,
   };
 
   /// Icons whose plain package name is the outline glyph, while the same name
