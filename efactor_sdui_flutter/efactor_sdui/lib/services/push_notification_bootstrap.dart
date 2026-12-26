@@ -1779,6 +1779,28 @@ class PushNotificationBootstrap {
       }
       return null;
     });
+    // iOS PushKit minted/refreshed the VoIP token: register token_kind:"voip".
+    CircleConnectChannel.register('onVoipTokenUpdated', (call) async {
+      final data = _coerceStringMap(call.arguments);
+      final token = data?['token']?.toString() ?? '';
+      if (token.isNotEmpty) {
+        unawaited(IncomingCallService.instance.registerVoipToken(
+          token: token,
+          environment: data?['environment']?.toString() ?? 'sandbox',
+          bundleId: data?['bundleId']?.toString() ?? 'com.efactor.sdui',
+        ));
+      }
+      return null;
+    });
+    // iOS CallKit answer: open GRID Chat on the call (web owns WebRTC).
+    CircleConnectChannel.register('openCallOnAnswer', (call) async {
+      final data = _coerceStringMap(call.arguments);
+      if (data != null && data.isNotEmpty) {
+        unawaited(IncomingCallService.instance
+            .openAnsweredCall(IncomingCallData.fromJson(data)));
+      }
+      return null;
+    });
     CircleConnectChannel.register('openNotificationPayload', (call) async {
       final data = _coerceStringMap(call.arguments);
       logDebug('[PushBootstrap] native tap received '
@@ -1799,6 +1821,10 @@ class PushNotificationBootstrap {
 
     // iOS: drain any tap the native bridge buffered before Dart was ready.
     await _drainPendingIosTap();
+
+    // iOS: register the PushKit VoIP token and drain any CallKit answer that
+    // launched the app, both buffered natively before Dart was ready.
+    await _drainVoipHandoff();
 
     _tokenSub = messaging.onTokenRefresh.listen((refreshed) {
       IncomingCallService.instance.setDeviceToken(refreshed);
@@ -2284,6 +2310,41 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       }
     } catch (e) {
       logDebug('[PushBootstrap] getPendingNotificationTap error: $e');
+    }
+  }
+
+  /// iOS only: register the PushKit VoIP token and open any CallKit answer that
+  /// launched the app, both buffered natively before Dart was ready.
+  Future<void> _drainVoipHandoff() async {
+    if (kIsWeb || !Platform.isIOS) return;
+    const channel = MethodChannel('tech.efactor/circle_connect');
+    try {
+      final tokenInfo = _coerceStringMap(
+        await channel.invokeMethod<dynamic>('getVoipToken'),
+      );
+      final token = tokenInfo?['token']?.toString() ?? '';
+      if (token.isNotEmpty) {
+        unawaited(IncomingCallService.instance.registerVoipToken(
+          token: token,
+          environment: tokenInfo?['environment']?.toString() ?? 'sandbox',
+          bundleId: tokenInfo?['bundleId']?.toString() ?? 'com.efactor.sdui',
+        ));
+      }
+    } catch (e) {
+      logDebug('[PushBootstrap] getVoipToken error: $e');
+    }
+    try {
+      final pending = _coerceStringMap(
+        await channel.invokeMethod<dynamic>('getPendingCallAnswer'),
+      );
+      if (pending != null && pending.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(IncomingCallService.instance
+              .openAnsweredCall(IncomingCallData.fromJson(pending)));
+        });
+      }
+    } catch (e) {
+      logDebug('[PushBootstrap] getPendingCallAnswer error: $e');
     }
   }
 

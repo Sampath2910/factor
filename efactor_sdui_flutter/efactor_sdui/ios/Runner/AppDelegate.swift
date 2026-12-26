@@ -33,6 +33,14 @@ import WebKit
   private var lastHandledTapKey: String?
   private var lastHandledTapAt: Date?
 
+  // iOS VoIP calls (PushKit + CallKit). Native owns the ring + decline/hang-up
+  // so they work from a killed/locked phone; the WebView owns WebRTC media.
+  private let voipCallManager = VoipCallManager()
+  private var latestVoipToken: String?
+  private var latestVoipEnvironment = "sandbox"
+  private var latestVoipBundleId = "com.efactor.sdui"
+  private var pendingCallAnswer: [String: Any]?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -56,6 +64,7 @@ import WebKit
       registerCircleConnectBridge(with: controller.binaryMessenger)
       isBridgeRegistered = true
     }
+    voipCallManager.start(appDelegate: self)
     return result
   }
 
@@ -275,13 +284,36 @@ import WebKit
       case "stopIncomingRing":
         self.stopIncomingRing()
         result(true)
-      case "startOngoingCallService", "stopOngoingCallService":
+      case "startOngoingCallService":
         // Audio focus/session/routing are owned solely by startCallAudio/
-        // endCallAudio. callStarted/callEnded no longer touch audio (iOS has no
-        // foreground-service concept, so these are no-ops here).
+        // endCallAudio. iOS has no foreground-service concept, so this is a
+        // no-op (the CallKit call already exists once answered).
+        result(true)
+      case "stopOngoingCallService":
+        // The web call ended (remote hang-up / local End): clear the CallKit
+        // call UI. Does not post to the server — the web side already ended it.
+        self.voipCallManager.endCallFromWeb(callId: args?["callId"] as? String)
         result(true)
       case "isOngoingCallActive":
         result(self.isOngoingCallAudioActive)
+      case "getVoipToken":
+        // Dart drains the latest PushKit VoIP token on launch and registers it.
+        if let token = self.latestVoipToken, !token.isEmpty {
+          result([
+            "token": token,
+            "environment": self.latestVoipEnvironment,
+            "bundleId": self.latestVoipBundleId,
+          ])
+        } else {
+          result(nil)
+        }
+      case "getPendingCallAnswer":
+        // Dart is now ready to receive the CallKit answer hand-off; return and
+        // clear any buffered during a cold start triggered by answering.
+        self.isDartNotificationReady = true
+        let pending = self.pendingCallAnswer
+        self.pendingCallAnswer = nil
+        result(pending)
       case "openNotificationChannelSettings", "openAppNotificationSettings", "openNotificationSettings":
         if let url = URL(string: UIApplication.openSettingsURLString), UIApplication.shared.canOpenURL(url) {
           UIApplication.shared.open(url, options: [:], completionHandler: nil)
@@ -839,6 +871,36 @@ import WebKit
       ?? (window?.rootViewController as? FlutterViewController)
       ?? (activeWindow()?.rootViewController as? FlutterViewController)
     return controller?.binaryMessenger
+  }
+
+  // MARK: - iOS VoIP (PushKit/CallKit) bridge to Dart
+
+  /// PushKit handed us a fresh VoIP token. Push it to Dart to register with
+  /// token_kind:"voip"; if Dart isn't up yet it drains it via getVoipToken.
+  func voipTokenDidUpdate(token: String, environment: String, bundleId: String) {
+    latestVoipToken = token
+    latestVoipEnvironment = environment
+    latestVoipBundleId = bundleId
+    let payload: [String: Any] = ["token": token, "environment": environment, "bundleId": bundleId]
+    DispatchQueue.main.async {
+      if let messenger = self.currentBinaryMessenger() {
+        let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+        channel.invokeMethod("onVoipTokenUpdated", arguments: payload)
+      }
+    }
+  }
+
+  /// The user answered in the CallKit UI. Hand the call off to Dart to open the
+  /// WebView (web owns WebRTC). Buffered if Dart isn't ready (cold-start answer).
+  func voipCallAnswered(_ payload: [String: Any]) {
+    DispatchQueue.main.async {
+      if self.isDartNotificationReady, let messenger = self.currentBinaryMessenger() {
+        let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+        channel.invokeMethod("openCallOnAnswer", arguments: payload)
+      } else {
+        self.pendingCallAnswer = payload
+      }
+    }
   }
 }
 

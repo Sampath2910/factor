@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../grid_sdui/grid_in_app_webview_page.dart';
 import 'call_lifecycle_tracker.dart';
 import 'call_permission_helper.dart';
+import 'circle_connect_device_key_store.dart';
 import 'grid_chat_message_notification.dart';
 import 'ongoing_call_service.dart';
 import 'push_notification_bootstrap.dart';
@@ -878,6 +879,121 @@ class IncomingCallService {
         ),
       ),
     );
+  }
+
+  /// iOS CallKit answer hand-off: the user tapped Answer in the system call UI,
+  /// so open GRID Chat on the call (the web app owns WebRTC media). Mirrors the
+  /// Android background-answer path.
+  Future<void> openAnsweredCall(IncomingCallData call) async {
+    if (call.callId.isNotEmpty) {
+      unawaited(CallLifecycleTracker.markCallFinished(call.callId));
+      beginAnswer(call.callId);
+    }
+    dismissCall();
+
+    if (GridInAppWebViewPage.isPageOpen) {
+      await GridInAppWebViewPage.handleCallAction(
+        action: 'answer',
+        callId: call.callId,
+        gridId: call.callerGridId,
+        userId: call.callerUserId,
+        callType: call.callType,
+      );
+      return;
+    }
+
+    final base =
+        call.roomUrl.isNotEmpty ? call.roomUrl : IncomingCallData.defaultCallUrl;
+    final uri = Uri.parse(base);
+    final qp = Map<String, String>.from(uri.queryParameters);
+    qp['call_action'] = 'answer';
+    qp['call_id'] = call.callId;
+    qp['call_type'] = call.isVideo ? 'video' : 'audio';
+    if (call.callerGridId.isNotEmpty) qp['grid_id'] = call.callerGridId;
+    final answerUri = uri.replace(queryParameters: qp);
+
+    final targetContext = await _waitForNavigatorContext();
+    if (targetContext != null && targetContext.mounted) {
+      logGridChatNavigation(call.callId);
+      await Navigator.of(targetContext).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => GridInAppWebViewPage(
+            uri: answerUri,
+            title: 'Circle Connect',
+            showAppBar: false,
+            accessToken: activeAccessToken,
+            userId: activeUserId,
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Registers the iOS PushKit VoIP token with the grid-chat native-token
+  /// endpoint (token_kind:"voip"), reusing the same installation id and session
+  /// as the FCM registration. Contract confirmed with the grid-chat team.
+  Future<bool> registerVoipToken({
+    required String token,
+    required String environment,
+    required String bundleId,
+    http.Client? client,
+  }) async {
+    final cleanToken = token.trim();
+    if (cleanToken.isEmpty) return false;
+    final uri = Uri.tryParse(
+      'https://efactor.tech/index.php/grid-chat/api/push/native-token',
+    );
+    if (uri == null) return false;
+
+    final httpClient = client ?? http.Client();
+    try {
+      final installationId =
+          (await CircleConnectDeviceKeyStore.instance.getInstallationId()) ?? '';
+      final rawToken = (activeAccessToken ?? '').trim();
+      final bearer = rawToken.startsWith('Bearer ')
+          ? rawToken.substring(7).trim()
+          : rawToken;
+      final cookies =
+          await getCookiesForUrl('https://efactor.tech/index.php/grid-chat');
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (cookies.isNotEmpty) 'Cookie': cookies,
+        if (bearer.isNotEmpty) ...{
+          'Authorization': 'Bearer $bearer',
+          'access_token': bearer,
+        },
+      };
+      final payload = jsonEncode(<String, dynamic>{
+        // Backend's push/native-token requires `device_token` (same field as the
+        // FCM registration). The VoIP token itself goes in `voip_token` (the
+        // endpoint reports `voip_token_saved`); `token`/`token_kind` kept for the
+        // grid-chat VoIP contract. token_type:"apns_voip" matches the existing
+        // registerDeviceTokenWithBackend convention.
+        'device_token': cleanToken,
+        'voip_token': cleanToken,
+        'token': cleanToken,
+        'installation_id': installationId,
+        'platform': 'ios',
+        'token_kind': 'voip',
+        'token_type': 'apns_voip',
+        'bundle_id': bundleId,
+        'environment': environment,
+        if (activeUserId != null) 'user_id': activeUserId.toString(),
+      });
+      final resp = await httpClient.post(uri, headers: headers, body: payload);
+      // ignore: avoid_print
+      logDebug(
+        '[IncomingCallService] registerVoipToken -> status=${resp.statusCode} body=${resp.body}',
+      );
+      return resp.statusCode >= 200 && resp.statusCode < 300;
+    } catch (e) {
+      // ignore: avoid_print
+      logDebug('[IncomingCallService] registerVoipToken error: $e');
+      return false;
+    } finally {
+      if (client == null) httpClient.close();
+    }
   }
 
   /// User tapped notification body: opens full-screen ringing UI with call_action=show.
