@@ -39,6 +39,7 @@ import 'grid_offline_outbox_service.dart';
 import 'grid_schema_repository.dart';
 import 'grid_shell_pool.dart';
 import 'grid_web_snapshot.dart';
+import 'ios_edge_swipe_back.dart';
 import '../services/json_http.dart';
 
 /// Transition detected across `Connectivity().onConnectivityChanged` updates.
@@ -149,6 +150,7 @@ class GridInAppWebViewPage extends StatefulWidget {
     this.onRequestHide,
     this.revealSignal,
     this.onChromeVisibilityChanged,
+    this.onExit,
   });
 
   final Uri uri;
@@ -165,6 +167,33 @@ class GridInAppWebViewPage extends StatefulWidget {
   /// navigates back into Professional Space / Circle Connect. Null for normal
   /// route-pushed pages, which own their own chrome.
   final ValueChanged<bool>? onChromeVisibilityChanged;
+
+  /// When set, leaving this page calls [onExit] instead of popping a route.
+  /// Used by the cold-start handoff shell (call answer / chat / target URL
+  /// opened before Home was built): the page is the shell's root widget, so
+  /// there is no route underneath to pop. The shell clears its handoff and
+  /// shows Home. Circle Connect still refuses to leave during a live call.
+  /// Null for every normal route-pushed page.
+  final VoidCallback? onExit;
+
+  /// True when this page shows the native app bar (back, title, reload,
+  /// close). Always when [showAppBar] is set. On iOS also for every
+  /// route-pushed page except Circle Connect: iPhone has no system back
+  /// button and `PopScope(canPop: false)` turns off the edge swipe, so
+  /// without the bar a full-screen web page (Drive, Grid modules, Home web
+  /// tiles, shared links, its sign-in page) has no way out. Keep-alive
+  /// pages (hosted by the Grid page) and Circle Connect (own header with the
+  /// logo exit) keep full screen and rely on the edge swipe.
+  @visibleForTesting
+  static bool usesNativeBackBar({
+    required bool showAppBar,
+    required bool isIOS,
+    required bool keepAliveHosted,
+    required bool isCircleConnect,
+  }) {
+    if (showAppBar) return true;
+    return isIOS && !keepAliveHosted && !isCircleConnect;
+  }
 
   /// When set, this page is hosted by a persistent keep-alive host (the Grid Hub
   /// for Professional Space) rather than pushed as its own route. Exiting then
@@ -4671,6 +4700,20 @@ Error: $error
       widget.onRequestHide!.call();
       return;
     }
+    // Cold-start handoff: this page is the shell's root, so hand back to the
+    // shell (which shows Home) instead of replacing the root route with the
+    // Grid page. Same live-call rule as the keep-alive hide above.
+    if (widget.onExit != null) {
+      if (_isCircleConnect && OngoingCallService.instance.isCallActive) {
+        debugPrint(
+          '[GridInAppWebView] handoff exit ignored: active call in progress.',
+        );
+        return;
+      }
+      _isPopping = true;
+      widget.onExit!.call();
+      return;
+    }
     _isPopping = true;
     final nav = Navigator.of(context);
     if (nav.canPop()) {
@@ -6301,9 +6344,25 @@ Future<bool> _showCustomJsConfirmDialog(
     );
   }
 
+  bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// App-bar close: leave the page without unwinding web history. Same exit
+  /// path as back once history is empty (hide keep-alive / hand back to the
+  /// cold-start shell / pop), including the live-call guard.
+  void _closePage() {
+    if (_isPopping) return;
+    _safeExitToGrid();
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = widget.title?.trim();
+    final nativeBar = GridInAppWebViewPage.usesNativeBackBar(
+      showAppBar: widget.showAppBar,
+      isIOS: _isIOS,
+      keepAliveHosted: widget.onRequestHide != null,
+      isCircleConnect: _isCircleConnect,
+    );
     return PopScope(
       // Normal (route-pushed) pages keep canPop:false and handle back via
       // _handlePopScope — unchanged. A keep-alive-hosted page (Professional
@@ -6313,7 +6372,7 @@ Future<bool> _showCustomJsConfirmDialog(
       onPopInvokedWithResult: (bool didPop, dynamic result) =>
           _handlePopScope(didPop),
       child: Scaffold(
-        appBar: widget.showAppBar
+        appBar: nativeBar
             ? AppBar(
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back),
@@ -6329,16 +6388,18 @@ Future<bool> _showCustomJsConfirmDialog(
                     tooltip: 'Reload page',
                     onPressed: _retry,
                   ),
+                  // Close leaves the page now; back (leading) steps through
+                  // web history first.
                   IconButton(
                     icon: const Icon(Icons.close),
                     tooltip: 'Close',
-                    onPressed: _handleBackPress,
+                    onPressed: _closePage,
                   ),
                 ],
               )
             : null,
         body: SafeArea(
-          top: !widget.showAppBar,
+          top: !nativeBar,
           bottom: true,
           child: Stack(
             children: <Widget>[
@@ -6445,7 +6506,7 @@ Future<bool> _showCustomJsConfirmDialog(
                     ),
                   ),
                 ),
-              if (!widget.showAppBar && _isCircleConnect)
+              if (!nativeBar && _isCircleConnect)
                 Positioned(
                   top: 0,
                   left: 0,
@@ -6454,6 +6515,15 @@ Future<bool> _showCustomJsConfirmDialog(
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
                     onTap: _handleTopLeftTap,
+                  ),
+                ),
+              // iPhone: PopScope(canPop:false) disables the system edge
+              // swipe, so restore it here. It runs the same back logic as
+              // Android back (web history first, then close / hide).
+              if (_isIOS)
+                Positioned.fill(
+                  child: IosEdgeSwipeBack(
+                    onBack: () => unawaited(_handlePopScope(false)),
                   ),
                 ),
               if (_isConnectingCall) _buildConnectingCallOverlay(),
