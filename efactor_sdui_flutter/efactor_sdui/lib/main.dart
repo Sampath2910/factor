@@ -128,6 +128,10 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
   PendingCallAnswer? _latched;
   PendingChatOpen? _latchedChat;
   String? _latchedTargetUrl;
+
+  /// Call id whose handoff page the user already left. Its pending answer
+  /// may still be set until delivered; it must not re-open the page.
+  String? _exitedCallId;
   final IncomingCallService _calls = IncomingCallService.instance;
   final GridChatMessageNotifications _messages =
       GridChatMessageNotifications.instance;
@@ -182,7 +186,9 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
     _calls.activeUserId = _userId();
 
     final pending = _calls.pendingAnswer;
-    if (pending != null && !_calls.navigatorCovered) {
+    if (pending != null &&
+        !_calls.navigatorCovered &&
+        pending.callId != _exitedCallId) {
       if (_latched?.callId != pending.callId) {
         _latched = pending;
         _calls.logGridChatNavigation(pending.callId);
@@ -219,6 +225,20 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
     }
   }
 
+  /// The handoff page was left (back button / edge swipe / web exit). The
+  /// page is this shell's root widget, so there is no route to pop: clear the
+  /// handoff and show Home, instead of the page replacing the whole signed-in
+  /// shell with the Grid page.
+  void _exitHandoff() {
+    if (!mounted) return;
+    setState(() {
+      _exitedCallId = _latched?.callId ?? _exitedCallId;
+      _latched = null;
+      _latchedChat = null;
+      _latchedTargetUrl = null;
+    });
+  }
+
   int? _userId() {
     final rawCandidates = <dynamic>[
       widget.authState.read('auth.userId'),
@@ -244,6 +264,7 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
         showAppBar: false,
         accessToken: widget.authState.accessToken,
         userId: _userId(),
+        onExit: _exitHandoff,
       );
     }
     final chat = _latchedChat;
@@ -260,6 +281,7 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
         showAppBar: false,
         accessToken: widget.authState.accessToken,
         userId: _userId(),
+        onExit: _exitHandoff,
       );
     }
     final targetUrl = _latchedTargetUrl;
@@ -271,6 +293,7 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
         showAppBar: false,
         accessToken: widget.authState.accessToken,
         userId: _userId(),
+        onExit: _exitHandoff,
       );
     }
     return LocationStartupGate(
