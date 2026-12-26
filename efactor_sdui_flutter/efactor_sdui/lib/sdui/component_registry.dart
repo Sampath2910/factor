@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
 import 'action_registry.dart';
+import 'icons.dart';
 import 'renderer.dart';
 import 'style.dart';
 import 'schema_guard.dart';
@@ -2237,6 +2238,37 @@ class ComponentRegistry {
     );
   }
 
+  /// `visual.icon` of the slider node bound to [binding] inside that
+  /// control's own component.widgetTree; '' when the schema declares none.
+  @visibleForTesting
+  static String sliderVisualIconFromControl(AppState state, String binding) {
+    if (binding.isEmpty) return '';
+    final tree = state.controlForBinding(binding)?['component']?['widgetTree'];
+    var found = '';
+    void walk(dynamic node) {
+      if (found.isNotEmpty || node is! Map) return;
+      final properties = node['properties'];
+      if (properties is Map && properties['binding']?.toString() == binding) {
+        final nodeProps = properties['props'];
+        final visual = nodeProps is Map ? nodeProps['visual'] : null;
+        final icon = visual is Map ? visual['icon']?.toString().trim() : null;
+        if (icon != null && icon.isNotEmpty) {
+          found = icon;
+          return;
+        }
+      }
+      final children = node['children'];
+      if (children is List) {
+        for (final child in children) {
+          walk(child);
+        }
+      }
+    }
+
+    walk(tree);
+    return found;
+  }
+
   static Widget _buildSliderWidget({
     required BuildContext context,
     required Map<String, dynamic> node,
@@ -2295,6 +2327,17 @@ class ComponentRegistry {
     final kickerFontSize = _asDouble(effectiveProps['kickerFontSize']);
     final kickerFontWeight = _fontWeight(effectiveProps['kickerFontWeight']);
     final statusColor = SduiStyle.color(effectiveProps['_statusColor']);
+    // Icon the schema shows beside the slider title (e.g. the TIMER clock):
+    // props.visual.icon, drawn from the schema icon library like card icons.
+    // The shared slider template may not carry the control's own `visual`,
+    // so fall back to the control's slider node with this binding.
+    final kickerVisual = effectiveProps['visual'];
+    final propsKickerIcon = kickerVisual is Map
+        ? kickerVisual['icon']?.toString().trim() ?? ''
+        : '';
+    final kickerIconName = propsKickerIcon.isNotEmpty
+        ? propsKickerIcon
+        : sliderVisualIconFromControl(state, binding);
     final isTimerVariant = variant == 'timer';
     final showLabels = effectiveProps['showMinMaxLabels'] == true;
     final showTickMarks = effectiveProps['showTickMarks'];
@@ -2570,7 +2613,15 @@ class ComponentRegistry {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (statusColor != null) ...[
+                  if (kickerIconName.isNotEmpty) ...[
+                    SduiIcon(
+                      schema: state.schema,
+                      name: kickerIconName,
+                      size: kickerFontSize ?? rangeFontSize ?? 12,
+                      color: statusColor ?? kickerColor ?? labelColor,
+                    ),
+                    const SizedBox(width: 6),
+                  ] else if (statusColor != null) ...[
                     Container(
                       width: 7,
                       height: 7,

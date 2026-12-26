@@ -3009,6 +3009,49 @@ class HomeSduiRenderer {
     final value = _textValue(face['value'], item: item);
     final unit = _textValue(face['unit'], item: item);
 
+    // The value line is drawn unless it only repeats the title (e.g. a clock
+    // face whose value is the same local.time snapshot), or contentLayout
+    // names its fields and none of primaryField / secondaryField / valueField
+    // is "value". Stat faces (primaryField "value") and price faces
+    // (valueField "value") keep their value.
+    final namedFields = <String>{
+      contentLayout['primaryField']?.toString().trim() ?? '',
+      contentLayout['secondaryField']?.toString().trim() ?? '',
+      contentLayout['valueField']?.toString().trim() ?? '',
+    }..remove('');
+    final showValueLine = value.isNotEmpty &&
+        value != title &&
+        (namedFields.isEmpty || namedFields.contains('value'));
+
+    // liveSource "time": the schema title is the server's snapshot of the
+    // local time, so the device's live time is shown instead.
+    final liveTime =
+        face['liveSource']?.toString().trim().toLowerCase() == 'time';
+    Widget titleText(
+      String text, {
+      required TextAlign textAlign,
+      int? maxLines,
+      TextOverflow? overflow,
+      TextStyle? style,
+    }) {
+      if (liveTime) {
+        return HomeLiveClockText(
+          fallback: text,
+          textAlign: textAlign,
+          maxLines: maxLines,
+          overflow: overflow,
+          style: style,
+        );
+      }
+      return Text(
+        text,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+        style: style,
+      );
+    }
+
     final tileWidth = _d(face['width']) ??
         _d(appearance['width']) ??
         _d(parent['width']) ??
@@ -3103,7 +3146,7 @@ class HomeSduiRenderer {
             : CrossAxisAlignment.center,
         children: [
           if (title.isNotEmpty)
-            Text(
+            titleText(
               title,
               textAlign: align,
               maxLines: titleMaxLines ?? 2,
@@ -3169,7 +3212,7 @@ class HomeSduiRenderer {
             if (hasText) SizedBox(height: iconTitleGap!),
           ],
           if (title.isNotEmpty)
-            Text(
+            titleText(
               title,
               textAlign: TextAlign.center,
               maxLines: titleMaxLines!,
@@ -3180,7 +3223,7 @@ class HomeSduiRenderer {
                 fontSize: titleSize!,
               ),
             ),
-          if (value.isNotEmpty) ...[
+          if (showValueLine) ...[
             SizedBox(height: detailGap!),
             Text(
               '$value$unit',
@@ -5850,5 +5893,85 @@ class FaIconAdapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FaIcon(icon, color: color, size: size);
+  }
+}
+
+/// Device local time for a Home face with `liveSource: "time"`.
+///
+/// Formatted with the app's localizations and the phone's 12/24-hour
+/// setting; refreshed at every minute change. Shows [fallback] (the schema
+/// title) when no localizations are available.
+class HomeLiveClockText extends StatefulWidget {
+  const HomeLiveClockText({
+    super.key,
+    required this.fallback,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+    this.style,
+    this.now,
+  });
+
+  final String fallback;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextStyle? style;
+
+  /// Clock source; tests pass a fixed time.
+  final DateTime Function()? now;
+
+  @override
+  State<HomeLiveClockText> createState() => _HomeLiveClockTextState();
+}
+
+class _HomeLiveClockTextState extends State<HomeLiveClockText> {
+  Timer? _timer;
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleNextMinute();
+  }
+
+  void _scheduleNextMinute() {
+    final now = _now();
+    final nextMinute = DateTime(now.year, now.month, now.day, now.hour,
+        now.minute + 1);
+    _timer?.cancel();
+    _timer = Timer(nextMinute.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleNextMinute();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = Localizations.of<MaterialLocalizations>(
+      context,
+      MaterialLocalizations,
+    );
+    final text = localizations?.formatTimeOfDay(
+          TimeOfDay.fromDateTime(_now()),
+          alwaysUse24HourFormat:
+              MediaQuery.maybeAlwaysUse24HourFormatOf(context) ?? false,
+        ) ??
+        '';
+    return Text(
+      text.isEmpty ? widget.fallback : text,
+      textAlign: widget.textAlign,
+      maxLines: widget.maxLines,
+      overflow: widget.overflow,
+      style: widget.style,
+    );
   }
 }
