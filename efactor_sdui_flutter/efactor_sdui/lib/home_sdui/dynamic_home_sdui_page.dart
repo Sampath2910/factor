@@ -1156,6 +1156,10 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
           },
           child: Scaffold(
             backgroundColor: background,
+            // While the Grid tab's kept-alive WebView is fullscreen, that page
+            // handles the keyboard itself (Professional Space resizes once to
+            // the final keyboard height; Circle Connect keeps its own resize).
+            resizeToAvoidBottomInset: chromeHiddenForGrid ? false : null,
             // Hide the shell chrome while the Grid tab's kept-alive Professional
             // Space host is fullscreen, so it covers the whole screen (no top
             // back bar, no bottom nav) exactly like the old pushed-route did —
