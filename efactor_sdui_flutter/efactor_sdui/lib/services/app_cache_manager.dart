@@ -15,6 +15,7 @@ import '../iot_sdui/iot_schema_repository.dart';
 import '../iot_sdui/iot_sdui_state.dart';
 import '../sdui/sdui_network_image_cache.dart';
 import 'circle_connect_device_key_store.dart';
+import 'circle_connect_lock_service.dart';
 import 'device_parameter_store.dart';
 import 'efactor_cloud_service.dart';
 import 'json_http.dart';
@@ -60,6 +61,13 @@ class AppCacheManager {
       await CircleConnectDeviceKeyStore.instance.revokeOnLogout();
     } catch (e) {
       logDebug('[AppCacheManager] CircleConnect device key revoke error: $e');
+    }
+
+    // 0c. Circle Connect Locked chats keys (after gridChatClearOfflineData)
+    try {
+      await CircleConnectLockService.instance.deleteAllKeysOnLogout();
+    } catch (e) {
+      logDebug('[AppCacheManager] CircleConnect lock keys delete error: $e');
     }
 
     // 1. Cloud connections & discovery

@@ -119,6 +119,8 @@ kotlin {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    // AppCompat themes (styles.xml) for the fingerprint prompt on Android 9 and older.
+    implementation("androidx.appcompat:appcompat:1.7.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Grid Chat "Create sticker" auto cut-out (SubjectCutoutBridge.kt).
     // Model is provided by Google Play services, not bundled in the APK.
