@@ -155,6 +155,7 @@ class GridInAppWebViewPage extends StatefulWidget {
     this.revealSignal,
     this.onChromeVisibilityChanged,
     this.onExit,
+    this.authenticateTarget = false,
   });
 
   final Uri uri;
@@ -179,6 +180,14 @@ class GridInAppWebViewPage extends StatefulWidget {
   /// shows Home. Circle Connect still refuses to leave during a live call.
   /// Null for every normal route-pushed page.
   final VoidCallback? onExit;
+
+  /// True when this page opens an exact GRID target from outside the normal
+  /// in-app flow (push notification tap, cold-start target handoff). The web
+  /// signs the WebView in from `grid_sso` on the target URL itself (its
+  /// sign-in page does not honour redirect targets), so the page adds
+  /// `grid_sso` to [uri] before the first load when it is missing. False for
+  /// every other open, which keeps its existing behaviour.
+  final bool authenticateTarget;
 
   /// True when this page shows the native app bar (back, title, reload,
   /// close). Always when [showAppBar] is set. On iOS also for every
@@ -320,6 +329,28 @@ class GridInAppWebViewPage extends StatefulWidget {
       return Uri.tryParse(normalizeUrl(str)) ?? uri;
     }
     return uri;
+  }
+
+  /// Professional Space resizes the WebView once to the final keyboard height
+  /// on Android; iOS keeps the WebView at full height. Other pages keep the
+  /// default Scaffold resize.
+  static bool usesSettledKeyboardInset({
+    required bool isProfessionalSpace,
+    required bool isIOS,
+  }) =>
+      isProfessionalSpace && !isIOS;
+
+  /// Bottom inset of a Professional Space WebView: the system bottom padding,
+  /// or on Android the settled keyboard height when that is larger.
+  static double professionalSpaceBottomInset({
+    required bool isIOS,
+    required double settledKeyboardInset,
+    required double viewPaddingBottom,
+  }) {
+    if (isIOS) return viewPaddingBottom;
+    return settledKeyboardInset > viewPaddingBottom
+        ? settledKeyboardInset
+        : viewPaddingBottom;
   }
 
   static bool shouldInjectSso(
@@ -975,6 +1006,67 @@ class GridInAppWebViewPage extends StatefulWidget {
 
   static String? _pendingTargetUrl;
 
+  /// Signed-in session for GRID targets opened outside a page that already
+  /// carries the token (push taps). Set on sign-in, cleared on sign-out.
+  static String? _sessionAccessToken;
+  static int? _sessionUserId;
+
+  static void attachSession({required String accessToken, int? userId}) {
+    final token = accessToken.trim();
+    _sessionAccessToken = token.isEmpty ? null : token;
+    _sessionUserId = userId;
+  }
+
+  static void detachSession() {
+    _sessionAccessToken = null;
+    _sessionUserId = null;
+  }
+
+  @visibleForTesting
+  static String? get sessionAccessTokenForTest => _sessionAccessToken;
+
+  @visibleForTesting
+  static int? get sessionUserIdForTest => _sessionUserId;
+
+  /// Test seam for [withGridSso]. Production uses
+  /// [GridSchemaRepository.resolveAuthenticatedUri].
+  @visibleForTesting
+  static Future<Uri> Function(Uri uri, {required String accessToken, int? userId})?
+      gridSsoResolverOverride;
+
+  /// Same bound the page already uses for the Circle Connect grid_sso resolve.
+  static const Duration _gridSsoResolveTimeout = Duration(seconds: 8);
+
+  /// Returns [uri] with `grid_sso` for a GRID target, so the web signs the
+  /// WebView in on that exact page instead of routing through sign-in (which
+  /// falls back to the home page). Returns [uri] unchanged when it already has
+  /// `grid_sso`, when there is no signed-in token, or when no `grid_sso` can be
+  /// resolved (an `access_token` query fallback is never used).
+  static Future<Uri> withGridSso(
+    Uri uri, {
+    String? accessToken,
+    int? userId,
+  }) async {
+    if (uri.queryParameters.containsKey('grid_sso')) return uri;
+    final token = (accessToken ?? '').trim().isNotEmpty
+        ? accessToken!.trim()
+        : (_sessionAccessToken ?? '');
+    if (token.isEmpty) return uri;
+    final uid = userId ?? _sessionUserId;
+    try {
+      final override = gridSsoResolverOverride;
+      final resolved = override != null
+          ? await override(uri, accessToken: token, userId: uid)
+          : await GridSchemaRepository(accessToken: token, userId: uid)
+              .resolveAuthenticatedUri(normalizeUri(uri))
+              .timeout(_gridSsoResolveTimeout);
+      return resolved.queryParameters.containsKey('grid_sso') ? resolved : uri;
+    } catch (e) {
+      debugPrint('[GridInAppWebView] grid_sso resolve failed, opening as is: $e');
+      return uri;
+    }
+  }
+
   /// Listenable for pending target URL navigation during cold starts.
   static final ValueNotifier<String?> pendingTargetUrlListenable =
       ValueNotifier<String?>(null);
@@ -1000,7 +1092,14 @@ class GridInAppWebViewPage extends StatefulWidget {
     }
     if (_activeState != null && _activeState!.mounted) {
       try {
-        await _activeState!._controller.loadRequest(Uri.parse(cleanUrl));
+        final active = _activeState!;
+        final target = await withGridSso(
+          uri,
+          accessToken: active.widget.accessToken,
+          userId: active.widget.userId,
+        );
+        if (!active.mounted) return false;
+        await active._controller.loadRequest(target);
         return true;
       } catch (e) {
         debugPrint('[GridInAppWebView] loadTargetUrl failed: $e');
@@ -1014,7 +1113,12 @@ class GridInAppWebViewPage extends StatefulWidget {
         unawaited(
           nav.push<void>(
             MaterialPageRoute<void>(
-              builder: (_) => GridInAppWebViewPage(uri: uri),
+              builder: (_) => GridInAppWebViewPage(
+                uri: uri,
+                accessToken: _sessionAccessToken,
+                userId: _sessionUserId,
+                authenticateTarget: true,
+              ),
             ),
           ),
         );
@@ -1035,8 +1139,12 @@ class GridInAppWebViewPage extends StatefulWidget {
               unawaited(
                 retryNav.push<void>(
                   MaterialPageRoute<void>(
-                    builder: (_) =>
-                        GridInAppWebViewPage(uri: Uri.parse(latchedUrl)),
+                    builder: (_) => GridInAppWebViewPage(
+                      uri: Uri.parse(latchedUrl),
+                      accessToken: _sessionAccessToken,
+                      userId: _sessionUserId,
+                      authenticateTarget: true,
+                    ),
                   ),
                 ),
               );
@@ -1193,6 +1301,17 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   /// [_effectiveUri] falls back to the plain widget.uri when unset. Circle
   /// Connect only — Professional Space never sets this.
   Uri? _authenticatedCcUri;
+
+  /// Professional Space keyboard handling (see [didChangeMetrics]): the
+  /// keyboard height last applied to the WebView, and the height seen on the
+  /// previous frame while the keyboard animates.
+  double _settledKeyboardInset = 0;
+  double? _lastSeenKeyboardInset;
+
+  /// Keyboard height this page still has to make room for, read from
+  /// MediaQuery in [build] (0 when an ancestor Scaffold already made room).
+  double _mediaKeyboardInset = 0;
+  bool _keyboardSettleCheckScheduled = false;
 
   /// Last known connectivity, kept current by [_connectivitySub] and
   /// [_isOnline]. Lets [onPageStarted] inject the offline marker synchronously
@@ -1600,6 +1719,43 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     } else {
       _dispatchWebViewVisibility(false);
     }
+  }
+
+  /// Professional Space pages size the chat themselves from visualViewport.
+  /// On Android the WebView is resized once, to the final keyboard height,
+  /// instead of on every animation frame; on iOS it keeps its full height.
+  bool get _usesSettledKeyboardInset =>
+      GridInAppWebViewPage.usesSettledKeyboardInset(
+        isProfessionalSpace: _isProfessionalSpace,
+        isIOS: _isIOS,
+      );
+
+  @override
+  void didChangeMetrics() {
+    _scheduleKeyboardSettleCheck();
+  }
+
+  double _currentKeyboardInset() => _mediaKeyboardInset;
+
+  /// Applies the keyboard height once it is the same on two frames in a row
+  /// (the keyboard animation has ended).
+  void _scheduleKeyboardSettleCheck() {
+    if (!_usesSettledKeyboardInset || _keyboardSettleCheckScheduled) return;
+    _keyboardSettleCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _keyboardSettleCheckScheduled = false;
+      if (!mounted) return;
+      final inset = _currentKeyboardInset();
+      if (inset == _lastSeenKeyboardInset) {
+        if (inset != _settledKeyboardInset) {
+          setState(() => _settledKeyboardInset = inset);
+        }
+        return;
+      }
+      _lastSeenKeyboardInset = inset;
+      _scheduleKeyboardSettleCheck();
+      WidgetsBinding.instance.scheduleFrame();
+    });
   }
 
   @override
@@ -5272,9 +5428,11 @@ Error: $error
     // grid_sso), which reaches the web unauthenticated and shows the login page
     // (the session cookie is never established). Resolve the authenticated URL
     // the same way the in-app open does, so the grid_sso handshake sets the
-    // session cookie before the first load. Scoped to Circle Connect; Professional
-    // Space and already-authenticated URLs (which carry grid_sso) are untouched.
-    if (_isCircleConnect &&
+    // session cookie before the first load. Scoped to Circle Connect and to
+    // exact GRID targets opened from a push / target handoff
+    // ([GridInAppWebViewPage.authenticateTarget]); other Professional Space
+    // opens and already-authenticated URLs (which carry grid_sso) are untouched.
+    if ((_isCircleConnect || widget.authenticateTarget) &&
         !widget.uri.queryParameters.containsKey('grid_sso') &&
         _authenticatedCcUri == null) {
       try {
@@ -6394,6 +6552,9 @@ Future<bool> _showCustomJsConfirmDialog(
   @override
   Widget build(BuildContext context) {
     final title = widget.title?.trim();
+    if (_usesSettledKeyboardInset) {
+      _mediaKeyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    }
     final nativeBar = GridInAppWebViewPage.usesNativeBackBar(
       showAppBar: widget.showAppBar,
       isIOS: _isIOS,
@@ -6409,6 +6570,10 @@ Future<bool> _showCustomJsConfirmDialog(
       onPopInvokedWithResult: (bool didPop, dynamic result) =>
           _handlePopScope(didPop),
       child: Scaffold(
+        // Professional Space: the WebView is not resized on every keyboard
+        // animation frame (see _usesSettledKeyboardInset). Other pages keep
+        // the default.
+        resizeToAvoidBottomInset: _isProfessionalSpace ? false : null,
         appBar: nativeBar
             ? AppBar(
                 leading: IconButton(
@@ -6435,9 +6600,19 @@ Future<bool> _showCustomJsConfirmDialog(
                 ],
               )
             : null,
-        body: SafeArea(
+        body: Padding(
+          padding: EdgeInsets.only(
+            bottom: _isProfessionalSpace
+                ? GridInAppWebViewPage.professionalSpaceBottomInset(
+                    isIOS: _isIOS,
+                    settledKeyboardInset: _settledKeyboardInset,
+                    viewPaddingBottom: MediaQuery.viewPaddingOf(context).bottom,
+                  )
+                : 0,
+          ),
+          child: SafeArea(
           top: !nativeBar,
-          bottom: true,
+          bottom: !_isProfessionalSpace,
           child: Stack(
             children: <Widget>[
               if (_error == null)
@@ -6566,6 +6741,7 @@ Future<bool> _showCustomJsConfirmDialog(
               if (_isConnectingCall) _buildConnectingCallOverlay(),
             ],
           ),
+        ),
         ),
       ),
     );

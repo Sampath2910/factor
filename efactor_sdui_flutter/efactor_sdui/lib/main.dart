@@ -294,6 +294,7 @@ class _AnswerFirstShellState extends State<AnswerFirstShell> {
         accessToken: widget.authState.accessToken,
         userId: _userId(),
         onExit: _exitHandoff,
+        authenticateTarget: true,
       );
     }
     return LocationStartupGate(

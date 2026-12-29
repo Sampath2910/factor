@@ -66,6 +66,8 @@ class SharedLinkService {
   void attachSession({required String accessToken, int? userId}) {
     _accessToken = accessToken.trim();
     _userId = userId;
+    // Push taps open GRID targets with the same signed-in session.
+    GridInAppWebViewPage.attachSession(accessToken: _accessToken, userId: userId);
     final pending = _pending;
     if (_hasSession && pending != null) {
       _pending = null;
@@ -78,6 +80,7 @@ class SharedLinkService {
     _accessToken = '';
     _userId = null;
     _pending = null;
+    GridInAppWebViewPage.detachSession();
   }
 
   /// Handles one link from the platform.
