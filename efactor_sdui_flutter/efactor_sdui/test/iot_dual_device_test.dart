@@ -841,6 +841,188 @@ void main() {
       expect(find.text('Primary Model'), findsNothing);
     });
 
+    // Same rebuild wiring as DynamicIotSduiPage (AnimatedBuilder on state).
+    Future<void> pumpLive(WidgetTester tester, _Harness h) async {
+      final renderer = IotSduiRenderer(h.state);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SafeArea(
+              child: AnimatedBuilder(
+                animation: h.state,
+                builder: (context, _) => renderer.build(context),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('search used to find the dual card does not hide its models',
+        (tester) async {
+      final h = harness();
+      await pumpLive(tester, h);
+      h.state.toggleRuntimeTarget('page.header.search');
+      h.state.setSearchQuery('Work-Hive');
+      await tester.pumpAndSettle();
+      expect(find.text('Work-Hive Dual'), findsOneWidget);
+
+      await tester.tap(find.text('Work-Hive Dual'));
+      await tester.pumpAndSettle();
+      // Both models show; the picker search box starts empty.
+      expect(find.text('Dual Devices'), findsOneWidget);
+      expect(find.text('Primary Model'), findsOneWidget);
+      expect(find.text('Peer Model'), findsOneWidget);
+      expect(h.state.searchQuery, isEmpty);
+      expect(h.state.isSearchVisible, isFalse);
+      expect(find.byType(TextField), findsNothing);
+
+      // Back: the My Devices search is kept.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('My Devices'), findsOneWidget);
+      expect(h.state.searchQuery, 'Work-Hive');
+      expect(h.state.isSearchVisible, isTrue);
+      expect(find.widgetWithText(TextField, 'Work-Hive'), findsOneWidget);
+      expect(find.text('Work-Hive Dual'), findsOneWidget);
+    });
+
+    testWidgets('picker search filters only there; My Devices search returns',
+        (tester) async {
+      final h = harness();
+      await pumpLive(tester, h);
+      h.state.toggleRuntimeTarget('page.header.search');
+      h.state.setSearchQuery('Work-Hive');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work-Hive Dual'));
+      await tester.pumpAndSettle();
+
+      // Search starts closed on the picker; the search button opens it.
+      expect(h.state.isSearchVisible, isFalse);
+      h.state.toggleRuntimeTarget('page.header.search');
+      h.state.setSearchQuery('peer');
+      await tester.pumpAndSettle();
+      expect(find.text('Peer Model'), findsOneWidget);
+      expect(find.text('Primary Model'), findsNothing);
+
+      // Closing search on the picker must not close it on My Devices.
+      h.state.toggleRuntimeTarget('page.header.search');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(h.state.searchQuery, 'Work-Hive');
+      expect(h.state.isSearchVisible, isTrue);
+      expect(find.text('Work-Hive Dual'), findsOneWidget);
+    });
+
+    testWidgets('no search on My Devices: picker and back unchanged',
+        (tester) async {
+      final h = harness();
+      await openDual(tester, h);
+      expect(find.text('Primary Model'), findsOneWidget);
+      expect(find.text('Peer Model'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(h.state.searchQuery, isEmpty);
+      expect(h.state.isSearchVisible, isFalse);
+    });
+
+    Map<String, dynamic> summaryCard() => <String, dynamic>{
+          'type': 'summaryCard',
+          'id': 'dual-summary-card',
+          'style': <String, dynamic>{'borderRadius': 24, 'marginBottom': 14},
+          'layout': <String, dynamic>{
+            'type': 'row',
+            'justify': 'space-between',
+            'align': 'center',
+          },
+          'zones': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'left',
+              'fields': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'dateLabel',
+                  'type': 'text',
+                  'value': '{{device.summary_date}} · '
+                      '{{screen.summary.total}} total',
+                },
+                <String, dynamic>{
+                  'id': 'title',
+                  'type': 'text',
+                  'value': 'Models',
+                },
+                <String, dynamic>{
+                  'id': 'onlineValue',
+                  'type': 'metric',
+                  'bind': 'screen.summary.online',
+                  'suffix': 'online',
+                },
+              ],
+            },
+            <String, dynamic>{
+              'id': 'right',
+              'fields': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'connectionIcon',
+                  'type': 'icon',
+                  'icon': 'wifi',
+                  'container': <String, dynamic>{'width': 58, 'height': 58},
+                },
+              ],
+            },
+          ],
+        };
+
+    _Harness summaryHarness() => _Harness(
+          <Map<String, dynamic>>[
+            dual()..['summary_date'] = '28 December 2026',
+          ],
+          screen: <String, dynamic>{...screen, 'summaryCard': summaryCard()},
+          mutate: (schema) {
+            (schema['page'] as Map<String, dynamic>)['header'] = pageHeader();
+          },
+        );
+
+    testWidgets('dual page draws screen.summaryCard with its own counts',
+        (tester) async {
+      final h = summaryHarness();
+      await openDual(tester, h);
+      expect(find.text('28 December 2026 · 2 total'), findsOneWidget);
+      expect(find.text('Models'), findsOneWidget);
+      // Primary online, peer offline.
+      expect(find.text('1 online'), findsOneWidget);
+      // Cards still drawn.
+      expect(find.text('Primary Model'), findsOneWidget);
+      expect(find.text('Peer Model'), findsOneWidget);
+    });
+
+    testWidgets('summary online count follows live node updates',
+        (tester) async {
+      final h = summaryHarness();
+      await openDual(tester, h);
+      expect(find.text('1 online'), findsOneWidget);
+      EfactorCloudService.instance.liveNodes.value = <String, dynamic>{
+        'NODE_PEER': <String, dynamic>{
+          'status': <String, dynamic>{
+            'connectivity': <String, dynamic>{'connected': true},
+          },
+        },
+      };
+      await tester.pumpAndSettle();
+      expect(find.text('2 online'), findsOneWidget);
+    });
+
+    testWidgets('no screen.summaryCard: no summary card on the dual page',
+        (tester) async {
+      final h = harness();
+      await openDual(tester, h);
+      expect(find.text('Models'), findsNothing);
+      expect(find.textContaining('online'), findsOneWidget); // header only
+      expect(find.text('Primary Model'), findsOneWidget);
+    });
+
     testWidgets('no page.header: previous app bar is kept', (tester) async {
       final h = _Harness(<Map<String, dynamic>>[dual()], screen: screen);
       await openDual(tester, h);

@@ -323,6 +323,28 @@ class IotSduiState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// For a screen opened on top of My Devices that shares its header search
+  /// (the dual-device picker): starts that screen with the search closed and
+  /// empty (the header search button still opens it) and returns a callback
+  /// that puts the My Devices search text and open state back when the
+  /// screen closes.
+  void Function() beginScopedSearch() {
+    final savedQuery = _searchQuery;
+    final savedVisible = _searchVisible;
+    if (_searchQuery.isNotEmpty || _searchVisible) {
+      _searchQuery = '';
+      _searchVisible = false;
+      notifyListeners();
+    }
+    return () {
+      if (_disposed) return;
+      if (_searchQuery == savedQuery && _searchVisible == savedVisible) return;
+      _searchQuery = savedQuery;
+      _searchVisible = savedVisible;
+      notifyListeners();
+    };
+  }
+
   Future<SchemaPatchResult> replaceSchema(Map<String, dynamic> incoming) async {
     if (_disposed) {
       return SchemaPatchResult(

@@ -1231,10 +1231,13 @@ class IotSduiRenderer {
     }
   }
 
+  /// [device] (optional) makes `device.*` bindings available, e.g. the dual
+  /// device on the dual-device page. My Devices passes none (unchanged).
   Widget _buildSummaryCard(
     BuildContext context,
-    Map<String, dynamic> component,
-  ) {
+    Map<String, dynamic> component, {
+    Map<String, dynamic>? device,
+  }) {
     final isDark = _isDarkMode(context);
     final style = _map(
           isDark
@@ -1257,7 +1260,8 @@ class IotSduiRenderer {
     for (final raw in zones) {
       final zone = _map(raw);
       if (zone != null) {
-        children.add(Expanded(child: _buildSummaryZone(context, zone)));
+        children.add(Expanded(
+            child: _buildSummaryZone(context, zone, device: device)));
       }
     }
 
@@ -1280,7 +1284,11 @@ class IotSduiRenderer {
     );
   }
 
-  Widget _buildSummaryZone(BuildContext context, Map<String, dynamic> zone) {
+  Widget _buildSummaryZone(
+    BuildContext context,
+    Map<String, dynamic> zone, {
+    Map<String, dynamic>? device,
+  }) {
     final fields = zone['fields'];
     if (fields is! List) {
       return _schemaError(context, 'summaryCard.zones[].fields[]');
@@ -1290,7 +1298,7 @@ class IotSduiRenderer {
     for (final raw in fields) {
       final field = _map(raw);
       if (field != null) {
-        children.add(_buildSummaryField(context, field));
+        children.add(_buildSummaryField(context, field, device: device));
       }
     }
 
@@ -1303,12 +1311,24 @@ class IotSduiRenderer {
     );
   }
 
-  Widget _buildSummaryField(BuildContext context, Map<String, dynamic> field) {
+  /// Summary `value` text: a "{{...}}" template is resolved (e.g.
+  /// "{{generatedDate}} · {{screen.summary.total}} total"); plain text is
+  /// shown as sent.
+  dynamic _summaryValue(dynamic value, Map<String, dynamic>? device) =>
+      value is String && value.contains('{{')
+          ? state.resolveTemplate(value, device: device)
+          : value;
+
+  Widget _buildSummaryField(
+    BuildContext context,
+    Map<String, dynamic> field, {
+    Map<String, dynamic>? device,
+  }) {
     switch (field['type']?.toString()) {
       case 'text':
         final value = field.containsKey('bind')
-            ? state.readBinding(field['bind'].toString())
-            : field['value'];
+            ? state.readBinding(field['bind'].toString(), device: device)
+            : _summaryValue(field['value'], device);
         return Text(
           _clean(value),
           style: _textStyle(
@@ -1319,8 +1339,8 @@ class IotSduiRenderer {
 
       case 'metric':
         final value = field.containsKey('bind')
-            ? state.readBinding(field['bind'].toString())
-            : field['value'];
+            ? state.readBinding(field['bind'].toString(), device: device)
+            : _summaryValue(field['value'], device);
         final suffix = field['suffix']?.toString() ?? '';
         final fallback = field['fallback']?.toString() ?? '';
         return Text(
@@ -1884,16 +1904,24 @@ class IotSduiRenderer {
     BuildContext context,
     Map<String, dynamic> grid,
     Map<String, dynamic> device,
-  ) {
-    return Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => _IotDualDevicePickerPage(
-          renderer: this,
-          grid: grid,
-          parent: device,
+  ) async {
+    // The picker shares the My Devices header search. The text typed to find
+    // the dual card must not hide its models, so the picker starts with an
+    // empty search; the My Devices search comes back when it closes.
+    final restoreSearch = state.beginScopedSearch();
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => _IotDualDevicePickerPage(
+            renderer: this,
+            grid: grid,
+            parent: device,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      restoreSearch();
+    }
   }
 
   Widget _buildDeclaredFieldList(
@@ -4679,6 +4707,31 @@ class _IotDualDevicePickerPageState extends State<_IotDualDevicePickerPage> {
                   subtitle,
                   style:
                       _style(context, 'subtitle', theme.textTheme.bodyMedium),
+                ),
+              ));
+            }
+            // Optional summary card: schema dualDevices.screen.summaryCard, in
+            // the My Devices summaryCard format. Extra bindings for it:
+            // screen.summary.total / online / offline (this page's models)
+            // and device.* (the dual device). Not sent: nothing is drawn.
+            final summaryCard = r._map(screen['summaryCard']);
+            if (summaryCard != null) {
+              final online =
+                  _components.where((c) => c['online'] == true).length;
+              final summaryScreen = <String, dynamic>{
+                ...screenContext,
+                'summary': <String, dynamic>{
+                  'total': _components.length,
+                  'online': online,
+                  'offline': _components.length - online,
+                },
+              };
+              children.add(_state.withScreen(
+                summaryScreen,
+                () => r._buildSummaryCard(
+                  context,
+                  summaryCard,
+                  device: widget.parent,
                 ),
               ));
             }
