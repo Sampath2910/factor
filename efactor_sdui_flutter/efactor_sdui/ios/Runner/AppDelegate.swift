@@ -695,21 +695,16 @@ import WebKit
       return
     }
 
-    let deviceKey = UserDefaults.standard.string(forKey: "flutter.efactor.circle_connect.device_key_unencrypted_cache")
-      ?? UserDefaults.standard.string(forKey: "efactor.circle_connect.device_key_unencrypted_cache")
-
-    guard let key = deviceKey?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
-      NSLog("[AppDelegate] Native background push received, but no device key cached. Skipping native delivered POST.")
+    // The device key lives only in the Keychain (written by flutter_secure_storage
+    // with "after first unlock" access, so a background push can read it).
+    guard let key = AppDelegate.readSecureStorageValue(account: AppDelegate.circleConnectDeviceKeyAccount)?
+      .trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
+      NSLog("[AppDelegate] Native background push received, but no device key stored. Skipping native delivered POST.")
       completionHandler(.noData)
       return
     }
 
-    var baseUrl = "https://efactor.tech/index.php/grid-chat/api"
-    if let hint = targetUrl, let url = URL(string: hint), let host = url.host, !host.isEmpty {
-      let scheme = url.scheme ?? "https"
-      baseUrl = "\(scheme)://\(host)/index.php/grid-chat/api"
-    }
-    guard let endpoint = URL(string: "\(baseUrl)/notification/action") else {
+    guard let endpoint = URL(string: "\(AppDelegate.gridChatApiBase(hint: targetUrl))/notification/action") else {
       completionHandler(.noData)
       return
     }
@@ -720,7 +715,9 @@ import WebKit
     request.setValue(key, forHTTPHeaderField: "X-Device-Key")
     request.timeoutInterval = 10.0
 
-    let bodyString = "action=delivered&conversation_id=\(cleanConvId)&message_id=\(cleanMsgId)"
+    let bodyString = "action=delivered"
+      + "&conversation_id=\(AppDelegate.formEncode(cleanConvId))"
+      + "&message_id=\(AppDelegate.formEncode(cleanMsgId))"
     request.httpBody = bodyString.data(using: .utf8)
 
     NSLog("[AppDelegate] Native background delivery POST dispatching to \(endpoint) for convId=\(cleanConvId) msgId=\(cleanMsgId)")
@@ -921,5 +918,66 @@ extension AppDelegate: UIDocumentPickerDelegate {
 
   public func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
     NSLog("[AppDelegate] User cancelled document export picker (file remains in app Documents)")
+  }
+}
+
+// MARK: - Circle Connect device key (background delivered receipt)
+
+extension AppDelegate {
+  /// Keychain account of the Circle Connect device key
+  /// (CircleConnectDeviceKeyStore._kDeviceKey).
+  static let circleConnectDeviceKeyAccount = "efactor.circle_connect.device_key"
+
+  /// flutter_secure_storage's default Keychain service (IOSOptions.defaultAccountName).
+  static let secureStorageService = "flutter_secure_storage_service"
+
+  static let defaultGridChatApiBase = "https://efactor.tech/index.php/grid-chat/api"
+
+  /// Reads a value flutter_secure_storage wrote (generic password, default
+  /// service, not synchronized). Nil when missing or locked.
+  static func readSecureStorageValue(account: String) -> String? {
+    let query: [CFString: Any] = [
+      kSecClass: kSecClassGenericPassword,
+      kSecAttrService: secureStorageService,
+      kSecAttrAccount: account,
+      kSecReturnData: true,
+      kSecMatchLimit: kSecMatchLimitOne,
+    ]
+    var item: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &item)
+    guard status == errSecSuccess, let data = item as? Data else {
+      if status != errSecItemNotFound {
+        NSLog("[AppDelegate] Device key Keychain read failed: status=\(status)")
+      }
+      return nil
+    }
+    return String(data: data, encoding: .utf8)
+  }
+
+  /// True only for https efactor.tech or its subdomains — the same rule as
+  /// isSafeEfactorUrl on the Dart side. The device key is never sent anywhere else.
+  static func isTrustedEfactorUrl(_ url: URL) -> Bool {
+    guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else {
+      return false
+    }
+    return host == "efactor.tech" || host.hasSuffix(".efactor.tech")
+  }
+
+  /// Grid Chat API base for the push's target URL host, or the default when
+  /// the push has no URL or points anywhere other than efactor.tech.
+  static func gridChatApiBase(hint: String?) -> String {
+    guard let hint = hint?.trimmingCharacters(in: .whitespacesAndNewlines),
+          let url = URL(string: hint), isTrustedEfactorUrl(url),
+          let host = url.host else {
+      return defaultGridChatApiBase
+    }
+    return "https://\(host.lowercased())/index.php/grid-chat/api"
+  }
+
+  /// application/x-www-form-urlencoded value: only unreserved characters stay as is.
+  static func formEncode(_ value: String) -> String {
+    var allowed = CharacterSet.alphanumerics
+    allowed.insert(charactersIn: "-._~")
+    return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
   }
 }
