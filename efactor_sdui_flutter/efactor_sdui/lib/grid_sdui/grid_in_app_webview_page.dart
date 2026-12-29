@@ -134,6 +134,10 @@ GridNetworkRecoveryDecision evaluateGridConnectivityChange(
 /// `--dart-define=WEBVIEW_DEBUG=true` in a staging/test build.
 const bool kWebViewInspectable = bool.fromEnvironment('WEBVIEW_DEBUG');
 
+/// Android picker opened for a web file input (see
+/// [GridInAppWebViewPage.androidPickerKindForAccept]).
+enum AndroidFilePickerKind { media, audio, any }
+
 /// Full-screen in-app WebView for Grid schema `openIn: inAppWebView`.
 ///
 /// Online visits save a script-stripped DOM snapshot. Offline opens restore
@@ -193,6 +197,31 @@ class GridInAppWebViewPage extends StatefulWidget {
   }) {
     if (showAppBar) return true;
     return isIOS && !keepAliveHosted && !isCircleConnect;
+  }
+
+  /// Which Android picker a web `<input type="file">` opens, from its accept
+  /// types. Only an input limited to images/videos gets the photo picker;
+  /// only audio gets the audio picker; everything else, including `*/*` and
+  /// no accept type, gets the file browser with all file types (Circle
+  /// Connect "Browse documents" sends `*/*`). Entries are trimmed, lowercased
+  /// and split on commas, so `"image/*, video/*"` still counts as media.
+  @visibleForTesting
+  static AndroidFilePickerKind androidPickerKindForAccept(
+    List<String> acceptTypes,
+  ) {
+    final types = acceptTypes
+        .expand((t) => t.split(','))
+        .map((t) => t.trim().toLowerCase())
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (types.isEmpty) return AndroidFilePickerKind.any;
+    if (types.every((t) => t.startsWith('audio/'))) {
+      return AndroidFilePickerKind.audio;
+    }
+    if (types.every((t) => t.startsWith('image/') || t.startsWith('video/'))) {
+      return AndroidFilePickerKind.media;
+    }
+    return AndroidFilePickerKind.any;
   }
 
   /// When set, this page is hosted by a persistent keep-alive host (the Grid Hub
@@ -2303,6 +2332,11 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     final installationId =
         await CircleConnectDeviceKeyStore.instance.ensureInstallationId();
     final installationIdJs = jsonEncode(installationId);
+    // Circle Connect shows its "Files" page (Browse documents / gallery /
+    // audio) only when this is true. Android: the file chooser above opens
+    // the right picker per accept type. iOS: WKWebView's own file menu
+    // already offers Files / Photo Library / Camera per accept type.
+    const supportsFileTypesJs = 'true';
     final js = '''
 (function() {
   var fcmToken = $tokenJson;
@@ -3116,6 +3150,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         }
       }
     };
+    window.CircleConnectFiles.supportsFileTypes = $supportsFileTypesJs;
   })();
 
   // Channels Real-Time In-Place Offline Recovery (Preserves React App & All Tabs like Calls/Chats)
@@ -4598,31 +4633,33 @@ Error: $error
     FileSelectorParams params,
   ) async {
     try {
-      final accept = params.acceptTypes.map((e) => e.toLowerCase()).toList();
       final multiple = params.mode == FileSelectorMode.openMultiple;
+      final kind =
+          GridInAppWebViewPage.androidPickerKindForAccept(params.acceptTypes);
 
-      final wantsAudio = accept.any((t) => t.contains('audio'));
-      final wantsImage = accept.any((t) => t.contains('image'));
-      final wantsVideo = accept.any((t) => t.contains('video'));
-      final wantsAny = accept.isEmpty || accept.any((t) => t == '*/*');
-
-      // Audio-only input -> native audio file picker (not the photo gallery,
-      // which is where an audio input used to fall through to).
-      if (wantsAudio && !wantsImage && !wantsVideo) {
+      // Audio-only input -> native audio file picker.
+      if (kind == AndroidFilePickerKind.audio) {
         return _pickWithFilePicker(FileType.audio, multiple);
       }
 
-      // Explicit non-media types (documents, application/*, text/*, ...) ->
-      // generic file picker. */* and empty stay on the media path below.
-      if (!wantsImage && !wantsVideo && !wantsAny && accept.isNotEmpty) {
+      // Anything not limited to images/videos (*/*, no accept type,
+      // documents, mixed types) -> Android file browser, all file types.
+      // file_picker copies the file to the app cache at full quality and
+      // returns a real file:// path; Cancel returns an empty list.
+      if (kind == AndroidFilePickerKind.any) {
         return _pickWithFilePicker(FileType.any, multiple);
       }
 
-      // Image / video (or unspecified) -> ImagePicker, which now uses the
-      // Android system Photo Picker (see useAndroidPhotoPicker in main.dart).
+      // Images / videos only -> ImagePicker, which uses the Android system
+      // Photo Picker (see useAndroidPhotoPicker in main.dart). No
+      // imageQuality / maxWidth, so files keep their original quality.
+      final accept = params.acceptTypes
+          .expand((t) => t.split(','))
+          .map((t) => t.trim().toLowerCase())
+          .toList();
       final picker = ImagePicker();
-      final allowsImage = wantsImage || wantsAny;
-      final allowsVideo = wantsVideo || wantsAny;
+      final allowsImage = accept.any((t) => t.startsWith('image/'));
+      final allowsVideo = accept.any((t) => t.startsWith('video/'));
 
       if (multiple) {
         final picked = await picker.pickMultipleMedia();
