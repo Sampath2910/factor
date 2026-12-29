@@ -52,6 +52,18 @@ subprojects {
     }
 }
 
+// biometric_storage (Circle Connect App lock / Locked chats) sets compileSdk 31
+// in its own build file, after the hook above; its AndroidX dependencies need
+// 33+. Only that plugin is raised; compileSdk does not change minSdk/targetSdk.
+subprojects {
+    if (name == "biometric_storage") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)
+                ?.compileSdk = 36
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 

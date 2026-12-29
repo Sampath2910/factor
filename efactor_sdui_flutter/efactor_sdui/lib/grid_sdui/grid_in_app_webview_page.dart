@@ -28,6 +28,7 @@ import '../services/incoming_call_service.dart';
 import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
 import '../services/subject_cutout_service.dart';
+import '../services/circle_connect_lock_service.dart';
 import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
@@ -346,6 +347,95 @@ class GridInAppWebViewPage extends StatefulWidget {
       'if (typeof window.__gridChatResolveCutout === "function") '
       '{ window.__gridChatResolveCutout(${jsonEncode(requestId)}, '
       '${jsonEncode(pngDataUrl)}); }';
+
+  /// `window.CircleConnectLock` (Circle Connect App lock + Locked chats):
+  /// isAvailable / getKey / deleteKey / confirm, each a Promise answered over
+  /// the CircleConnectLockBridge channel by callId. Defined once per page,
+  /// then `circleconnect-lock-ready` is dispatched. Injected only on the
+  /// Circle Connect page.
+  static String buildCircleConnectLockJs() => r'''
+  if (!window.CircleConnectLock) {
+    (function() {
+      var pending = {};
+      function call(action, args) {
+        return new Promise(function(resolve, reject) {
+          if (!window.CircleConnectLockBridge) {
+            reject({ error: 'unavailable' });
+            return;
+          }
+          var callId = 'lock_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+          pending[callId] = { resolve: resolve, reject: reject };
+          var msg = { action: action, callId: callId };
+          if (args) {
+            for (var k in args) {
+              if (Object.prototype.hasOwnProperty.call(args, k)) msg[k] = args[k];
+            }
+          }
+          try {
+            window.CircleConnectLockBridge.postMessage(JSON.stringify(msg));
+          } catch (e) {
+            delete pending[callId];
+            reject({ error: 'failed' });
+          }
+        });
+      }
+      function text(v) { return v == null ? '' : String(v); }
+      window.CircleConnectLock = {
+        version: 1,
+        isAvailable: function() { return call('isAvailable'); },
+        getKey: function(o) {
+          o = o || {};
+          return call('getKey', { accountId: text(o.accountId), title: text(o.title) });
+        },
+        deleteKey: function(o) {
+          o = o || {};
+          return call('deleteKey', { accountId: text(o.accountId) });
+        },
+        confirm: function(o) {
+          o = o || {};
+          return call('confirm', { title: text(o.title), cancelLabel: text(o.cancelLabel) });
+        },
+        _resolve: function(callId, ok, payload) {
+          var p = pending[callId];
+          if (!p) return;
+          delete pending[callId];
+          if (ok) { p.resolve(payload); } else { p.reject(payload); }
+        }
+      };
+      try { window.dispatchEvent(new Event('circleconnect-lock-ready')); } catch (e) {}
+    })();
+  }
+''';
+
+  /// JS that settles one CircleConnectLock Promise.
+  static String buildCircleConnectLockResolveJs(
+    String callId,
+    bool ok,
+    Object? payload,
+  ) =>
+      'if (window.CircleConnectLock && window.CircleConnectLock._resolve) '
+      '{ window.CircleConnectLock._resolve(${jsonEncode(callId)}, '
+      '${ok ? 'true' : 'false'}, ${jsonEncode(payload)}); }';
+
+  /// CircleConnectLock answers only our own pages: the app origin (and its
+  /// subdomains) or the offline shell loaded with loadHtmlString (no URL,
+  /// about: or data:). Any other site gets no answer.
+  static bool isCircleConnectLockUrlAllowed(
+    String? url, {
+    required String appOrigin,
+  }) {
+    final value = (url ?? '').trim();
+    if (value.isEmpty) return true;
+    final uri = Uri.tryParse(value);
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'about' || scheme == 'data') return true;
+    if (scheme != 'https' && scheme != 'http') return false;
+    final appHost = (Uri.tryParse(appOrigin)?.host ?? '').toLowerCase();
+    if (appHost.isEmpty) return false;
+    final host = uri.host.toLowerCase();
+    return host == appHost || host.endsWith('.$appHost');
+  }
 
   static bool isExternalScheme(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
@@ -1936,6 +2026,12 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
         },
       )
       ..addJavaScriptChannel(
+        'CircleConnectLockBridge',
+        onMessageReceived: (JavaScriptMessage msg) {
+          _handleCircleConnectLockMessage(msg.message);
+        },
+      )
+      ..addJavaScriptChannel(
         'CircleConnectMediaBridge',
         onMessageReceived: (JavaScriptMessage msg) {
           _handleCircleConnectMediaBridgeMessage(msg.message);
@@ -2542,6 +2638,8 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     // already offers Files / Photo Library / Camera per accept type.
     const supportsFileTypesJs = 'true';
     final subjectCutoutJs = GridInAppWebViewPage.buildSubjectCutoutBridgeJs();
+    final circleConnectLockJs =
+        _isCircleConnect ? GridInAppWebViewPage.buildCircleConnectLockJs() : '';
     final js = '''
 (function() {
   var fcmToken = $tokenJson;
@@ -2555,6 +2653,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   window.__efactor_can_open_file = true;
   window.__efactor_can_share = true;
 $subjectCutoutJs
+$circleConnectLockJs
   if (typeof window.gridNativePushTokenRefresh === 'function') {
     try { window.gridNativePushTokenRefresh(fcmToken); } catch(e) { console.error(e); }
   }
@@ -3946,6 +4045,84 @@ Error: $error
       } catch (e) {
         debugPrint('[GridInAppWebView] cut-out result delivery failed: $e');
       }
+    }());
+  }
+
+  /// `window.CircleConnectLock` requests. Answered only on the Circle Connect
+  /// page (online or the offline shell); anything else gets no answer. The
+  /// key is passed straight to the page and never logged.
+  void _handleCircleConnectLockMessage(String raw) {
+    unawaited(() async {
+      Map<String, dynamic> data;
+      try {
+        data = jsonDecode(raw) as Map<String, dynamic>;
+      } catch (_) {
+        return;
+      }
+      final callId = data['callId']?.toString() ?? '';
+      if (callId.isEmpty) return;
+      if (!_isCircleConnect) return;
+      String? currentUrl;
+      try {
+        currentUrl = await _controller.currentUrl();
+      } catch (_) {}
+      if (!GridInAppWebViewPage.isCircleConnectLockUrlAllowed(
+        currentUrl,
+        appOrigin: _origin,
+      )) {
+        return;
+      }
+
+      final lock = CircleConnectLockService.instance;
+      var ok = true;
+      Object? payload;
+      try {
+        switch (data['action']?.toString()) {
+          case 'isAvailable':
+            payload = await lock.isAvailable();
+          case 'getKey':
+            payload = await lock.getKey(
+              data['accountId']?.toString() ?? '',
+              title: data['title']?.toString(),
+            );
+          case 'deleteKey':
+            payload = await lock.deleteKey(data['accountId']?.toString() ?? '');
+          case 'confirm':
+            payload = await lock.confirm(
+              title: data['title']?.toString(),
+              cancelLabel: data['cancelLabel']?.toString(),
+            );
+          default:
+            ok = false;
+            payload = <String, dynamic>{'error': 'unavailable'};
+        }
+      } on CircleConnectLockError catch (e) {
+        ok = false;
+        payload = <String, dynamic>{'error': e.code};
+      } catch (_) {
+        ok = false;
+        payload = <String, dynamic>{'error': 'failed'};
+      }
+      if (!mounted) return;
+      // The prompt can take seconds; the page may have navigated meanwhile.
+      // Check again so the key is never handed to a page outside the app.
+      String? urlAfterPrompt;
+      try {
+        urlAfterPrompt = await _controller.currentUrl();
+      } catch (_) {}
+      if (!mounted ||
+          !GridInAppWebViewPage.isCircleConnectLockUrlAllowed(
+            urlAfterPrompt,
+            appOrigin: _origin,
+          )) {
+        return;
+      }
+      try {
+        await _controller.runJavaScript(
+          GridInAppWebViewPage.buildCircleConnectLockResolveJs(
+              callId, ok, payload),
+        );
+      } catch (_) {}
     }());
   }
 
