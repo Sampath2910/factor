@@ -20,6 +20,7 @@ import 'grid_chat_message_notification.dart';
 import 'grid_notifications_service.dart';
 import 'message_banner.dart';
 import 'grid_unread_counts_service.dart';
+import 'huddle_notification.dart';
 import 'incoming_call_service.dart';
 import 'native_call_ring.dart';
 import 'locked_call_mode.dart';
@@ -586,6 +587,12 @@ void notificationTapBackground(NotificationResponse response) async {
     final data = jsonDecode(payload) as Map<String, dynamic>;
     final actionId = response.actionId ?? '';
 
+    // Huddle Decline: the button already removed the ring (cancelNotification);
+    // a channel ring has no server state to update.
+    if (actionId == HuddlePush.actionDecline) {
+      return;
+    }
+
     if (actionId == 'decline') {
       final call = IncomingCallData.fromJson(data);
       if (call.callId.isNotEmpty) {
@@ -848,6 +855,7 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
     await android?.createNotificationChannel(channel);
   }
   await android?.createNotificationChannel(kGridActivityChannel);
+  await android?.createNotificationChannel(kGridHuddlesChannel);
 
   // Clean up legacy channels asynchronously in the background so it never blocks delivery or display
   unawaited(() async {
@@ -896,6 +904,17 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
         logDebug('[FCM_DEBUG] Background sendDelivered error: $e');
       }
     }
+    return;
+  }
+
+  // Huddle ring (Join / Decline) and its silent stop pushes. Invites and big
+  // channels fall through to the normal Professional Space notification.
+  if (await HuddlePush.handleOnPlugin(
+    plugin,
+    data,
+    hasNotificationBlock: message.notification != null,
+    sentTime: message.sentTime,
+  )) {
     return;
   }
 
@@ -1704,6 +1723,13 @@ class PushNotificationBootstrap {
 
   bool _localNotificationsReady = false;
 
+  /// Payload of a huddle tap already opened by the cold-start handoff, so the
+  /// later launch-details replay does not open it a second time.
+  String? _coldStartHuddlePayload;
+
+  Future<void> _cancelLocal(int id, {String? tag}) =>
+      _local.cancel(id, tag: tag);
+
   /// Reads the Answer action that launched a killed app, before Firebase
   /// and before the home dashboard is built.
   Future<void> captureColdStartAnswer() async {
@@ -1736,6 +1762,20 @@ class PushNotificationBootstrap {
         if (call.callId.isEmpty) return;
         if (await CallLifecycleTracker.isCallFinished(call.callId)) return;
         IncomingCallService.instance.recordNotificationRing(call);
+        return;
+      }
+      // Huddle ring tap / Join with the app closed: open target_url as the
+      // first screen (AnswerFirstShell handoff), not Home first.
+      if (HuddlePush.isHuddlePush(data) &&
+          (response.actionId == null ||
+              response.actionId!.isEmpty ||
+              response.actionId == HuddlePush.actionJoin)) {
+        final url = HuddlePush.targetUrlOf(data);
+        if (url.isNotEmpty &&
+            GridInAppWebViewPage.setPendingTargetUrl(url)) {
+          _coldStartHuddlePayload = payload;
+          await HuddlePush.cancelRing(data, cancel: _cancelLocal);
+        }
         return;
       }
       if (isProfessionalSpacePush(data)) {
@@ -2082,6 +2122,7 @@ Token: $token
       await androidPlugin?.createNotificationChannel(channel);
     }
     await androidPlugin?.createNotificationChannel(kGridActivityChannel);
+    await androidPlugin?.createNotificationChannel(kGridHuddlesChannel);
     _localNotificationsReady = true;
   }
 
@@ -2177,6 +2218,15 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     if (isProfessionalSpacePush(data)) {
       // Show the new message (and count) in Grid > Updates without waiting.
       GridNotificationsService.instance.refreshSoon();
+      // Huddle ring (Join / Decline) and its silent stop pushes.
+      if (await HuddlePush.handleOnPlugin(
+        _local,
+        data,
+        hasNotificationBlock: message.notification != null,
+        sentTime: message.sentTime,
+      )) {
+        return;
+      }
       if (message.notification != null) {
         debugPrint(
           '[PushBootstrap] Professional Space push in foreground has notification block; skipping duplicate local notification.',
@@ -2402,6 +2452,26 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       if (actionId == 'stop_live_location') {
         await GridLiveLocationService.instance.stopAll(postStop: true);
         return;
+      }
+      // Huddle ring: Decline only removes the ring; Join or a tap on the ring
+      // removes it and opens target_url (the huddle).
+      if (HuddlePush.isHuddlePush(data)) {
+        if (actionId == HuddlePush.actionDecline) {
+          await HuddlePush.cancelRing(data, cancel: _cancelLocal);
+          return;
+        }
+        if (actionId == HuddlePush.actionJoin ||
+            actionId == null ||
+            actionId.isEmpty) {
+          if (_coldStartHuddlePayload != null &&
+              _coldStartHuddlePayload == payload) {
+            // Cold start: AnswerFirstShell already opened target_url.
+            _coldStartHuddlePayload = null;
+            return;
+          }
+          await HuddlePush.cancelRing(data, cancel: _cancelLocal);
+          if (await routeProfessionalSpaceNotificationTap(data)) return;
+        }
       }
       if (actionId == 'decline') {
         final call = IncomingCallData.fromJson(data);
