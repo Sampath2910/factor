@@ -124,6 +124,12 @@ class MainActivity : FlutterActivity() {
             userPresentRegistered = true
         } catch (_: Throwable) {
         }
+        huddleLaunchOf(intent)?.let { huddle ->
+            // Native huddle ring Join / tap: Dart opens the huddle. Not a call,
+            // so no lock-screen behaviour.
+            pendingNativeCallLaunch = huddle
+            Log.i(NativeCallRing.TAG, "cold launch action=huddle_join")
+        }
         val nativeLaunch = NativeCallRing.launchOf(intent)
         if (nativeLaunch != null) {
             // Native ring notification (full-screen / Answer): Dart picks it up
@@ -249,6 +255,16 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         // Bring this same Activity forward. Do not load the chat URL again.
         setIntent(intent)
+        huddleLaunchOf(intent)?.let { huddle ->
+            val channel = dartChannel
+            if (channel != null) {
+                Log.i(NativeCallRing.TAG, "warm launch action=huddle_join")
+                channel.invokeMethod("nativeCallLaunch", huddle)
+            } else {
+                pendingNativeCallLaunch = huddle
+            }
+            return
+        }
         wakeAndUnlock()
         val nativeLaunch = NativeCallRing.launchOf(intent) ?: return
         nativeRingLaunch = true
@@ -282,6 +298,14 @@ class MainActivity : FlutterActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Native huddle ring Join / tap: removes the ring, returns the Dart launch. */
+    private fun huddleLaunchOf(intent: Intent?): Map<String, String>? {
+        if (intent?.getStringExtra(NativeCallRing.EXTRA_ACTION) != NativeHuddleRing.ACTION_JOIN) return null
+        val payload = intent.getStringExtra(NativeCallRing.EXTRA_PAYLOAD) ?: return null
+        NativeHuddleRing.cancel(applicationContext, intent.getStringExtra(NativeHuddleRing.EXTRA_TAG) ?: "")
+        return mapOf("action" to NativeHuddleRing.ACTION_JOIN, "payload" to payload)
     }
 
     private fun isDeviceLocked(): Boolean {

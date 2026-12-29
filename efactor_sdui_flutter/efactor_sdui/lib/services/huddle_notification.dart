@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'call_lifecycle_tracker.dart';
 import 'json_http.dart';
@@ -211,6 +212,7 @@ class HuddlePush {
     DateTime? now,
     TargetPlatform? platform,
     Future<bool> Function()? isOngoingCall,
+    Future<bool> Function(String tag)? isRenderedNatively,
   }) async {
     if (!isHuddlePush(data)) return false;
 
@@ -243,6 +245,13 @@ class HuddlePush {
       }
     } catch (_) {}
 
+    // Android: already rung natively the moment the push arrived
+    // (NativeHuddleRing.kt), before this isolate started. Don't ring twice.
+    if (await (isRenderedNatively ?? wasRenderedNatively)(tag)) {
+      logDebug('[Huddle] already rung natively tag=$tag');
+      return true;
+    }
+
     final payload = <String, dynamic>{...data, 'tag': tag};
     await show(
       notificationIdOf(tag),
@@ -253,6 +262,24 @@ class HuddlePush {
     );
     logDebug('[Huddle] ringing tag=$tag');
     return true;
+  }
+
+  /// Written by NativeHuddleRing.kt before it posts the ring.
+  static String nativeMarkerKey(String tag) => 'efactor_native_huddle_$tag';
+
+  /// True when the native side rang this huddle in the last ring window.
+  static Future<bool> wasRenderedNatively(String tag) async {
+    if (tag.isEmpty) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final ts = prefs.getInt(nativeMarkerKey(tag));
+      if (ts == null) return false;
+      final age = DateTime.now().millisecondsSinceEpoch - ts;
+      return age >= 0 && age < kHuddleRingTimeout.inMilliseconds;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Production [handlePush] on a flutter_local_notifications plugin.
