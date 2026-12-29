@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/diagnostics_gate.dart';
 import '../services/alexa_link_service.dart';
 import '../services/efactor_cloud_diagnostic_sheet.dart';
 import '../services/push_diagnostic_sheet.dart';
@@ -102,7 +103,8 @@ class ActionRegistry {
       required action,
       parameters,
     }) async {
-      if (context != null) {
+      // Release builds: no-op (see DiagnosticsGate).
+      if (context != null && DiagnosticsGate.enabled) {
         final identity = state.resolveDeviceIdentity();
         final apiKey = state.accessToken.isNotEmpty ? state.accessToken : null;
         await EfactorCloudDiagnosticSheet.show(
@@ -136,7 +138,8 @@ class ActionRegistry {
       required action,
       parameters,
     }) async {
-      if (context != null) {
+      // Release builds: no-op (see DiagnosticsGate).
+      if (context != null && DiagnosticsGate.enabled) {
         await PushDiagnosticSheet.show(
           context,
           accessToken: state.accessToken.isNotEmpty ? state.accessToken : null,

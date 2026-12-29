@@ -17,7 +17,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
-import 'services/app_cache_manager.dart';
 import 'services/call_permission_helper.dart';
 import 'services/efactor_cloud_service.dart';
 import 'services/field_tracker_integration.dart';
@@ -27,6 +26,7 @@ import 'services/location_startup_gate.dart';
 import 'services/push_notification_bootstrap.dart';
 import 'services/schema_prefetch.dart';
 import 'services/shared_link_service.dart';
+import 'services/session_sign_out.dart';
 import 'services/user_location_service.dart';
 
 Future<void> main() async {
@@ -481,13 +481,19 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
     if (await widget.authState.refreshSession()) {
       return;
     }
-    final currentUserId = _authenticatedUserId();
-    final currentToken = widget.authState.accessToken;
-    await AppCacheManager.clearAllOnLogout(
-      userId: currentUserId,
-      accessToken: currentToken,
+    await _signOut();
+  }
+
+  /// Logout and every session-expiry path sign out the same way (push token
+  /// unregistered, GPS stopped, shared-link session detached, caches and
+  /// session cleared). See [signOutSession].
+  Future<void> _signOut({bool disconnectCloud = false}) {
+    return signOutSession(
+      userId: _authenticatedUserId(),
+      accessToken: widget.authState.accessToken,
+      clearSession: () => widget.authState.clearSession(),
+      disconnectCloud: disconnectCloud,
     );
-    await widget.authState.clearSession();
   }
 
   @override
@@ -503,22 +509,7 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
           username: _authenticatedUsername(),
           roles: _authenticatedRoles(),
           onAuthenticationFailure: _recoverIotSessionAfter401,
-          onLogout: () async {
-            final currentUserId = _authenticatedUserId();
-            final currentToken = widget.authState.accessToken;
-            SharedLinkService.instance.detachSession();
-            // Stop GPS tracking if it was running (no-op when disabled).
-            FieldTrackerIntegration.instance.stop();
-            await IncomingCallService.instance.unregisterDeviceTokenOnLogout(
-              userId: currentUserId?.toString(),
-              accessToken: currentToken,
-            );
-            await AppCacheManager.clearAllOnLogout(
-              userId: currentUserId,
-              accessToken: currentToken,
-            );
-            await widget.authState.clearSession();
-          },
+          onLogout: _signOut,
           onOpenDevice: ({
             required String modelId,
             required String nodeId,
@@ -543,13 +534,7 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
                     if (await widget.authState.refreshSession()) {
                       return;
                     }
-                    final currentUserId = _authenticatedUserId();
-                    final currentToken = widget.authState.accessToken;
-                    await AppCacheManager.clearAllOnLogout(
-                      userId: currentUserId,
-                      accessToken: currentToken,
-                    );
-                    await widget.authState.clearSession();
+                    await _signOut();
                   },
                   onDisconnect: () {
                     if (Navigator.of(deviceContext).canPop()) {
@@ -620,8 +605,7 @@ class _AuthenticatedHomeGateState extends State<AuthenticatedHomeGate> {
                             if (await widget.authState.refreshSession()) {
                               return;
                             }
-                            await EfactorCloudService.instance.disconnect();
-                            await widget.authState.clearSession();
+                            await _signOut(disconnectCloud: true);
                           },
                           onDisconnect: () {
                             if (Navigator.of(deviceContext).canPop()) {

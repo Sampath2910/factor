@@ -20,6 +20,7 @@ import 'grid_sdui_renderer.dart';
 import 'grid_sdui_state.dart';
 import 'grid_updates_clear_store.dart';
 import 'grid_shell_pool.dart';
+import '../core/diagnostics_gate.dart';
 import '../core/theme_controller.dart';
 
 class DynamicGridSduiPage extends StatefulWidget {
@@ -841,6 +842,8 @@ class _DynamicGridSduiPageState extends State<DynamicGridSduiPage>
               foregroundColor: foreground,
               systemOverlayStyle: overlayStyle,
               actions: [
+                // Developer diagnostics: debug / profile builds only.
+                if (DiagnosticsGate.enabled)
                 IconButton(
                   icon: const Icon(Icons.troubleshoot, size: 20),
                   tooltip: 'Push Notification & Call Diagnostics',

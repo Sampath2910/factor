@@ -69,6 +69,21 @@ class CircleConnectDeviceKeyStore {
   static const String _kBaseUrlFallback =
       'efactor.circle_connect.base_url_cache';
 
+  /// Test seam for [usesPlainKeyFallback].
+  @visibleForTesting
+  static bool? plainKeyFallbackOverride;
+
+  /// Whether the device key is also kept in SharedPreferences.
+  ///
+  /// Android only, for phones whose Keystore is unavailable to the background
+  /// isolate when the app is killed (see [_kDeviceKeyFallback]). iOS keeps the
+  /// key in the Keychain only: it is written "after first unlock", and the
+  /// native background push code reads it there (AppDelegate
+  /// readSecureStorageValue), so no unprotected copy is needed.
+  static bool get usesPlainKeyFallback =>
+      plainKeyFallbackOverride ??
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+
   static const String defaultBaseUrl =
       'https://efactor.tech/index.php/grid-chat/api';
 
@@ -137,7 +152,11 @@ class CircleConnectDeviceKeyStore {
     // immediate <1ms access without Keystore dependencies.
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kDeviceKeyFallback, cleanKey);
+      if (usesPlainKeyFallback) {
+        await prefs.setString(_kDeviceKeyFallback, cleanKey);
+      } else {
+        await prefs.remove(_kDeviceKeyFallback);
+      }
       if (shouldWriteInstallId) {
         await prefs.setString(_kInstallationIdFallback, cleanId);
       }
@@ -161,24 +180,40 @@ class CircleConnectDeviceKeyStore {
     return key != null && key.isNotEmpty;
   }
 
-  /// Retrieves the stored device key from encrypted storage, falling back to cached prefs.
+  /// Retrieves the stored device key from encrypted storage. On Android it
+  /// falls back to the cached prefs copy; elsewhere an old prefs copy (from an
+  /// earlier app version) is moved into encrypted storage and deleted.
   Future<String?> getDeviceKey() async {
+    String? secureKey;
     try {
       final key = await _storage.read(key: _kDeviceKey);
-      if (key != null && key.isNotEmpty) return key;
+      if (key != null && key.isNotEmpty) secureKey = key;
     } catch (e) {
       debugPrint('[CircleConnectKeyStore] Error reading device key from secure storage: $e');
     }
     try {
       final prefs = await SharedPreferences.getInstance();
       final fallbackKey = prefs.getString(_kDeviceKeyFallback);
-      if (fallbackKey != null && fallbackKey.isNotEmpty) {
-        return fallbackKey;
+      final hasFallback = fallbackKey != null && fallbackKey.isNotEmpty;
+      if (!usesPlainKeyFallback && hasFallback) {
+        if (secureKey == null) {
+          try {
+            await _storage.write(key: _kDeviceKey, value: fallbackKey);
+            secureKey = fallbackKey;
+          } catch (e) {
+            debugPrint('[CircleConnectKeyStore] Error moving device key to secure storage: $e');
+          }
+        }
+        // Only drop the plain copy once the key is safely in secure storage.
+        if (secureKey != null) await prefs.remove(_kDeviceKeyFallback);
+        return secureKey ?? fallbackKey;
       }
+      if (secureKey != null) return secureKey;
+      if (usesPlainKeyFallback && hasFallback) return fallbackKey;
     } catch (e) {
       debugPrint('[CircleConnectKeyStore] Error reading device key from fallback prefs: $e');
     }
-    return null;
+    return secureKey;
   }
 
   /// Retrieves the stored installation ID.
