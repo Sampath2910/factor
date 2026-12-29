@@ -69,6 +69,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private lateinit var wifiNativeBridge: WifiNativeBridge
+    private val subjectCutoutBridge = SubjectCutoutBridge()
     private var incomingRingtone: Ringtone? = null
     private var previewRingtone: Ringtone? = null
     private var pendingRingtoneResult: MethodChannel.Result? = null
@@ -250,6 +251,7 @@ class MainActivity : FlutterActivity() {
 
         wifiNativeBridge = WifiNativeBridge(this)
         wifiNativeBridge.register(flutterEngine)
+        subjectCutoutBridge.register(flutterEngine)
 
         val circleConnectChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

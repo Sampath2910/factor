@@ -160,6 +160,12 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
+        <!-- Grid Chat "Create sticker" auto cut-out: ask Google Play services to
+             download the on-device subject segmentation model at install time. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
+
         <!-- Default FCM tray channel for system notifications (Professional Space / GRID) -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

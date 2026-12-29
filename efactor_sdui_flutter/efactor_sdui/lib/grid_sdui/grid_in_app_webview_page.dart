@@ -27,6 +27,7 @@ import '../services/hrms_field_tracker.dart';
 import '../services/incoming_call_service.dart';
 import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
+import '../services/subject_cutout_service.dart';
 import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
@@ -298,6 +299,53 @@ class GridInAppWebViewPage extends StatefulWidget {
   };
 ''';
   }
+
+  /// Sticker auto cut-out bridge for the Grid Chat "Create sticker" editor.
+  /// Defines `window.gridChatRemoveBackground(dataUrl)` (returns a Promise of
+  /// a transparent PNG data URL or null) on top of CircleConnectPushBridge.
+  /// Skipped when the page already has its own function.
+  static String buildSubjectCutoutBridgeJs() => r'''
+  if (typeof window.gridChatRemoveBackground !== 'function') {
+    window.__cutoutResolvers = window.__cutoutResolvers || {};
+    window.gridChatRemoveBackground = function(dataUrl) {
+      return new Promise(function(resolve) {
+        if (typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/') !== 0 ||
+            !window.CircleConnectPushBridge) {
+          resolve(null);
+          return;
+        }
+        var id = 'cut_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        window.__cutoutResolvers[id] = resolve;
+        try {
+          window.CircleConnectPushBridge.postMessage(JSON.stringify({
+            action: 'removeBackground',
+            requestId: id,
+            dataUrl: dataUrl
+          }));
+        } catch (e) {
+          delete window.__cutoutResolvers[id];
+          resolve(null);
+        }
+      });
+    };
+    window.__gridChatResolveCutout = function(id, resultDataUrl) {
+      var fn = window.__cutoutResolvers && window.__cutoutResolvers[id];
+      if (fn) {
+        delete window.__cutoutResolvers[id];
+        fn(resultDataUrl || null);
+      }
+    };
+  }
+''';
+
+  /// JS that hands a cut-out result (or null) back to the waiting Promise.
+  static String buildSubjectCutoutResolveJs(
+    String requestId,
+    String? pngDataUrl,
+  ) =>
+      'if (typeof window.__gridChatResolveCutout === "function") '
+      '{ window.__gridChatResolveCutout(${jsonEncode(requestId)}, '
+      '${jsonEncode(pngDataUrl)}); }';
 
   static bool isExternalScheme(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
@@ -2493,6 +2541,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     // the right picker per accept type. iOS: WKWebView's own file menu
     // already offers Files / Photo Library / Camera per accept type.
     const supportsFileTypesJs = 'true';
+    final subjectCutoutJs = GridInAppWebViewPage.buildSubjectCutoutBridgeJs();
     final js = '''
 (function() {
   var fcmToken = $tokenJson;
@@ -2505,6 +2554,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   window.__efactor_can_save_file = true;
   window.__efactor_can_open_file = true;
   window.__efactor_can_share = true;
+$subjectCutoutJs
   if (typeof window.gridNativePushTokenRefresh === 'function') {
     try { window.gridNativePushTokenRefresh(fcmToken); } catch(e) { console.error(e); }
   }
@@ -3817,6 +3867,11 @@ Error: $error
         final text = data['text']?.toString() ?? '';
         final url = data['url']?.toString() ?? '';
         _handleCardShare(title: title, text: text, url: url);
+      } else if (action == 'removeBackground') {
+        _handleRemoveBackground(
+          requestId: data['requestId']?.toString() ?? '',
+          dataUrl: data['dataUrl']?.toString() ?? '',
+        );
       } else if (action == 'saveImage') {
         final fileName = data['fileName']?.toString() ?? 'grid-card.png';
         final mimeType = data['mimeType']?.toString() ?? 'image/png';
@@ -3866,6 +3921,32 @@ Error: $error
       debugPrint(
           '[GridInAppWebView] Failed parsing CircleConnectPushBridge msg: $e');
     }
+  }
+
+  /// Grid Chat "Create sticker": cuts the subject out on the phone and
+  /// resolves the page's Promise with a transparent PNG data URL, or null
+  /// (the editor then falls back to manual editing).
+  void _handleRemoveBackground({
+    required String requestId,
+    required String dataUrl,
+  }) {
+    if (requestId.isEmpty) return;
+    unawaited(() async {
+      String? result;
+      try {
+        result = await SubjectCutoutService.instance.removeBackground(dataUrl);
+      } catch (_) {
+        result = null;
+      }
+      if (!mounted) return;
+      try {
+        await _controller.runJavaScript(
+          GridInAppWebViewPage.buildSubjectCutoutResolveJs(requestId, result),
+        );
+      } catch (e) {
+        debugPrint('[GridInAppWebView] cut-out result delivery failed: $e');
+      }
+    }());
   }
 
   void _handleCardShare({

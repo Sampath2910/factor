@@ -10,6 +10,7 @@ import WebKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let wifiNativeBridge = WifiNativeBridge()
+  private let subjectCutoutBridge = SubjectCutoutBridge()
   private var isBridgeRegistered = false
   private var incomingRingPlayer: AVAudioPlayer?
   private var incomingRingTimer: Timer?
@@ -61,6 +62,7 @@ import WebKit
     if !isBridgeRegistered, let controller = (window?.rootViewController as? FlutterViewController) ?? (topViewController() as? FlutterViewController) {
       GeneratedPluginRegistrant.register(with: self)
       wifiNativeBridge.register(with: controller.binaryMessenger)
+      subjectCutoutBridge.register(with: controller.binaryMessenger)
       registerCircleConnectBridge(with: controller.binaryMessenger)
       isBridgeRegistered = true
     }
@@ -73,6 +75,7 @@ import WebKit
     if !isBridgeRegistered {
       let messenger = engineBridge.applicationRegistrar.messenger()
       wifiNativeBridge.register(with: messenger)
+      subjectCutoutBridge.register(with: messenger)
       registerCircleConnectBridge(with: messenger)
       isBridgeRegistered = true
     }
@@ -81,6 +84,7 @@ import WebKit
   func ensureBridgeRegistered(with messenger: FlutterBinaryMessenger) {
     guard !isBridgeRegistered else { return }
     wifiNativeBridge.register(with: messenger)
+    subjectCutoutBridge.register(with: messenger)
     registerCircleConnectBridge(with: messenger)
     isBridgeRegistered = true
   }
