@@ -66,7 +66,35 @@ class MainActivity : FlutterActivity() {
         private const val PREF_NOTIF_URI = "flutter.circle_connect_notification_uri"
         private const val PREF_NOTIF_SOUND_ID = "flutter.circle_connect_notification_sound_id"
         private const val PREF_MESSAGES_CHANNEL_VER = "flutter.circle_connect_messages_channel_version"
+
+        /** Circle Connect channel of the running Flutter engine (null when none). */
+        @Volatile
+        private var dartChannel: MethodChannel? = null
+
+        /** Native ring / answer launch waiting for Dart (cold start). */
+        @Volatile
+        private var pendingNativeCallLaunch: Map<String, String>? = null
+
+        /**
+         * Hands a native notification action (decline) to a running Flutter
+         * engine. False when no engine is running, so the caller acts natively.
+         */
+        fun forwardCallActionToDart(action: String, payload: String?): Boolean {
+            val channel = dartChannel ?: return false
+            return try {
+                channel.invokeMethod(
+                    "nativeCallAction",
+                    mapOf("action" to action, "payload" to (payload ?: "")),
+                )
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
     }
+
+    /** True while a native ring launch is on screen (keeps it over the lock screen). */
+    private var nativeRingLaunch = false
 
     private lateinit var wifiNativeBridge: WifiNativeBridge
     private val subjectCutoutBridge = SubjectCutoutBridge()
@@ -86,10 +114,28 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createDefaultNotificationChannels()
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                userPresentReceiver,
+                android.content.IntentFilter(Intent.ACTION_USER_PRESENT),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            userPresentRegistered = true
+        } catch (_: Throwable) {
+        }
+        val nativeLaunch = NativeCallRing.launchOf(intent)
+        if (nativeLaunch != null) {
+            // Native ring notification (full-screen / Answer): Dart picks it up
+            // with getPendingNativeCallLaunch once it starts.
+            pendingNativeCallLaunch = nativeLaunch
+            nativeRingLaunch = true
+            Log.i(NativeCallRing.TAG, "cold launch action=${nativeLaunch["action"]}")
+        }
         // Only show over / wake the lock screen when there is an active call.
         // For a normal launch the app must stay behind the keyguard like any
         // other app (Dart calls the `wakeAndUnlock` method channel for calls).
-        if (OngoingCallService.isCallActive) {
+        if (OngoingCallService.isCallActive || nativeRingLaunch) {
             wakeAndUnlock()
         } else {
             clearShowWhenLocked()
@@ -204,26 +250,83 @@ class MainActivity : FlutterActivity() {
         // Bring this same Activity forward. Do not load the chat URL again.
         setIntent(intent)
         wakeAndUnlock()
+        val nativeLaunch = NativeCallRing.launchOf(intent) ?: return
+        nativeRingLaunch = true
+        val channel = dartChannel
+        if (channel != null) {
+            Log.i(NativeCallRing.TAG, "warm launch action=${nativeLaunch["action"]}")
+            channel.invokeMethod("nativeCallLaunch", nativeLaunch)
+        } else {
+            pendingNativeCallLaunch = nativeLaunch
+        }
     }
 
+    /**
+     * Shows the app over the lock screen and turns the screen on, WITHOUT
+     * removing the lock (like WhatsApp): the call screen shows on top of the
+     * keyguard, the phone stays locked underneath. Used for ringing, answering
+     * and the ongoing call. Leaving the call asks for the unlock separately
+     * ([requestUnlock]).
+     */
     private fun wakeAndUnlock() {
-        Log.i("FCM_DEBUG", "[NATIVE_WAKE] MainActivity.wakeAndUnlock() triggered: turning screen ON & dismissing keyguard")
+        Log.i("FCM_DEBUG", "[NATIVE_WAKE] MainActivity.wakeAndUnlock() triggered: screen ON, shown over the lock screen (lock kept)")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            keyguardManager?.requestDismissKeyguard(this, null)
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+
+    private fun isDeviceLocked(): Boolean {
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        return keyguardManager?.isKeyguardLocked ?: false
+    }
+
+    /** Asks for the PIN / fingerprint. Calls [done] with true once unlocked. */
+    private fun requestUnlock(done: (Boolean) -> Unit) {
+        if (!isDeviceLocked()) {
+            done(true)
+            return
+        }
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (keyguardManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+            done(true)
+            return
+        }
+        var answered = false
+        fun reply(ok: Boolean) {
+            if (answered) return
+            answered = true
+            done(ok)
+        }
+        keyguardManager.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() = reply(true)
+            override fun onDismissCancelled() = reply(false)
+            override fun onDismissError() = reply(false)
+        })
+    }
+
+    /** "Phone unlocked" (ACTION_USER_PRESENT) -> Dart `deviceUnlocked`. */
+    private val userPresentReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_USER_PRESENT) return
+            Log.i(NativeCallRing.TAG, "device unlocked")
+            try {
+                dartChannel?.invokeMethod("deviceUnlocked", null)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+    private var userPresentRegistered = false
 
     /**
      * Reverts the show-over-lockscreen / turn-screen-on flags so the app does
@@ -258,8 +361,20 @@ class MainActivity : FlutterActivity() {
             "tech.efactor/circle_connect",
         )
         val callAudio = CallAudioController(applicationContext, circleConnectChannel)
+        dartChannel = circleConnectChannel
         circleConnectChannel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "getPendingNativeCallLaunch" -> {
+                    val launch = pendingNativeCallLaunch
+                    pendingNativeCallLaunch = null
+                    result.success(launch)
+                }
+                "cancelNativeCallNotification" -> {
+                    val callId = call.argument<String>("callId") ?: ""
+                    NativeCallRing.cancel(applicationContext, callId)
+                    nativeRingLaunch = false
+                    result.success(true)
+                }
                 "startCallAudio" -> {
                     callAudio.startCallAudio(
                         call.argument<String>("callId"),
@@ -293,6 +408,20 @@ class MainActivity : FlutterActivity() {
                 "wakeAndUnlock" -> {
                     wakeAndUnlock()
                     result.success(true)
+                }
+                "isDeviceLocked" -> result.success(isDeviceLocked())
+                "requestUnlock" -> requestUnlock { ok -> result.success(ok) }
+                "finishCallOverLockScreen" -> {
+                    // Call ended while the phone is locked: back to the lock
+                    // screen, nothing of the app left on top of it.
+                    if (isDeviceLocked()) {
+                        nativeRingLaunch = false
+                        clearShowWhenLocked()
+                        moveTaskToBack(true)
+                        result.success(true)
+                    } else {
+                        result.success(false)
+                    }
                 }
                 "getCookies" -> {
                     val url = call.argument<String>("url") ?: "https://efactor.tech"
@@ -805,6 +934,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPause() {
         super.onPause()
+        NativeCallRing.appInForeground = false
         scheduleCallWebViewResume()
     }
 
@@ -817,9 +947,11 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         callWebViewHandler.removeCallbacks(resumeCallWebViewRunnable)
         super.onResume()
+        NativeCallRing.appInForeground = true
         // When resuming outside an active call, ensure the app is not left
         // showing over the lock screen (e.g. after a prior call enabled it).
-        if (!OngoingCallService.isCallActive) {
+        // A native ring launch stays over the lock screen until handled.
+        if (!OngoingCallService.isCallActive && !nativeRingLaunch) {
             clearShowWhenLocked()
         }
     }
@@ -1156,6 +1288,15 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        NativeCallRing.appInForeground = false
+        dartChannel = null
+        if (userPresentRegistered) {
+            try {
+                unregisterReceiver(userPresentReceiver)
+            } catch (_: Throwable) {
+            }
+            userPresentRegistered = false
+        }
         stopIncomingRing()
         stopPreviewSound()
         callWebViewHandler.removeCallbacks(resumeCallWebViewRunnable)

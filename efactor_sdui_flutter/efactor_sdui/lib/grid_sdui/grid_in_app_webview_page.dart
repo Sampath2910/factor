@@ -28,6 +28,7 @@ import '../services/incoming_call_service.dart';
 import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
 import '../services/subject_cutout_service.dart';
+import '../services/locked_call_mode.dart';
 import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
@@ -1053,6 +1054,30 @@ class GridInAppWebViewPage extends StatefulWidget {
   }
 
   static String? _pendingTargetUrl;
+
+  /// Set by LockedCallMode while a call is shown over the locked phone: Back
+  /// first asks for the unlock, and only leaves when it returns true.
+  static Future<bool> Function()? lockedBackGuard;
+
+  static bool _deviceLockedFlag = false;
+
+  /// `window.CircleConnectDeviceLocked` for the Circle Connect page, plus a
+  /// `circleconnect-device-lock` event ({locked}), so the page can hide its own
+  /// way out of a call while the phone is locked.
+  static void setDeviceLockedFlag(bool locked) {
+    _deviceLockedFlag = locked;
+    final active = _activeState;
+    if (active == null || !active.mounted) return;
+    unawaited(active._controller
+        .runJavaScript(buildDeviceLockedJs(locked))
+        .catchError((_) {}));
+  }
+
+  @visibleForTesting
+  static String buildDeviceLockedJs(bool locked) =>
+      'window.CircleConnectDeviceLocked = ${locked ? 'true' : 'false'};'
+      'try { window.dispatchEvent(new CustomEvent("circleconnect-device-lock", '
+      '{ detail: { locked: ${locked ? 'true' : 'false'} } })); } catch (e) {}';
 
   /// Signed-in session for GRID targets opened outside a page that already
   /// carries the token (push taps). Set on sign-in, cleared on sign-out.
@@ -2554,6 +2579,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   window.__efactor_can_save_file = true;
   window.__efactor_can_open_file = true;
   window.__efactor_can_share = true;
+  window.CircleConnectDeviceLocked = ${GridInAppWebViewPage._deviceLockedFlag ? 'true' : 'false'};
 $subjectCutoutJs
   if (typeof window.gridNativePushTokenRefresh === 'function') {
     try { window.gridNativePushTokenRefresh(fcmToken); } catch(e) { console.error(e); }
@@ -3867,6 +3893,9 @@ Error: $error
         final text = data['text']?.toString() ?? '';
         final url = data['url']?.toString() ?? '';
         _handleCardShare(title: title, text: text, url: url);
+      } else if (action == 'requestUnlock') {
+        // Circle Connect page wants to leave a call while the phone is locked.
+        unawaited(LockedCallMode.instance.requestUnlock());
       } else if (action == 'removeBackground') {
         _handleRemoveBackground(
           requestId: data['requestId']?.toString() ?? '',
@@ -5277,6 +5306,9 @@ Error: $error
 
   Future<void> _handlePopScope(bool didPop) async {
     if (didPop || _isPopping) return;
+    // Call over the locked phone: leave only after the PIN / fingerprint.
+    final lockedGuard = GridInAppWebViewPage.lockedBackGuard;
+    if (lockedGuard != null && !await lockedGuard()) return;
     if (_showChatTutorial) {
       _dismissChatTutorial();
       return;

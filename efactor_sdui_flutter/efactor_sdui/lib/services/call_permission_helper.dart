@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'locked_call_mode.dart';
 
 /// Helper to request WhatsApp-like incoming call & floating banner permissions on Android.
 class CallPermissionHelper {
@@ -134,12 +137,45 @@ class CallPermissionHelper {
     }
   }
 
-  /// Explicitly requests native activity to wake the screen and dismiss keyguard.
+  /// Turns the screen on and shows the call over the lock screen. The phone
+  /// stays locked (like WhatsApp); see [LockedCallMode].
   static Future<void> wakeAndUnlock() async {
     if (!_isAndroid) return;
     try {
       await _channel.invokeMethod<bool>('wakeAndUnlock');
     } catch (_) {}
+    unawaited(LockedCallMode.instance.enterIfLocked());
+  }
+
+  /// True while the phone's lock screen is up.
+  static Future<bool> isDeviceLocked() async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isDeviceLocked') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Shows the PIN / fingerprint prompt. True once the phone is unlocked.
+  static Future<bool> requestUnlock() async {
+    if (!_isAndroid) return true;
+    try {
+      return await _channel.invokeMethod<bool>('requestUnlock') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Call ended while locked: moves the app off the lock screen.
+  static Future<bool> finishCallOverLockScreen() async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('finishCallOverLockScreen') ??
+          false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Checks if call-alert permissions are needed and surfaces a single

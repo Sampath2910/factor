@@ -533,6 +533,21 @@ class IncomingCallService {
   /// POST https://<domain>/grid-chat/api/call/native_action
   /// Body: {"action": "<action>", "action_token": "<actionToken>"}
   /// No login / authentication required; valid for 2 minutes from call push.
+  /// `/grid-chat/api/call/native_action` on the room URL's origin when that is
+  /// https efactor.tech / *.efactor.tech, else on https://efactor.tech. The
+  /// call's action token is never sent to any other host (same rule as the
+  /// native Android ring, NativeCallRing.apiOrigin).
+  @visibleForTesting
+  static Uri nativeActionUri(String? roomUrl) {
+    final parsed = Uri.tryParse(roomUrl?.trim() ?? '');
+    final host = parsed?.host.toLowerCase() ?? '';
+    final trusted = parsed != null &&
+        parsed.scheme.toLowerCase() == 'https' &&
+        (host == 'efactor.tech' || host.endsWith('.efactor.tech'));
+    final origin = trusted ? 'https://$host' : 'https://efactor.tech';
+    return Uri.parse('$origin/grid-chat/api/call/native_action');
+  }
+
   static Future<bool> postNativeAction({
     required String action,
     required String actionToken,
@@ -554,14 +569,7 @@ class IncomingCallService {
       _sentRingingTokens.add(token);
     }
 
-    Uri? targetUri;
-    if (roomUrl != null && roomUrl.isNotEmpty) {
-      final parsed = Uri.tryParse(roomUrl);
-      if (parsed != null && parsed.host.isNotEmpty) {
-        targetUri = Uri.parse('${parsed.origin}/grid-chat/api/call/native_action');
-      }
-    }
-    targetUri ??= Uri.parse('https://efactor.tech/grid-chat/api/call/native_action');
+    final targetUri = nativeActionUri(roomUrl);
 
     final payload = <String, String>{
       'action': normalizedAction,
