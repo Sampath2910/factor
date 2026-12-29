@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'call_lifecycle_tracker.dart';
 import 'circle_connect_channel.dart';
+import 'locked_call_mode.dart';
 
 /// Service managing the active, connected call state.
 /// Runs an Android Foreground Service (microphone, plus camera for video)
@@ -114,6 +115,8 @@ class OngoingCallService {
     _activeCallType = null;
     _activeCallerName = null;
     _isGroup = false;
+    // Call over the locked phone: back to the lock screen when it ends.
+    unawaited(LockedCallMode.instance.onCallEnded());
 
     unawaited(CallLifecycleTracker.setOngoingCallActive(false, callId: callId ?? stoppedId));
 

@@ -119,6 +119,11 @@ kotlin {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    // EfactorFcmService extends the firebase_messaging plugin's push service,
+    // which needs the Firebase Messaging classes on the app's own classpath.
+    // Same BoM as firebase_core 3.15.2 (FirebaseSDKVersion), so no second copy.
+    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+    implementation("com.google.firebase:firebase-messaging")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Grid Chat "Create sticker" auto cut-out (SubjectCutoutBridge.kt).
     // Model is provided by Google Play services, not bundled in the APK.

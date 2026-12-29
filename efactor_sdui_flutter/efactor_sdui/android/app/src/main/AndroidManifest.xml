@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Internet and network -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -184,6 +185,24 @@
         <!-- Ongoing call. microphone for voice, camera added at runtime for video.
              phoneCall is omitted: Android 14+ only allows it for dialers or a
              self-managed ConnectionService, which this app does not register. -->
+        <!-- Native incoming-call ring: replaces firebase_messaging's push service so a
+             call push rings at once, before Flutter starts (NativeCallRing.kt). Every
+             push still goes on to the plugin unchanged. -->
+        <service
+            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
+            tools:node="remove" />
+        <service
+            android:name=".EfactorFcmService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- Decline on the native ring notification (handled without Flutter). -->
+        <receiver
+            android:name=".NativeCallActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".OngoingCallService"
             android:exported="false"

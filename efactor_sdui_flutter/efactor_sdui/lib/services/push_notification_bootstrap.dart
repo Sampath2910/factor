@@ -21,6 +21,8 @@ import 'grid_notifications_service.dart';
 import 'message_banner.dart';
 import 'grid_unread_counts_service.dart';
 import 'incoming_call_service.dart';
+import 'native_call_ring.dart';
+import 'locked_call_mode.dart';
 import 'json_http.dart';
 import 'ongoing_call_service.dart';
 import 'professional_space_notification.dart';
@@ -967,6 +969,14 @@ System Notification Tray Payload: ${message.notification?.title} | ${message.not
       return;
     }
 
+    // Android: already rung natively the moment the push arrived (and the
+    // `ringing` receipt sent), before this isolate started. Don't ring twice.
+    if (await NativeCallRing.wasRenderedNatively(callId)) {
+      logDebug(
+          '[FCM_DEBUG] Incoming call already rung natively; skipping Flutter ring (callId: $callId)');
+      return;
+    }
+
     final call = IncomingCallData.fromJson(data);
     logDebug(
         '[FCM_DEBUG] Rendering background incoming call notification for caller: ${call.callerName} (callId: ${call.callId})');
@@ -1698,6 +1708,8 @@ class PushNotificationBootstrap {
   /// and before the home dashboard is built.
   Future<void> captureColdStartAnswer() async {
     if (kIsWeb) return;
+    // Android: launched by the native ring notification (full-screen / Answer).
+    if (await NativeCallRing.consumeColdStartLaunch()) return;
     await _initLocalNotifications();
     try {
       final launchDetails = await _local.getNotificationAppLaunchDetails();
@@ -1712,6 +1724,18 @@ class PushNotificationBootstrap {
         final call = IncomingCallData.fromJson(data);
         if (call.callId.isEmpty) return;
         await IncomingCallService.instance.recordNotificationAnswer(call);
+        return;
+      }
+      // Full-screen intent (or body tap) launched the app on a ringing call,
+      // with no Answer/Decline action. Present the full-screen ring screen.
+      final launchType =
+          (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
+      if ((response.actionId == null || response.actionId!.isEmpty) &&
+          CallLifecycleTracker.kRingCallTypes.contains(launchType)) {
+        final call = IncomingCallData.fromJson(data);
+        if (call.callId.isEmpty) return;
+        if (await CallLifecycleTracker.isCallFinished(call.callId)) return;
+        IncomingCallService.instance.recordNotificationRing(call);
         return;
       }
       if (isProfessionalSpacePush(data)) {
@@ -1799,6 +1823,21 @@ class PushNotificationBootstrap {
         unawaited(IncomingCallService.instance
             .openAnsweredCall(IncomingCallData.fromJson(data)));
       }
+      return null;
+    });
+    // Android native ring notification, while the app runs: full-screen /
+    // Answer tap (nativeCallLaunch) and Decline (nativeCallAction).
+    CircleConnectChannel.register('nativeCallLaunch', (call) async {
+      await NativeCallRing.handleLaunch(call.arguments, warm: true);
+      return null;
+    });
+    // Phone unlocked (Android USER_PRESENT): end the locked-call mode.
+    CircleConnectChannel.register('deviceUnlocked', (call) async {
+      LockedCallMode.instance.onUnlocked();
+      return null;
+    });
+    CircleConnectChannel.register('nativeCallAction', (call) async {
+      await NativeCallRing.handleAction(call.arguments);
       return null;
     });
     CircleConnectChannel.register('openNotificationPayload', (call) async {
@@ -2706,6 +2745,7 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     try {
       await _local.cancel(callId.hashCode.abs());
     } catch (_) {}
+    if (id.isNotEmpty) unawaited(NativeCallRing.cancel(id));
   }
 
   /// Drops Android incoming-call notifications already on screen, including
