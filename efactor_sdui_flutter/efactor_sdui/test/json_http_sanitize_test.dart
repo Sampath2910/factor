@@ -111,5 +111,23 @@ void main() {
       const text = '[GRID_SDUI][FETCH_SCHEMA] HTTP 200 bytes=42658';
       expect(redactSecrets(text), text);
     });
+
+    test('hides the grid_sso sign-in code in a page URL, keeps the rest', () {
+      const text = '[LOADTIME] CircleConnect start url='
+          'https://efactor.tech/index.php/grid-chat?conversation_id=990136'
+          '&grid_sso=MTc3LjE3OTg1Mzg0OTUuNmJm&target=chat';
+      final out = redactSecrets(text);
+      expect(out, isNot(contains('MTc3LjE3OTg1Mzg0OTUuNmJm')));
+      expect(out, contains('conversation_id=990136'));
+      expect(out, contains('target=chat'));
+    });
+
+    test('hides the Circle Connect device key in a server reply', () {
+      const text =
+          'body={"status":"success","device_key":"dk_9f8e7d6c","voip_token_saved":true}';
+      final out = redactSecrets(text);
+      expect(out, isNot(contains('dk_9f8e7d6c')));
+      expect(out, contains('"voip_token_saved":true'));
+    });
   });
 }
