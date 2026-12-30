@@ -73,6 +73,7 @@ dependencies:
   firebase_messaging: ^15.2.10
   flutter_local_notifications: ^19.4.2
   app_links: ^7.2.2
+  intl: ^0.20.3
 
 dev_dependencies:
   flutter_test:
