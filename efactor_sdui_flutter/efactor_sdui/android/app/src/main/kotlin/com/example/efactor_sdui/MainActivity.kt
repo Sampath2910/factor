@@ -1,6 +1,7 @@
 package com.example.efactor_sdui
 
 import android.app.KeyguardManager
+import android.app.PictureInPictureParams
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
@@ -10,6 +11,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaScannerConnection
@@ -29,11 +32,14 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
+import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebView
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -109,6 +115,85 @@ class MainActivity : FlutterActivity() {
         if (OngoingCallService.isCallActive) {
             resumeCallWebViews()
         }
+    }
+
+    // --- Circle Connect picture-in-picture (small call window, Android 8+) ---
+    // Only during a video call: Home / leaving the app opens the small window;
+    // Back on the last page opens it too (leaveDuringCall). A voice call, or a
+    // phone without PiP, sends the whole app to the background instead, so a
+    // live call is never hidden inside the app with the mic on.
+
+    /** A Circle Connect video call is connected (startOngoingCallService /
+     *  startCallAudio / callMediaTypeChanged; cleared on stopOngoingCallService). */
+    private var isVideoCallActive = false
+    private val pipHandler = Handler(Looper.getMainLooper())
+    private val closePipAfterCallEnd = Runnable {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode &&
+            !OngoingCallService.isCallActive
+        ) {
+            moveTaskToBack(true)
+        }
+    }
+
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    private fun canUsePip(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun pipParams(): PictureInPictureParams =
+        PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(9, 16))
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setAutoEnterEnabled(isVideoCallActive)
+                    setSeamlessResizeEnabled(false)
+                }
+            }
+            .build()
+
+    private fun setVideoCallActive(active: Boolean) {
+        if (isVideoCallActive == active) return
+        isVideoCallActive = active
+        Log.i("CallPip", "videoCallActive=$active")
+        if (canUsePip()) {
+            try {
+                setPictureInPictureParams(pipParams())
+            } catch (e: IllegalStateException) {
+                Log.w("CallPip", "setPictureInPictureParams failed: ${e.message}")
+            }
+        }
+    }
+
+    /** False when not a video call, PiP unsupported, or switched off by the user. */
+    private fun enterCallPip(): Boolean {
+        if (!isVideoCallActive || !OngoingCallService.isCallActive || !canUsePip()) return false
+        return try {
+            enterPictureInPictureMode(pipParams())
+        } catch (e: IllegalStateException) {
+            Log.w("CallPip", "enterPictureInPictureMode failed: ${e.message}")
+            false
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 12+ enters by itself (setAutoEnterEnabled).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) enterCallPip()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        Log.i("CallPip", "inPip=$isInPictureInPictureMode")
+        try {
+            dartChannel?.invokeMethod("pipChanged", mapOf("inPip" to isInPictureInPictureMode))
+        } catch (_: Throwable) {
+        }
+        // The small window is paused but visible: keep the call WebView running.
+        if (isInPictureInPictureMode) scheduleCallWebViewResume()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -400,6 +485,9 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "startCallAudio" -> {
+                    if (call.argument<Boolean>("video") == true && OngoingCallService.isCallActive) {
+                        setVideoCallActive(true)
+                    }
                     callAudio.startCallAudio(
                         call.argument<String>("callId"),
                         call.argument<Boolean>("video") ?: false,
@@ -419,6 +507,9 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "callMediaTypeChanged" -> {
+                    if (OngoingCallService.isCallActive || isVideoCallActive) {
+                        setVideoCallActive(call.argument<Boolean>("video") ?: false)
+                    }
                     callAudio.callMediaTypeChanged(
                         call.argument<String>("callId"),
                         call.argument<Boolean>("video") ?: false,
@@ -426,6 +517,7 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "endCallAudio" -> {
+                    setVideoCallActive(false)
                     callAudio.endCallAudio(call.argument<String>("callId"))
                     result.success(true)
                 }
@@ -817,6 +909,7 @@ class MainActivity : FlutterActivity() {
                     val callType = call.argument<String>("callType") ?: "audio"
                     val name = call.argument<String>("name") ?: ""
                     val isGroup = call.argument<Boolean>("isGroup") ?: false
+                    setVideoCallActive(callType.equals("video", ignoreCase = true))
 
                     val serviceIntent = Intent(this, OngoingCallService::class.java).apply {
                         action = OngoingCallService.ACTION_START_CALL
@@ -837,7 +930,27 @@ class MainActivity : FlutterActivity() {
                         action = OngoingCallService.ACTION_STOP_CALL
                     }
                     startService(serviceIntent)
+                    setVideoCallActive(false)
+                    // Call ended in the small window: let "Call ended" show for a
+                    // moment, then close the window (the user stays in the other app).
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
+                        pipHandler.removeCallbacks(closePipAfterCallEnd)
+                        pipHandler.postDelayed(closePipAfterCallEnd, 1000)
+                    }
                     result.success(true)
+                }
+                "leaveDuringCall" -> {
+                    // Back on the last page during a call: video -> small window;
+                    // voice call or no PiP -> the whole app to the background.
+                    val pip = enterCallPip()
+                    if (!pip) moveTaskToBack(true)
+                    Log.i("CallPip", "leaveDuringCall pip=$pip")
+                    result.success(pip)
+                }
+                "isInPip" -> {
+                    result.success(
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode,
+                    )
                 }
                 "isOngoingCallActive" -> {
                     result.success(OngoingCallService.isCallActive)
