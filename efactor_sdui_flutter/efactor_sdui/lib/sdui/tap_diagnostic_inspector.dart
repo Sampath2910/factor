@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/diagnostics_gate.dart';
 import '../state/app_state.dart';
 import '../services/json_http.dart';
 
@@ -92,6 +93,20 @@ class TapDiagnosticInspector {
 
   /// Whether tap diagnostics are active. Enabled by default.
   bool isEnabled = true;
+
+  /// Test seam: forces the on-screen banner / Tap Inspector button on or off.
+  @visibleForTesting
+  static bool? overlayVisibleOverride;
+
+  /// Whether the on-screen tap banner and the Tap Inspector button are shown.
+  /// Debug and profile builds: yes (DiagnosticsGate). Release builds: no,
+  /// unless built with --dart-define=SHOW_TAP_INSPECTOR=true for testers.
+  /// Only the visuals: the permission checks, dispatch and console log run
+  /// in every build.
+  static bool get overlayVisible =>
+      overlayVisibleOverride ??
+      (DiagnosticsGate.enabled ||
+          const bool.fromEnvironment('SHOW_TAP_INSPECTOR'));
 
   /// In-memory ring buffer of recent tap reports.
   final List<TapDiagnosticReport> history = [];
@@ -251,8 +266,8 @@ class TapDiagnosticInspector {
       }
     }
 
-    // 7. Render On-Screen Visual Overlay Banner
-    _showVisualOverlay(context, report);
+    // 7. Render On-Screen Visual Overlay Banner (testing builds only).
+    if (overlayVisible) _showVisualOverlay(context, report);
   }
 
   /// Extracts the exact schema attribute that caused `isBindingWritable` to return false.
@@ -991,6 +1006,8 @@ class TapDiagnosticFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Release builds: no Tap Inspector button (see overlayVisible).
+    if (!TapDiagnosticInspector.overlayVisible) return const SizedBox.shrink();
     return Positioned(
       bottom: 24,
       right: 16,

@@ -1147,6 +1147,19 @@ class GridInAppWebViewPage extends StatefulWidget {
   /// Currently pending target URL to load once the webview shell is ready.
   static String? get pendingTargetUrl => pendingTargetUrlListenable.value;
 
+  /// Sets the target URL a cold start opens as its first screen (huddle
+  /// notification tap). Only efactor.tech hosts; returns false otherwise.
+  static bool setPendingTargetUrl(String targetUrl) {
+    final clean = targetUrl.trim();
+    final uri = Uri.tryParse(clean);
+    if (clean.isEmpty || uri == null || !_isAllowedTargetHost(uri)) {
+      return false;
+    }
+    _pendingTargetUrl = clean;
+    pendingTargetUrlListenable.value = clean;
+    return true;
+  }
+
   /// Clears any pending target URL once consumed.
   static void clearPendingTargetUrl() {
     _pendingTargetUrl = null;
