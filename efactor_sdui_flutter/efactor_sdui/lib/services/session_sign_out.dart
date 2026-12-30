@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'app_cache_manager.dart';
 import 'efactor_cloud_service.dart';
 import 'field_tracker_integration.dart';
+import 'grid_huddle_voip.dart';
 import 'incoming_call_service.dart';
 import 'shared_link_service.dart';
 
@@ -26,6 +27,9 @@ class SessionSignOutSteps {
     detachSharedLinks: () => SharedLinkService.instance.detachSession(),
     stopFieldTracker: () => FieldTrackerIntegration.instance.stop(),
     unregisterPush: (userId, accessToken) async {
+      // GRID huddle VoIP first, while the web session cookie still exists
+      // (caches / cookies are cleared in a later step).
+      await GridHuddleVoip.unregister();
       await IncomingCallService.instance.unregisterDeviceTokenOnLogout(
         userId: userId?.toString(),
         accessToken: accessToken,

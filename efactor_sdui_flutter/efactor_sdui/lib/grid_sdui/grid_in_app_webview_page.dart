@@ -29,6 +29,7 @@ import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
 import '../services/subject_cutout_service.dart';
 import '../services/locked_call_mode.dart';
+import '../services/grid_huddle_voip.dart';
 import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
@@ -2346,6 +2347,11 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
                 ? -1
                 : DateTime.now().difference(_loadStartAt!).inMilliseconds;
             logDebug('[LOADTIME] $_moduleLabel finished in ${loadMs}ms url=$url');
+            // A GRID / Circle Connect page is up, so the ci_session cookie now
+            // exists: register the VoIP token with GRID (no-op if unchanged).
+            if (GridInAppWebViewPage._isAllowedTargetHost(Uri.tryParse(url) ?? Uri())) {
+              unawaited(GridHuddleVoip.register(reason: 'page'));
+            }
             if (!mounted) return;
             // Session timeout: the Main Hub sign-in page really loaded, so give
             // the user the host bars back (see onUrlChange).
@@ -2592,6 +2598,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   window.__efactor_can_save_file = true;
   window.__efactor_can_open_file = true;
   window.__efactor_can_share = true;
+  ${GridHuddleVoip.webFlagsJs()}
   window.CircleConnectDeviceLocked = ${GridInAppWebViewPage._deviceLockedFlag ? 'true' : 'false'};
 $subjectCutoutJs
   if (typeof window.gridNativePushTokenRefresh === 'function') {
@@ -3914,6 +3921,13 @@ Error: $error
           requestId: data['requestId']?.toString() ?? '',
           dataUrl: data['dataUrl']?.toString() ?? '',
         );
+      } else if (action == 'huddleLeft' || action == 'huddleEnded') {
+        // GRID huddle page: the user left / the huddle ended. End the iPhone
+        // CallKit huddle call (kept active for background audio until now).
+        unawaited(GridHuddleVoip.endHuddleCall(
+          channelId: data['channel_id']?.toString(),
+          huddleId: data['huddle_id']?.toString(),
+        ));
       } else if (action == 'saveImage') {
         final fileName = data['fileName']?.toString() ?? 'grid-card.png';
         final mimeType = data['mimeType']?.toString() ?? 'image/png';

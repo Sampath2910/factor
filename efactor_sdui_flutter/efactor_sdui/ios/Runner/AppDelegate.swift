@@ -41,6 +41,8 @@ import WebKit
   private var latestVoipEnvironment = "sandbox"
   private var latestVoipBundleId = "com.efactor.sdui"
   private var pendingCallAnswer: [String: Any]?
+  /// Huddle Accept buffered during a cold start (drained via getPendingHuddleAnswer).
+  private var pendingHuddleAnswer: [String: Any]?
 
   override func application(
     _ application: UIApplication,
@@ -318,6 +320,22 @@ import WebKit
         let pending = self.pendingCallAnswer
         self.pendingCallAnswer = nil
         result(pending)
+      case "getPendingHuddleAnswer":
+        // Huddle Accept that launched / woke the app before Dart was ready.
+        self.isDartNotificationReady = true
+        let pending = self.pendingHuddleAnswer
+        self.pendingHuddleAnswer = nil
+        result(pending)
+      case "endHuddleCall":
+        // The huddle page sent huddleLeft / huddleEnded: end the CallKit call.
+        self.voipCallManager.endHuddleFromWeb(
+          channelId: args?["channelId"] as? String,
+          huddleId: args?["huddleId"] as? String)
+        result(true)
+      case "setVoipSignedIn":
+        // Signed-out safety net: a signed-out iPhone never rings for VoIP.
+        VoipCallManager.setSignedIn((args?["signedIn"] as? Bool) ?? true)
+        result(true)
       case "openNotificationChannelSettings", "openAppNotificationSettings", "openNotificationSettings":
         if let url = URL(string: UIApplication.openSettingsURLString), UIApplication.shared.canOpenURL(url) {
           UIApplication.shared.open(url, options: [:], completionHandler: nil)
@@ -676,6 +694,13 @@ import WebKit
   ) {
     super.application(application, didReceiveRemoteNotification: userInfo, fetchCompletionHandler: { _ in })
 
+    // GRID huddle stop (HUDDLE_ENDED / HUDDLE_JOINED) sent as a normal
+    // background push instead of VoIP: end the ringing CallKit huddle call.
+    if voipCallManager.endHuddleFromPush(userInfo) {
+      completionHandler(.newData)
+      return
+    }
+
     let dataDict = (userInfo["data"] as? [String: Any]) ?? (userInfo as? [String: Any]) ?? [:]
     let convId = (dataDict["conversation_id"] as? String)
       ?? (dataDict["conversationId"] as? String)
@@ -887,6 +912,19 @@ import WebKit
       if let messenger = self.currentBinaryMessenger() {
         let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
         channel.invokeMethod("onVoipTokenUpdated", arguments: payload)
+      }
+    }
+  }
+
+  /// The user accepted a GRID huddle ring. Hand the push data to Dart to open
+  /// target_url. Buffered if Dart isn't ready (cold-start accept).
+  func voipHuddleAnswered(_ payload: [String: Any]) {
+    DispatchQueue.main.async {
+      if self.isDartNotificationReady, let messenger = self.currentBinaryMessenger() {
+        let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+        channel.invokeMethod("openHuddleOnAnswer", arguments: payload)
+      } else {
+        self.pendingHuddleAnswer = payload
       }
     }
   }
