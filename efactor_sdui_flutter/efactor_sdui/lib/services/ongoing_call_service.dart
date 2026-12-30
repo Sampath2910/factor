@@ -45,6 +45,11 @@ class OngoingCallService {
   }
 
   bool _isCallActive = false;
+
+  /// True while a Circle Connect call is connected (callStarted ..
+  /// callEnded). Listened to by screens that must not rebuild the call's
+  /// WebView mid-call (e.g. the Home schema refresh).
+  final ValueNotifier<bool> callActive = ValueNotifier<bool>(false);
   String? _activeCallId;
   String? _activeCallType;
   String? _activeCallerName;
@@ -65,6 +70,7 @@ class OngoingCallService {
     bool isGroup = false,
   }) async {
     _isCallActive = true;
+    callActive.value = true;
     _activeCallId = callId.trim();
     _activeCallType = callType.trim().toLowerCase();
     _activeCallerName = name.trim();
@@ -111,6 +117,7 @@ class OngoingCallService {
     );
 
     _isCallActive = false;
+    callActive.value = false;
     _activeCallId = null;
     _activeCallType = null;
     _activeCallerName = null;

@@ -25,6 +25,7 @@ import '../services/circle_connect_device_key_store.dart';
 import '../services/grid_chat_message_notification.dart';
 import '../services/hrms_field_tracker.dart';
 import '../services/incoming_call_service.dart';
+import '../services/call_pip.dart';
 import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
 import '../services/subject_cutout_service.dart';
@@ -200,6 +201,10 @@ class GridInAppWebViewPage extends StatefulWidget {
   /// pages (hosted by the Grid page) and Circle Connect (own header with the
   /// logo exit) keep full screen and rely on the edge swipe.
   @visibleForTesting
+  /// Shown on iPhone when Back is pressed during a Circle Connect call.
+  static const String callInProgressBackHint =
+      'Call in progress. End the call to leave Circle Connect.';
+
   static bool usesNativeBackBar({
     required bool showAppBar,
     required bool isIOS,
@@ -1147,6 +1152,19 @@ class GridInAppWebViewPage extends StatefulWidget {
   /// Currently pending target URL to load once the webview shell is ready.
   static String? get pendingTargetUrl => pendingTargetUrlListenable.value;
 
+  /// Sets the target URL a cold start opens as its first screen (huddle
+  /// notification tap). Only efactor.tech hosts; returns false otherwise.
+  static bool setPendingTargetUrl(String targetUrl) {
+    final clean = targetUrl.trim();
+    final uri = Uri.tryParse(clean);
+    if (clean.isEmpty || uri == null || !_isAllowedTargetHost(uri)) {
+      return false;
+    }
+    _pendingTargetUrl = clean;
+    pendingTargetUrlListenable.value = clean;
+    return true;
+  }
+
   /// Clears any pending target URL once consumed.
   static void clearPendingTargetUrl() {
     _pendingTargetUrl = null;
@@ -1416,6 +1434,10 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   // onNavigationRequest), keeping the already-loaded, WS-connected chat.
   DateTime? _ccFirstLoadAt;
   bool _isConnectingCall = false;
+
+  /// Android small call window is open (Circle Connect only): the app's own
+  /// overlays are hidden so only the call shows.
+  bool _inPip = false;
   Timer? _connectingCallTimer;
   bool _routeIsCurrent = true;
   bool _isWebViewEventVisible = false;
@@ -1674,6 +1696,8 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
       // route snapshot to the web client so its call-audio UI stays in sync.
       _audioRoutesSub =
           OngoingCallService.instance.routesChanged.listen(_dispatchAudioRoutes);
+      CallPip.ensureRegistered();
+      CallPip.inPip.addListener(_onPipChanged);
     }
     // Professional Space cold open: show the lightweight cover from the first
     // frame; lifted on gridReady / onPageFinished / safety timeout. Set the
@@ -1870,6 +1894,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     _refreshGridUpdatesAfterChat();
     _dispatchWebViewVisibility(false);
     WidgetsBinding.instance.removeObserver(this);
+    CallPip.inPip.removeListener(_onPipChanged);
     HrmsFieldTracker.instance.locationBlocked
         .removeListener(_onLocationBlockedChanged);
     ThemeController.instance.removeListener(_onAppThemeChanged);
@@ -4973,6 +4998,48 @@ Error: $error
         .toList();
   }
 
+  /// Small call window opened / closed: tell the Circle Connect page (it then
+  /// shows only the call) and hide / restore the app's own overlays.
+  void _onPipChanged() {
+    if (!mounted || !_isCircleConnect) return;
+    final inPip = CallPip.inPip.value;
+    if (_inPip != inPip) setState(() => _inPip = inPip);
+    unawaited(
+      _controller.runJavaScript(CallPip.pipChangedJs(inPip)).catchError((_) {}),
+    );
+  }
+
+  /// Back reached the end during a Circle Connect call. Android: the small
+  /// window (video) or the whole app to the background (voice); the call is
+  /// never hidden inside the app with the mic on. Other platforms: as before,
+  /// Back is ignored and Circle Connect stays on screen.
+  void _leaveDuringCall(String reason) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      debugPrint('[GridInAppWebView] $reason: leaving during call (small window / background)');
+      unawaited(CallPip.leaveDuringCall());
+      return;
+    }
+    // iPhone: an app can't send itself to the background, and hiding the call
+    // inside the app would leave the camera / mic running unseen. Circle
+    // Connect stays on screen; say why instead of ignoring Back silently.
+    debugPrint('[GridInAppWebView] $reason ignored: active call in progress.');
+    final now = DateTime.now();
+    final last = _lastCallBackHintAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastCallBackHintAt = now;
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text(GridInAppWebViewPage.callInProgressBackHint),
+        duration: Duration(seconds: 3),
+      ),
+    );
+  }
+
+  DateTime? _lastCallBackHintAt;
+
   void _safeExitToGrid() {
     if (!mounted || _isPopping) return;
     _refreshGridUpdatesAfterChat();
@@ -4990,10 +5057,7 @@ Error: $error
       // orphaned; the user ends/leaves the call from inside Circle Connect,
       // which releases media before any hide can occur.
       if (_isCircleConnect && OngoingCallService.instance.isCallActive) {
-        debugPrint(
-          '[GridInAppWebView] back-to-hide ignored: active call in progress '
-          '(keeping Circle Connect visible so camera/mic is not orphaned).',
-        );
+        _leaveDuringCall('back-to-hide');
         return;
       }
       if (GridInAppWebViewPage._activeState == this) {
@@ -5008,9 +5072,7 @@ Error: $error
     // Grid page. Same live-call rule as the keep-alive hide above.
     if (widget.onExit != null) {
       if (_isCircleConnect && OngoingCallService.instance.isCallActive) {
-        debugPrint(
-          '[GridInAppWebView] handoff exit ignored: active call in progress.',
-        );
+        _leaveDuringCall('handoff exit');
         return;
       }
       _isPopping = true;
@@ -6768,14 +6830,14 @@ Future<bool> _showCustomJsConfirmDialog(
               // background is already dark (no white flash), so the page fades
               // in cleanly. The _loading flag is still used for call-readiness
               // and the offline snapshot progress bar below.
-              if (_loading && _showingSnapshot && _error == null)
+              if (!_inPip && _loading && _showingSnapshot && _error == null)
                 const Positioned(
                   top: 0,
                   left: 0,
                   right: 0,
                   child: LinearProgressIndicator(minHeight: 2),
                 ),
-              if (_showingSnapshot && _error == null)
+              if (!_inPip && _showingSnapshot && _error == null)
                 Positioned(
                   top: 0,
                   left: 0,
@@ -6851,7 +6913,7 @@ Future<bool> _showCustomJsConfirmDialog(
                     onBack: () => unawaited(_handlePopScope(false)),
                   ),
                 ),
-              if (_isConnectingCall) _buildConnectingCallOverlay(),
+              if (_isConnectingCall && !_inPip) _buildConnectingCallOverlay(),
             ],
           ),
         ),

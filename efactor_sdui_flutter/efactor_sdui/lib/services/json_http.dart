@@ -21,15 +21,29 @@ final RegExp _secretFieldPattern = RegExp(
   caseSensitive: false,
 );
 
+/// The same credential fields URL-encoded inside another URL, e.g.
+/// `redirect_url=https%3A%2F%2F…%3Fgrid_sso%3DMTc3…%26target%3Dchat`
+/// (`%3D` is `=`, `%3A` is `:`, `%26` ends the value; `%25…` is the same
+/// encoded twice).
+final RegExp _encodedSecretFieldPattern = RegExp(
+  r'''((?:access_token|refresh_token|id_token|token|password|passwd|secret|api_key|apikey|authorization|grid_sso|device_key)(?:%22|%2522)?(?:%3D|%253D|%3A|%253A)(?:%22|%2522)?)(?:(?!%26|%2526|%22|%2522)[^\s,&}\]"'])+''',
+  caseSensitive: false,
+);
+
 /// Hides credentials before text reaches a log. Replaces JWTs and the values
 /// of credential fields with `<redacted>`; everything else is unchanged.
 String redactSecrets(String text) {
   if (text.isEmpty) return text;
   final noJwt = text.replaceAll(_jwtPattern, '<redacted-jwt>');
-  return noJwt.replaceAllMapped(
-    _secretFieldPattern,
-    (m) => '${m.group(1)}"<redacted>"',
-  );
+  return noJwt
+      .replaceAllMapped(
+        _secretFieldPattern,
+        (m) => '${m.group(1)}"<redacted>"',
+      )
+      .replaceAllMapped(
+        _encodedSecretFieldPattern,
+        (m) => '${m.group(1)}<redacted>',
+      );
 }
 
 bool looksLikeHtml(String body) {

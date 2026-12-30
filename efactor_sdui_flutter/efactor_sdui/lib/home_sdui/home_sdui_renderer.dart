@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../core/responsive_util.dart';
 import '../core/theme_controller.dart';
@@ -3009,6 +3010,55 @@ class HomeSduiRenderer {
     final value = _textValue(face['value'], item: item);
     final unit = _textValue(face['unit'], item: item);
 
+    // The value line is drawn unless it only repeats the title (e.g. a clock
+    // face whose value is the same local.time snapshot), or contentLayout
+    // names its fields and none of primaryField / secondaryField / valueField
+    // is "value". Stat faces (primaryField "value") and price faces
+    // (valueField "value") keep their value.
+    final namedFields = <String>{
+      contentLayout['primaryField']?.toString().trim() ?? '',
+      contentLayout['secondaryField']?.toString().trim() ?? '',
+      contentLayout['valueField']?.toString().trim() ?? '',
+    }..remove('');
+    final showValueLine = value.isNotEmpty &&
+        value != title &&
+        (namedFields.isEmpty || namedFields.contains('value'));
+
+    // liveSource "time" / "date": the schema title is the server's snapshot
+    // of the moment it built the schema, so the device's live time / date is
+    // shown instead, in the schema's timeFormat / dateFormat.
+    final liveSource = face['liveSource']?.toString().trim().toLowerCase();
+    final liveClock = liveSource == 'time' || liveSource == 'date';
+    final liveDate = liveSource == 'date';
+    final liveFormat =
+        (liveDate ? face['dateFormat'] : face['timeFormat'])?.toString();
+    Widget titleText(
+      String text, {
+      required TextAlign textAlign,
+      int? maxLines,
+      TextOverflow? overflow,
+      TextStyle? style,
+    }) {
+      if (liveClock) {
+        return HomeLiveClockText(
+          fallback: text,
+          showDate: liveDate,
+          format: liveFormat,
+          textAlign: textAlign,
+          maxLines: maxLines,
+          overflow: overflow,
+          style: style,
+        );
+      }
+      return Text(
+        text,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+        style: style,
+      );
+    }
+
     final tileWidth = _d(face['width']) ??
         _d(appearance['width']) ??
         _d(parent['width']) ??
@@ -3103,7 +3153,7 @@ class HomeSduiRenderer {
             : CrossAxisAlignment.center,
         children: [
           if (title.isNotEmpty)
-            Text(
+            titleText(
               title,
               textAlign: align,
               maxLines: titleMaxLines ?? 2,
@@ -3169,7 +3219,7 @@ class HomeSduiRenderer {
             if (hasText) SizedBox(height: iconTitleGap!),
           ],
           if (title.isNotEmpty)
-            Text(
+            titleText(
               title,
               textAlign: TextAlign.center,
               maxLines: titleMaxLines!,
@@ -3180,7 +3230,7 @@ class HomeSduiRenderer {
                 fontSize: titleSize!,
               ),
             ),
-          if (value.isNotEmpty) ...[
+          if (showValueLine) ...[
             SizedBox(height: detailGap!),
             Text(
               '$value$unit',
@@ -5850,5 +5900,133 @@ class FaIconAdapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FaIcon(icon, color: color, size: size);
+  }
+}
+
+/// Device local time or date for a Home face with `liveSource: "time"` or
+/// `liveSource: "date"`. The schema's title is only the server's snapshot of
+/// the moment it built the schema, so the phone's own clock is shown instead.
+///
+/// - [format]: the schema's `timeFormat` / `dateFormat` pattern (e.g.
+///   `hh:mm a`, `EEE, MMM d`). Without one, time follows the phone's 12/24-hour
+///   setting and date uses the medium date (e.g. `Wed, Dec 30`).
+/// - Refreshed at every minute change (time) or midnight (date), and whenever
+///   the app comes back to the foreground.
+/// - Shows [fallback] (the schema title) when nothing can be formatted.
+class HomeLiveClockText extends StatefulWidget {
+  const HomeLiveClockText({
+    super.key,
+    required this.fallback,
+    this.showDate = false,
+    this.format,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+    this.style,
+    this.now,
+  });
+
+  final String fallback;
+
+  /// True for `liveSource: "date"`, false for `liveSource: "time"`.
+  final bool showDate;
+
+  /// Schema pattern (`timeFormat` / `dateFormat`); null or empty = default.
+  final String? format;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextStyle? style;
+
+  /// Clock source; tests pass a fixed time.
+  final DateTime Function()? now;
+
+  @override
+  State<HomeLiveClockText> createState() => _HomeLiveClockTextState();
+}
+
+class _HomeLiveClockTextState extends State<HomeLiveClockText>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleNext();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeLiveClockText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.showDate != widget.showDate) _scheduleNext();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Timers don't run while the app is in the background; on return the
+    // shown time / date may be stale, so refresh at once.
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+      _scheduleNext();
+    }
+  }
+
+  void _scheduleNext() {
+    final now = _now();
+    final next = widget.showDate
+        ? DateTime(now.year, now.month, now.day + 1)
+        : DateTime(now.year, now.month, now.day, now.hour, now.minute + 1);
+    _timer?.cancel();
+    _timer = Timer(next.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleNext();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _formatted(BuildContext context) {
+    final now = _now();
+    final pattern = widget.format?.trim() ?? '';
+    if (pattern.isNotEmpty) {
+      try {
+        final text = DateFormat(pattern).format(now).trim();
+        if (text.isNotEmpty) return text;
+      } catch (_) {
+        // Unusable pattern: fall through to the default format.
+      }
+    }
+    final localizations = Localizations.of<MaterialLocalizations>(
+      context,
+      MaterialLocalizations,
+    );
+    if (localizations == null) return '';
+    if (widget.showDate) return localizations.formatMediumDate(now);
+    return localizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(now),
+      alwaysUse24HourFormat:
+          MediaQuery.maybeAlwaysUse24HourFormatOf(context) ?? false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _formatted(context);
+    return Text(
+      text.isEmpty ? widget.fallback : text,
+      textAlign: widget.textAlign,
+      maxLines: widget.maxLines,
+      overflow: widget.overflow,
+      style: widget.style,
+    );
   }
 }

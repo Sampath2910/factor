@@ -26,6 +26,7 @@ import 'services/grid_chat_message_notification.dart';
 import 'services/incoming_call_service.dart';
 import 'services/location_startup_gate.dart';
 import 'services/push_notification_bootstrap.dart';
+import 'services/json_http.dart' show redactSecrets;
 import 'services/schema_prefetch.dart';
 import 'services/shared_link_service.dart';
 import 'services/session_sign_out.dart';
@@ -58,8 +59,10 @@ Future<void> main() async {
   if (kDebugMode) {
     debugPrint = (String? message, {int? wrapWidth}) {
       if (message != null) {
+        // Debug logs get shared while testing: hide sign-in codes, tokens
+        // and keys (e.g. page URLs from onPageStarted / onPageFinished).
         // ignore: avoid_print
-        print(message);
+        print(redactSecrets(message));
       }
     };
     // ignore: avoid_print

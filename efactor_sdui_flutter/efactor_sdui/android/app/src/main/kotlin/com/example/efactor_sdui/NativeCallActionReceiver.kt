@@ -12,6 +12,13 @@ import android.util.Log
  */
 class NativeCallActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == NativeHuddleRing.ACTION_DECLINE) {
+            // Huddle Decline: only removes the ring (no server state).
+            val tag = intent.getStringExtra(NativeHuddleRing.EXTRA_TAG) ?: ""
+            NativeHuddleRing.cancel(context, tag)
+            Log.i(NativeCallRing.TAG, "huddle declined from notification tag=$tag")
+            return
+        }
         if (intent.action != NativeCallRing.ACTION_DECLINE) return
         val data = NativeCallRing.payloadMap(intent.getStringExtra(NativeCallRing.EXTRA_PAYLOAD))
         val callId = NativeCallRing.callIdOf(data)

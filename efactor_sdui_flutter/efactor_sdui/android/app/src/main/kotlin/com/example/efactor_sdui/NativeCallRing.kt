@@ -306,6 +306,9 @@ object NativeCallRing {
         }
     }
 
+    /** For [NativeHuddleRing]: a call is in progress, so a huddle doesn't ring. */
+    fun isOngoingCallActiveFor(context: Context): Boolean = isOngoingCallActive(context)
+
     private fun isOngoingCallActive(context: Context): Boolean {
         if (OngoingCallService.isCallActive) return true
         val p = prefs(context)

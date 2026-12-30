@@ -14,6 +14,7 @@ import io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService
 class EfactorFcmService : FlutterFirebaseMessagingService() {
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         NativeCallRing.onPush(applicationContext, remoteMessage.data)
+        NativeHuddleRing.onPush(applicationContext, remoteMessage.data, remoteMessage.sentTime)
         super.onMessageReceived(remoteMessage)
     }
 }
