@@ -116,15 +116,42 @@ final class VoipCallManager: NSObject {
     let type = strVal(data, ["type", "event"]).uppercased()
     let callId = strVal(data, ["call_id", "callId", "id"])
 
-    if type == "MISSED_CALL" || type == "CALL_CANCELLED" || type == "CALL_MISSED" {
+    let callerName = strVal(data, ["caller_name", "callerName", "title", "name"])
+
+    // Any call-end event stops the ring (same list as Dart's
+    // CallLifecycleTracker.kEndCallTypes and the Android native ring). Before,
+    // only MISSED_CALL / CALL_CANCELLED / CALL_MISSED did; e.g. CALL_HANDLED or
+    // HANGUP sent over VoIP would have rung as a new call.
+    if VoipCallManager.endCallTypes.contains(type) {
       endCallForTeardown(callId: callId,
-                         callerName: strVal(data, ["caller_name", "callerName", "title", "name"]),
+                         callerName: callerName,
                          missed: type.contains("MISSED"),
                          completion: completion)
       return
     }
+    // Not a Circle Connect call (e.g. a GRID huddle or a chat push sent over
+    // VoIP before this build handles it): Apple requires a reported call for
+    // every VoIP push, so report it and end it at once instead of ringing it
+    // as a 1:1 call.
+    if VoipCallManager.notCallTypes.contains(type) {
+      NSLog("[VoipCallManager] non-call VoIP push (\(type)): reported and ended, not rung")
+      // Empty callId: a non-call push must never end a real call in progress.
+      endCallForTeardown(callId: "", callerName: callerName, missed: false, completion: completion)
+      return
+    }
     reportIncoming(data: data, callId: callId, completion: completion)
   }
+
+  /// CallLifecycleTracker.kEndCallTypes (Dart) / NativeCallRing END_TYPES (Android).
+  static let endCallTypes: Set<String> = [
+    "MISSED_CALL", "CALL_MISSED", "CALL_HANDLED", "CALL_CANCELLED",
+    "CANCEL_CALL", "REJECTED", "HANGUP", "CALL_ENDED",
+  ]
+
+  /// Push types that are never a Circle Connect call.
+  static let notCallTypes: Set<String> = [
+    "PROFESSIONAL_SPACE_EVENT", "CHAT_MESSAGE", "MESSAGE", "NEW_MESSAGE",
+  ]
 
   private func reportIncoming(data: [String: Any], callId: String, completion: @escaping () -> Void) {
     guard let provider = provider else { completion(); return }
