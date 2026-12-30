@@ -1128,10 +1128,6 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
         // on Home/IoT/Explore/Profile too.
         final chromeHiddenForGrid =
             _professionalSpaceFullscreen && state.shouldEmbedLiveGrid();
-        debugPrint('[BOTBAR_DIAG] build: psFullscreen='
-            '$_professionalSpaceFullscreen gridActive=${state.shouldEmbedLiveGrid()} '
-            'bottomId=$bottomId activeRoute=${state.activeRouteId} '
-            'barShown=${!(chromeHiddenForGrid || bottomId == null)}');
         Widget homeShell = PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) async {
@@ -1353,8 +1349,6 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
   }
 
   void _onGridFullscreenChanged(bool fullscreen) {
-    debugPrint('[BOTBAR_DIAG] onGridFullscreenChanged($fullscreen) '
-        'current=$_professionalSpaceFullscreen');
     if (!mounted || _professionalSpaceFullscreen == fullscreen) return;
     setState(() => _professionalSpaceFullscreen = fullscreen);
   }

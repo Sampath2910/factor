@@ -14,9 +14,10 @@ final RegExp _jwtPattern =
     RegExp(r'eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*');
 
 /// JSON / query fields that hold credentials, e.g. `"token":"…"`,
-/// `access_token=…`, `"password": "…"`.
+/// `access_token=…`, `"password": "…"`, the GRID sign-in code in page URLs
+/// (`grid_sso=…`) and the Circle Connect device key (`"device_key":"…"`).
 final RegExp _secretFieldPattern = RegExp(
-  r'''(["']?(?:access_token|refresh_token|id_token|token|password|passwd|secret|api_key|apikey|authorization)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,&}\]]+)''',
+  r'''(["']?(?:access_token|refresh_token|id_token|token|password|passwd|secret|api_key|apikey|authorization|grid_sso|device_key)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,&}\]]+)''',
   caseSensitive: false,
 );
 
