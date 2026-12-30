@@ -19,6 +19,7 @@ import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import 'services/call_permission_helper.dart';
+import 'services/crash_reporting.dart';
 import 'services/efactor_cloud_service.dart';
 import 'services/field_tracker_integration.dart';
 import 'services/grid_chat_message_notification.dart';
@@ -32,6 +33,9 @@ import 'services/user_location_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Crash reporting first, so start-up crashes are recorded too (release
+  // builds only; see CrashReporting).
+  await CrashReporting.init();
   // Use Android's system Photo Picker (ACTION_PICK_IMAGES) for image_picker
   // instead of the ACTION_GET_CONTENT fallback, which opened the DocumentsUI
   // file manager on some devices (e.g. iQOO/Vivo, Android 14). Applies to the

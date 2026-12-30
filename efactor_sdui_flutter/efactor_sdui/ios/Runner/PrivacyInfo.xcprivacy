@@ -27,10 +27,24 @@
 		</dict>
 	</array>
 
-	<!-- Data sent off the phone: all linked to the signed-in account, used
-	     only for app functionality, never for tracking. -->
+	<!-- Data sent off the phone, used only for app functionality, never for
+	     tracking. All linked to the signed-in account except crash reports. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
+		<dict>
+			<!-- Crash reports (Firebase Crashlytics, release builds). No user
+			     identifier is attached, so not linked to the user. -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCrashData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
 		<dict>
 			<!-- HRMS field tracking, Professional Space live location. -->
 			<key>NSPrivacyCollectedDataType</key>

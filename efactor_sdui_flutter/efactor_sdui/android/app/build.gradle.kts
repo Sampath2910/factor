@@ -10,6 +10,7 @@ plugins {
 // Apply only when Firebase config is present so local builds still work.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 // Release signing (audit 5.2): load a real keystore from android/key.properties
