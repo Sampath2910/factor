@@ -353,6 +353,13 @@ class GridInAppWebViewPage extends StatefulWidget {
       '{ window.__gridChatResolveCutout(${jsonEncode(requestId)}, '
       '${jsonEncode(pngDataUrl)}); }';
 
+  /// The Circle Connect Reels page: `/grid-chat/reels` (or `grid_chat`),
+  /// also under /index.php.
+  static bool isReelsPageUrl(String? url) {
+    final path = Uri.tryParse((url ?? '').trim())?.path ?? '';
+    return RegExp(r'/grid[-_]chat/reels/?$').hasMatch(path);
+  }
+
   static bool isExternalScheme(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'whatsapp' ||
@@ -5198,36 +5205,14 @@ Error: $error
     return s == 'true' || s == '1';
   }
 
+  /// True only on the real Reels page (Circle Connect team, 31 Dec 2026).
+  /// It used to guess from any <video> plus any "reel" class, so a chat with
+  /// a shared Reel counted as Reels and Back left the chat. The website has
+  /// its own Back steps for Reels, so only the real address needs this.
   Future<bool> _isReelsActive() async {
     if (!_isCircleConnect) return false;
     try {
-      const js = '''
-(function() {
-  try {
-    var href = (window.location.href || '').toLowerCase();
-    if (href.includes('reel')) {
-      return true;
-    }
-    var hasVideo = !!document.querySelector('video');
-    var hasReelsEl = !!document.querySelector(
-      '[class*="reel" i], [data-tab="reels"].active, [data-tab="reels"][aria-selected="true"], .reels-container, .reels-player, [data-testid*="reel" i]'
-    );
-    if (hasVideo && hasReelsEl) {
-      return true;
-    }
-    var bodyText = (document.body ? (document.body.innerText || document.body.textContent || '') : '').toLowerCase();
-    var hasForYou = bodyText.includes('for you') && (bodyText.includes('following') || bodyText.includes('trending'));
-    if (hasVideo && hasForYou) {
-      return true;
-    }
-    return false;
-  } catch(_) {
-    return false;
-  }
-})();
-''';
-      final result = await _controller.runJavaScriptReturningResult(js);
-      return _isJsTruthy(result);
+      return GridInAppWebViewPage.isReelsPageUrl(await _controller.currentUrl());
     } catch (_) {
       return false;
     }

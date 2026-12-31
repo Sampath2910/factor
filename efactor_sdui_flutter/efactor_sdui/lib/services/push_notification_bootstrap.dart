@@ -280,6 +280,16 @@ String notificationTapDedupKey(Map<String, dynamic> data) {
   return [fcm, conv, msg, action].where((s) => s.isNotEmpty).join('|');
 }
 
+/// The call button tapped on a call notification (`answer`, `decline`,
+/// `callback`, `message`), or null for a body tap / any other notification.
+String? callNotificationAction(Map<String, dynamic> data) {
+  final callId = (data['call_id'] ?? data['callId'] ?? '').toString().trim();
+  if (callId.isEmpty) return null;
+  final action = (data['actionId'] ?? '').toString().trim();
+  const known = <String>{'answer', 'decline', 'callback', 'message'};
+  return known.contains(action) ? action : null;
+}
+
 /// Notification category for Professional Space / GRID payloads.
 enum ProfessionalSpaceNotificationKind { dm, team, activity }
 
@@ -484,29 +494,66 @@ Future<bool> routeProfessionalSpaceNotificationTap(
 
 /// Darwin notification categories providing interactive action buttons on iOS
 /// (Answer/Decline on calls, inline text Reply + Mark as read on messages, and Stop on live location).
+/// Answer / Decline on a ringing call. Decline has no `foreground` option:
+/// on iPhone it is sent from Swift while the app stays closed.
+List<DarwinNotificationAction> _callActions() => <DarwinNotificationAction>[
+      DarwinNotificationAction.plain(
+        'decline',
+        'Decline',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.destructive,
+        },
+      ),
+      DarwinNotificationAction.plain(
+        'answer',
+        'Answer',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.foreground,
+        },
+      ),
+    ];
+
+/// Call back / Message on a missed call (both open the app).
+List<DarwinNotificationAction> _missedCallActions() =>
+    <DarwinNotificationAction>[
+      DarwinNotificationAction.plain(
+        'callback',
+        'Call back',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.foreground,
+        },
+      ),
+      DarwinNotificationAction.plain(
+        'message',
+        'Message',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.foreground,
+        },
+      ),
+    ];
+
 List<DarwinNotificationCategory> get kDarwinNotificationCategories =>
     <DarwinNotificationCategory>[
       DarwinNotificationCategory(
         'calls_category',
-        actions: <DarwinNotificationAction>[
-          DarwinNotificationAction.plain(
-            'decline',
-            'Decline',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.destructive,
-            },
-          ),
-          DarwinNotificationAction.plain(
-            'answer',
-            'Answer',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.foreground,
-            },
-          ),
-        ],
+        actions: _callActions(),
         options: <DarwinNotificationCategoryOption>{
           DarwinNotificationCategoryOption.hiddenPreviewShowTitle,
         },
+      ),
+      // The Circle Connect server's own category names for call pushes
+      // (Circle Connect No. 2). The two app categories stay for the app's
+      // own notifications.
+      DarwinNotificationCategory(
+        'INCOMING_CALL',
+        actions: _callActions(),
+        options: <DarwinNotificationCategoryOption>{
+          DarwinNotificationCategoryOption.hiddenPreviewShowTitle,
+        },
+      ),
+      DarwinNotificationCategory(
+        'MISSED_CALL',
+        actions: _missedCallActions(),
       ),
       DarwinNotificationCategory(
         'messages_category',
@@ -539,22 +586,7 @@ List<DarwinNotificationCategory> get kDarwinNotificationCategories =>
       ),
       DarwinNotificationCategory(
         'missed_calls_category',
-        actions: <DarwinNotificationAction>[
-          DarwinNotificationAction.plain(
-            'callback',
-            'Call back',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.foreground,
-            },
-          ),
-          DarwinNotificationAction.plain(
-            'message',
-            'Message',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.foreground,
-            },
-          ),
-        ],
+        actions: _missedCallActions(),
       ),
       DarwinNotificationCategory(
         'live_location_category',
@@ -2651,6 +2683,29 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
   }
 
   void _handlePayloadMap(Map<String, dynamic> data) {
+    // A button on a call notification (iPhone: INCOMING_CALL / MISSED_CALL).
+    // Same handling as the app's own call notification buttons.
+    final callAction = callNotificationAction(data);
+    if (callAction != null) {
+      final call = IncomingCallData.fromJson(data);
+      switch (callAction) {
+        case 'answer':
+          if (call.callId.isNotEmpty) {
+            unawaited(CallLifecycleTracker.markCallFinished(call.callId));
+          }
+          unawaited(IncomingCallService.instance.answerCall(call));
+        case 'decline':
+          if (call.callId.isNotEmpty) {
+            unawaited(CallLifecycleTracker.markCallFinished(call.callId));
+          }
+          unawaited(IncomingCallService.instance.declineCall(call));
+        case 'callback':
+          unawaited(IncomingCallService.instance.callbackCall(call));
+        case 'message':
+          unawaited(IncomingCallService.instance.messageCall(call));
+      }
+      return;
+    }
     final type = (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
     if (CallLifecycleTracker.kRingCallTypes.contains(type)) {
       final call = IncomingCallData.fromJson(data);
