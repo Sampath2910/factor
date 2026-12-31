@@ -7,11 +7,11 @@ import '../core/app_theme.dart';
 import '../core/theme_controller.dart';
 import '../sdui/schema_pull_to_refresh.dart';
 import '../sdui/sdui_network_image_cache.dart';
-import '../services/app_cache_manager.dart';
 import '../services/efactor_cloud_service.dart';
 import '../services/incoming_call_service.dart';
 import '../services/schema_invalidation_event.dart';
 import '../services/schema_prefetch.dart';
+import '../services/session_sign_out.dart';
 import 'auth_renderer.dart';
 import 'auth_schema_repository.dart';
 import 'auth_secure_storage.dart';
@@ -391,8 +391,15 @@ class _AuthUiGateState extends State<AuthUiGate> with WidgetsBindingObserver {
       _error = null;
     });
     try {
-      await AuthSecureStorage().clearSession();
-      await AppCacheManager.clearAllOnLogout();
+      // Same sign-out as Logout: a saved session left from before is also
+      // signed out of push (no more notifications for it on this phone).
+      final storage = AuthSecureStorage();
+      final stored = await storage.readSession();
+      await signOutSession(
+        userId: int.tryParse(stored['userId'] ?? ''),
+        accessToken: stored['accessToken'],
+        clearSession: storage.clearSession,
+      );
     } catch (e) {
       debugPrint('[AUTH][GATE] Reset error: $e');
     }
