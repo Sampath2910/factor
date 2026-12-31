@@ -22,6 +22,7 @@ import 'services/call_permission_helper.dart';
 import 'services/crash_reporting.dart';
 import 'services/efactor_cloud_service.dart';
 import 'services/field_tracker_integration.dart';
+import 'services/fresh_install_guard.dart';
 import 'services/grid_chat_message_notification.dart';
 import 'services/incoming_call_service.dart';
 import 'services/location_startup_gate.dart';
@@ -37,6 +38,9 @@ Future<void> main() async {
   // Crash reporting first, so start-up crashes are recorded too (release
   // builds only; see CrashReporting).
   await CrashReporting.init();
+  // Before anything reads the saved sign-in: a reinstalled iPhone app must not
+  // open as the previous install's user (the Keychain survives an uninstall).
+  await FreshInstallGuard.run();
   // Use Android's system Photo Picker (ACTION_PICK_IMAGES) for image_picker
   // instead of the ACTION_GET_CONTENT fallback, which opened the DocumentsUI
   // file manager on some devices (e.g. iQOO/Vivo, Android 14). Applies to the

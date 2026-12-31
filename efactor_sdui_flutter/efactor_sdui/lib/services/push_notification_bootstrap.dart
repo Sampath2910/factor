@@ -2057,7 +2057,7 @@ Token: $token
       if (token != null && token.isNotEmpty) {
         IncomingCallService.instance.setDeviceToken(token);
         logDebug(
-            '[FCM_DEBUG] Startup FCM token captured (${token.length} chars): $token');
+            '[FCM_DEBUG] Startup FCM token captured (${token.length} chars)');
       }
     } catch (e) {
       logDebug('[FCM_DEBUG] Startup getToken failed: $e');
