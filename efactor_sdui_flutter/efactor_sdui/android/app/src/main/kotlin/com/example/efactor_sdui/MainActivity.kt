@@ -121,6 +121,8 @@ class MainActivity : FlutterActivity() {
     private var circleConnectLockBridge: CircleConnectLockBridge? = null
     // Huddle screen share (the page's getDisplayMedia).
     private var screenShareBridge: ScreenShareBridge? = null
+    // Circle Connect: names from the phone's contacts (No. 5).
+    private var contactsBridge: ContactsBridge? = null
     private var incomingRingtone: Ringtone? = null
     private var previewRingtone: Ringtone? = null
     private var pendingRingtoneResult: MethodChannel.Result? = null
@@ -585,6 +587,7 @@ class MainActivity : FlutterActivity() {
             it.register(flutterEngine)
         }
         screenShareBridge = ScreenShareBridge(this).also { it.register(flutterEngine) }
+        contactsBridge = ContactsBridge(this).also { it.register(flutterEngine) }
 
         val circleConnectChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -1320,6 +1323,15 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             return false
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        contactsBridge?.handlePermissionResult(requestCode, grantResults)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

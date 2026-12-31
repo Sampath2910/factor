@@ -68,6 +68,8 @@
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Used to unlock Circle Connect and your Locked chats.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Circle Connect uses your contacts to show the names you saved for the people you chat with.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is used for video calls in Circle Connect and Professional Space, and scanning device QR codes.</string>
 	<key>NSLocalNetworkUsageDescription</key>

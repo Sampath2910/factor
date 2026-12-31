@@ -14,6 +14,8 @@ import webview_flutter_wkwebview
   private let subjectCutoutBridge = SubjectCutoutBridge()
   // Circle Connect App lock / Locked chats (window.CircleConnectLock).
   private let circleConnectLockBridge = CircleConnectLockBridge()
+  // Circle Connect: names from the phone's contacts (No. 5).
+  private let contactsBridge = ContactsBridge()
   private var isBridgeRegistered = false
   private var incomingRingPlayer: AVAudioPlayer?
   private var incomingRingTimer: Timer?
@@ -76,6 +78,7 @@ import webview_flutter_wkwebview
       wifiNativeBridge.register(with: controller.binaryMessenger)
       subjectCutoutBridge.register(with: controller.binaryMessenger)
       circleConnectLockBridge.register(with: controller.binaryMessenger)
+      contactsBridge.register(with: controller.binaryMessenger)
       registerCircleConnectBridge(with: controller.binaryMessenger)
       isBridgeRegistered = true
     }
@@ -94,6 +97,7 @@ import webview_flutter_wkwebview
       wifiNativeBridge.register(with: messenger)
       subjectCutoutBridge.register(with: messenger)
       circleConnectLockBridge.register(with: messenger)
+      contactsBridge.register(with: messenger)
       registerCircleConnectBridge(with: messenger)
       isBridgeRegistered = true
     }
@@ -104,6 +108,7 @@ import webview_flutter_wkwebview
     wifiNativeBridge.register(with: messenger)
     subjectCutoutBridge.register(with: messenger)
     circleConnectLockBridge.register(with: messenger)
+    contactsBridge.register(with: messenger)
     registerCircleConnectBridge(with: messenger)
     isBridgeRegistered = true
   }

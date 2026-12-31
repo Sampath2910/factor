@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,6 +36,7 @@ import '../services/circle_connect_lock_service.dart';
 import '../services/app_version.dart';
 import '../services/grid_huddle_voip.dart';
 import '../services/screen_share_service.dart';
+import '../services/circle_connect_contacts_service.dart';
 import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
@@ -653,6 +655,72 @@ class GridInAppWebViewPage extends StatefulWidget {
     if (offlinePageLoadedByApp && (value.isEmpty || value == 'about:blank')) {
       return true;
     }
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.host.toLowerCase() == 'efactor.tech' &&
+        uri.port == 443;
+  }
+
+  /// `window.CircleConnectContacts` (Circle Connect No. 5): status / request
+  /// / getPage / openSettings / setNames, each a Promise answered by callId
+  /// over CircleConnectContactsBridge. [pageToken] is new for every page load
+  /// and kept inside this closure, so only this main page gets answers. The
+  /// object is added first, then `circleconnect-contacts-ready`.
+  static String buildCircleConnectContactsJs(String pageToken) => '''
+  if (!window.CircleConnectContacts) {
+    (function() {
+      var pageToken = ${jsonEncode(pageToken)};
+      var pending = {};
+      function call(action, args) {
+        return new Promise(function(resolve, reject) {
+          if (!window.CircleConnectContactsBridge) { reject({ error: 'unavailable' }); return; }
+          var callId = 'ct_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+          pending[callId] = { resolve: resolve, reject: reject };
+          var msg = {};
+          if (args) { for (var k in args) { if (Object.prototype.hasOwnProperty.call(args, k)) msg[k] = args[k]; } }
+          msg.action = action;
+          msg.callId = callId;
+          msg.token = pageToken;
+          try { window.CircleConnectContactsBridge.postMessage(JSON.stringify(msg)); }
+          catch (e) { delete pending[callId]; reject({ error: 'failed' }); }
+        });
+      }
+      window.CircleConnectContacts = {
+        version: 1,
+        status: function() { return call('status'); },
+        request: function() { return call('request'); },
+        getPage: function(o) {
+          o = o || {};
+          return call('getPage', { offset: Number(o.offset) || 0, limit: Number(o.limit) || 500 });
+        },
+        openSettings: function() { return call('openSettings'); },
+        setNames: function(o) {
+          o = o || {};
+          return call('setNames', { accountId: o.accountId == null ? '' : String(o.accountId), names: o.names || {} });
+        },
+        _resolve: function(callId, ok, payload) {
+          var p = pending[callId];
+          if (!p) return;
+          delete pending[callId];
+          if (ok) { p.resolve(payload); } else { p.reject(payload); }
+        }
+      };
+      try { window.dispatchEvent(new Event('circleconnect-contacts-ready')); } catch (e) {}
+    })();
+  }
+''';
+
+  static String buildCircleConnectContactsResolveJs(String callId, bool ok, Object? payload) =>
+      'if (window.CircleConnectContacts && window.CircleConnectContacts._resolve) '
+      '{ window.CircleConnectContacts._resolve(${jsonEncode(callId)}, '
+      '${ok ? 'true' : 'false'}, ${jsonEncode(payload)}); }';
+
+  /// Contacts answer only our own site: https://efactor.tech, or the offline
+  /// page this app loaded (reported as empty / about:blank on some phones).
+  static bool isContactsUrlAllowed(String? url, {bool offlinePageLoadedByApp = false}) {
+    final value = (url ?? '').trim();
+    if (offlinePageLoadedByApp && (value.isEmpty || value == 'about:blank')) return true;
     final uri = Uri.tryParse(value);
     return uri != null &&
         uri.scheme.toLowerCase() == 'https' &&
@@ -1757,6 +1825,18 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   // about:blank). getDisplayMedia must exist there too (Circle Connect).
   bool _screenShareOfflinePage = false;
 
+  // Circle Connect contacts (No. 5): a new random value per page load (only
+  // the main page gets it), whether the offline page loaded by the app is
+  // showing, and the "contacts changed" listener.
+  String _contactsPageToken = _newContactsToken();
+  bool _contactsOfflinePage = false;
+  StreamSubscription<void>? _contactsChangedSub;
+
+  static String _newContactsToken() {
+    final random = Random.secure();
+    return List<String>.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
+
   /// Shows a lightweight static cover over the WebView during the Professional
   /// Space (GRID home) cold open, lifted on the web app's `gridReady` signal
   /// (first paint) via [GridLifecycleBridge] — or on onPageFinished / a safety
@@ -2262,6 +2342,9 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     if (state == AppLifecycleState.inactive) return;
     IncomingCallService.instance.onCircleConnectReadinessChanged();
     if (state == AppLifecycleState.resumed) {
+      if (_isCircleConnect) {
+        unawaited(CircleConnectContactsService.instance.checkOnResume());
+      }
       final token = IncomingCallService.instance.deviceToken;
       if (token != null && token.isNotEmpty) {
         unawaited(GridInAppWebViewPage.updatePushTokenInWeb(token));
@@ -2293,6 +2376,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
 
   @override
   void dispose() {
+    _contactsChangedSub?.cancel();
     _refreshGridUpdatesAfterChat();
     _dispatchWebViewVisibility(false);
     WidgetsBinding.instance.removeObserver(this);
@@ -2745,6 +2829,13 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
             if (startedScheme == 'http' || startedScheme == 'https') {
               _screenShareOfflinePage = false;
             }
+            // Contacts: a new page token per load; a real page ends the
+            // offline page state.
+            _contactsPageToken = _newContactsToken();
+            final startedScheme = Uri.tryParse(url)?.scheme.toLowerCase() ?? '';
+            if (startedScheme == 'http' || startedScheme == 'https') {
+              _contactsOfflinePage = false;
+            }
             _webCallUiReady = false;
             _chatUiReady = false;
             // Set the offline marker as early as possible (contract §7). Use the
@@ -2922,6 +3013,21 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
       );
     }
 
+    // window.CircleConnectContacts requests (Circle Connect page only).
+    if (_isCircleConnect) {
+      _controller.addJavaScriptChannel(
+        'CircleConnectContactsBridge',
+        onMessageReceived: (JavaScriptMessage msg) {
+          _handleContactsMessage(msg.message);
+        },
+      );
+      _contactsChangedSub = CircleConnectContactsService.instance.changed.listen((_) {
+        unawaited(_controller
+            .runJavaScript("try{window.dispatchEvent(new Event('circleconnect-contacts-changed'));}catch(e){}")
+            .catchError((_) {}));
+      });
+    }
+
     // Disable iOS back-forward swipe interception so horizontal swipes (e.g. Reels -> Chats
     // and in-chat 3-pane navigation) are delivered directly to the web application.
     if (_controller.platform is WebKitWebViewController) {
@@ -3050,6 +3156,10 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     final circleConnectLockJs = await _circleConnectLockJsForCurrentPage();
     // Built last (no await after it), so it always carries this page's token.
     final screenShareJs = await _screenShareJsForCurrentPage();
+    // Built last (no await after it), so it always carries this page's token.
+    final contactsJs = (_isCircleConnect && await _contactsPageAllowed())
+        ? GridInAppWebViewPage.buildCircleConnectContactsJs(_contactsPageToken)
+        : '';
     final js = '''
 (function() {
   var fcmToken = $tokenJson;
@@ -3077,6 +3187,7 @@ $screenShareJs
   window.CircleConnectDeviceLocked = ${GridInAppWebViewPage._deviceLockedFlag ? 'true' : 'false'};
 $subjectCutoutJs
 $circleConnectLockJs
+$contactsJs
   if (typeof window.gridNativePushTokenRefresh === 'function') {
     try { window.gridNativePushTokenRefresh(fcmToken); } catch(e) { console.error(e); }
   }
@@ -4674,6 +4785,77 @@ Error: $error
           (_controller.platform as WebKitWebViewController).webViewIdentifier;
     }
     unawaited(CallPip.setIosCallPip(active: videoCallActive, webViewId: webViewId));
+  }
+
+  Future<bool> _contactsPageAllowed() async {
+    String? url;
+    try {
+      url = await _controller.currentUrl();
+    } catch (_) {}
+    return GridInAppWebViewPage.isContactsUrlAllowed(
+      url,
+      offlinePageLoadedByApp: _contactsOfflinePage,
+    );
+  }
+
+  /// `window.CircleConnectContacts` requests (Circle Connect page of the
+  /// current page load only). Names and numbers go only to the page; never
+  /// logged.
+  void _handleContactsMessage(String raw) {
+    if (!_isCircleConnect) return;
+    unawaited(() async {
+      Map<String, dynamic> data;
+      try {
+        data = jsonDecode(raw) as Map<String, dynamic>;
+      } catch (_) {
+        return;
+      }
+      final callId = data['callId']?.toString() ?? '';
+      final pageToken = _contactsPageToken;
+      if (callId.isEmpty || data['token']?.toString() != pageToken) return;
+      if (!await _contactsPageAllowed()) return;
+      final contacts = CircleConnectContactsService.instance;
+      final action = data['action']?.toString();
+      var ok = true;
+      Object? payload;
+      try {
+        switch (action) {
+          case 'status':
+            payload = await contacts.status();
+          case 'request':
+            payload = await contacts.request();
+          case 'getPage':
+            payload = await contacts.getPage(
+              offset: (data['offset'] as num?)?.toInt() ?? 0,
+              limit: (data['limit'] as num?)?.toInt() ?? 500,
+            );
+          case 'openSettings':
+            payload = await contacts.openSettings();
+          case 'setNames':
+            final names = data['names'];
+            payload = await contacts.setNames(
+              data['accountId']?.toString() ?? '',
+              names is Map ? names : const <String, dynamic>{},
+            );
+          default:
+            ok = false;
+            payload = <String, dynamic>{'error': 'unavailable'};
+        }
+      } on ContactsError catch (e) {
+        ok = false;
+        payload = <String, dynamic>{'error': e.code};
+      } catch (_) {
+        ok = false;
+        payload = <String, dynamic>{'error': 'failed'};
+      }
+      logDebug('[CC_CONTACTS] $action -> ${ok ? 'ok' : (payload as Map)['error']}');
+      if (!mounted || _contactsPageToken != pageToken) return;
+      try {
+        await _controller.runJavaScript(
+          GridInAppWebViewPage.buildCircleConnectContactsResolveJs(callId, ok, payload),
+        );
+      } catch (_) {}
+    }());
   }
 
   /// Grid Chat "Create sticker": cuts the subject out on the phone and
@@ -6479,6 +6661,7 @@ Error: $error
         );
         _lockOfflinePage = true;
         _screenShareOfflinePage = true;
+        _contactsOfflinePage = true;
         await _controller.loadHtmlString(shell, baseUrl: _offlineShellBaseUrl);
         return;
       }
@@ -6491,6 +6674,7 @@ Error: $error
         );
         _lockOfflinePage = true;
         _screenShareOfflinePage = true;
+        _contactsOfflinePage = true;
         await _controller.loadHtmlString(chatSnapshot, baseUrl: _offlineShellBaseUrl);
         return;
       }
@@ -6681,6 +6865,7 @@ Error: $error
     _showingSnapshot = true;
     _lockOfflinePage = true;
     _screenShareOfflinePage = true;
+    _contactsOfflinePage = true;
     await _controller.loadHtmlString(
       interactive,
       baseUrl: _effectiveUri.origin,
