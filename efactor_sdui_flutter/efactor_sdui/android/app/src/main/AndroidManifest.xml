@@ -3,6 +3,8 @@
 
     <!-- Internet and network -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Circle Connect App lock / Locked chats: system fingerprint / face dialog -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 

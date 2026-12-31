@@ -104,6 +104,8 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var wifiNativeBridge: WifiNativeBridge
     private val subjectCutoutBridge = SubjectCutoutBridge()
+    // Circle Connect App lock / Locked chats (window.CircleConnectLock).
+    private var circleConnectLockBridge: CircleConnectLockBridge? = null
     private var incomingRingtone: Ringtone? = null
     private var previewRingtone: Ringtone? = null
     private var pendingRingtoneResult: MethodChannel.Result? = null
@@ -464,6 +466,9 @@ class MainActivity : FlutterActivity() {
         wifiNativeBridge = WifiNativeBridge(this)
         wifiNativeBridge.register(flutterEngine)
         subjectCutoutBridge.register(flutterEngine)
+        circleConnectLockBridge = CircleConnectLockBridge(this).also {
+            it.register(flutterEngine)
+        }
 
         val circleConnectChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -1168,6 +1173,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (circleConnectLockBridge?.handleActivityResult(requestCode, resultCode) == true) return
         if (requestCode == REQUEST_CODE_BATTERY_OPTI) {
             val res = pendingBatteryOptiResult
             pendingBatteryOptiResult = null
