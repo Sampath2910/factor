@@ -104,6 +104,8 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var wifiNativeBridge: WifiNativeBridge
     private val subjectCutoutBridge = SubjectCutoutBridge()
+    // Circle Connect: names from the phone's contacts (No. 5).
+    private var contactsBridge: ContactsBridge? = null
     private var incomingRingtone: Ringtone? = null
     private var previewRingtone: Ringtone? = null
     private var pendingRingtoneResult: MethodChannel.Result? = null
@@ -464,6 +466,7 @@ class MainActivity : FlutterActivity() {
         wifiNativeBridge = WifiNativeBridge(this)
         wifiNativeBridge.register(flutterEngine)
         subjectCutoutBridge.register(flutterEngine)
+        contactsBridge = ContactsBridge(this).also { it.register(flutterEngine) }
 
         val circleConnectChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -1164,6 +1167,15 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             return false
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        contactsBridge?.handlePermissionResult(requestCode, grantResults)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

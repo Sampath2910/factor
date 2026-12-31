@@ -19,6 +19,7 @@ import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import 'services/call_permission_helper.dart';
+import 'services/circle_connect_contacts_service.dart';
 import 'services/crash_reporting.dart';
 import 'services/efactor_cloud_service.dart';
 import 'services/field_tracker_integration.dart';
@@ -38,6 +39,8 @@ Future<void> main() async {
   // Crash reporting first, so start-up crashes are recorded too (release
   // builds only; see CrashReporting).
   await CrashReporting.init();
+  // Saved contact names for the incoming-call screen (Circle Connect No. 5).
+  unawaited(CircleConnectContactsService.instance.loadCache());
   // Before anything reads the saved sign-in: a reinstalled iPhone app must not
   // open as the previous install's user (the Keychain survives an uninstall).
   await FreshInstallGuard.run();

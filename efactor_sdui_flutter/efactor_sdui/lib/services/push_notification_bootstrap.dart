@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'call_lifecycle_tracker.dart';
 import 'circle_connect_channel.dart';
 import 'circle_connect_device_key_store.dart';
+import 'circle_connect_contacts_service.dart';
 import 'field_tracker_integration.dart';
 import 'grid_chat_message_notification.dart';
 import 'grid_notifications_service.dart';
@@ -1293,7 +1294,7 @@ Future<void> showMessageNotificationOnPlugin(
   final isLocked = data['locked'] == true || data['locked'] == 'true';
   final isGroup =
       GridChatMessage.isTruthyFlag(data['is_group'] ?? data['isGroup']);
-  final senderName = (data['sender_name'] ??
+  final pushSenderName = (data['sender_name'] ??
           data['senderName'] ??
           data['name'] ??
           data['user_name'] ??
@@ -1301,6 +1302,14 @@ Future<void> showMessageNotificationOnPlugin(
           '')
       .toString()
       .trim();
+  // Android: a name the user saved in the phone's contacts replaces only
+  // sender_name (1:1 title / group "Name: message"), found by sender_grid_id.
+  // Never for locked chats. iPhone banners stay as the server sends them.
+  final savedSenderName = (isLocked || defaultTargetPlatform != TargetPlatform.android)
+      ? null
+      : await CircleConnectContactsService.savedName(
+          data['sender_grid_id'] ?? data['senderGridId']);
+  final senderName = savedSenderName ?? pushSenderName;
   final groupTitle =
       (data['group_title'] ?? data['groupTitle'] ?? '').toString().trim();
   final rawTitle =

@@ -12,6 +12,7 @@ import '../grid_sdui/grid_in_app_webview_page.dart';
 import 'call_lifecycle_tracker.dart';
 import 'call_permission_helper.dart';
 import 'circle_connect_device_key_store.dart';
+import 'circle_connect_contacts_service.dart';
 import 'grid_chat_message_notification.dart';
 import 'ongoing_call_service.dart';
 import 'push_notification_bootstrap.dart';
@@ -687,7 +688,12 @@ class IncomingCallService {
         return;
       }
 
-      final call = IncomingCallData.fromJson(payload);
+      // A name the user saved in the phone's contacts wins (Circle Connect No. 5).
+      final savedCaller = CircleConnectContactsService.instance
+          .savedNameSync(payload['caller_grid_id'] ?? payload['callerGridId']);
+      final call = IncomingCallData.fromJson(savedCaller == null
+          ? payload
+          : <String, dynamic>{...payload, 'title': savedCaller, 'caller_name': savedCaller});
       currentCall.value = call;
 
       // Spec rule: Automatically stop ringing after 60 seconds

@@ -11,6 +11,8 @@ import WebKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let wifiNativeBridge = WifiNativeBridge()
   private let subjectCutoutBridge = SubjectCutoutBridge()
+  // Circle Connect: names from the phone's contacts (No. 5).
+  private let contactsBridge = ContactsBridge()
   private var isBridgeRegistered = false
   private var incomingRingPlayer: AVAudioPlayer?
   private var incomingRingTimer: Timer?
@@ -63,6 +65,7 @@ import WebKit
       GeneratedPluginRegistrant.register(with: self)
       wifiNativeBridge.register(with: controller.binaryMessenger)
       subjectCutoutBridge.register(with: controller.binaryMessenger)
+      contactsBridge.register(with: controller.binaryMessenger)
       registerCircleConnectBridge(with: controller.binaryMessenger)
       isBridgeRegistered = true
     }
@@ -76,6 +79,7 @@ import WebKit
       let messenger = engineBridge.applicationRegistrar.messenger()
       wifiNativeBridge.register(with: messenger)
       subjectCutoutBridge.register(with: messenger)
+      contactsBridge.register(with: messenger)
       registerCircleConnectBridge(with: messenger)
       isBridgeRegistered = true
     }
@@ -85,6 +89,7 @@ import WebKit
     guard !isBridgeRegistered else { return }
     wifiNativeBridge.register(with: messenger)
     subjectCutoutBridge.register(with: messenger)
+    contactsBridge.register(with: messenger)
     registerCircleConnectBridge(with: messenger)
     isBridgeRegistered = true
   }

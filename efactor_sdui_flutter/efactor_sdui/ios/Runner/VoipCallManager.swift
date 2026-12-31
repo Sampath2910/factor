@@ -165,6 +165,10 @@ final class VoipCallManager: NSObject {
 
     let isVideo = strVal(data, ["call_type", "callType", "type"]).lowercased() == "video"
     var callerName = strVal(data, ["caller_name", "callerName", "title", "name"])
+    // A name the user saved in the phone's contacts wins (Circle Connect No. 5).
+    if let saved = VoipCallManager.savedContactName(strVal(data, ["caller_grid_id", "callerGridId"])) {
+      callerName = saved
+    }
     if callerName.isEmpty { callerName = "Efactor Member" }
     let callerGridId = strVal(data, ["caller_grid_id", "callerGridId"])
     var peerGridId = strVal(data, ["peer_grid_id", "peerGridId"])
@@ -197,6 +201,21 @@ final class VoipCallManager: NSObject {
       }
       completion()
     }
+  }
+
+  /// The name saved for [gridId] by Circle Connect's setNames (Flutter
+  /// SharedPreferences in UserDefaults: cc_contact_names_active ->
+  /// cc_contact_names.<account>).
+  static func savedContactName(_ gridId: String) -> String? {
+    let id = gridId.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !id.isEmpty,
+          let account = UserDefaults.standard.string(forKey: "flutter.cc_contact_names_active"),
+          let raw = UserDefaults.standard.string(forKey: "flutter.cc_contact_names.\(account)"),
+          let data = raw.data(using: .utf8),
+          let names = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let name = (names[id] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !name.isEmpty else { return nil }
+    return name
   }
 
   private func endCallForTeardown(callId: String, callerName: String, missed: Bool, completion: @escaping () -> Void) {
