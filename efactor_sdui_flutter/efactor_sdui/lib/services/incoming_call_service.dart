@@ -969,6 +969,7 @@ class IncomingCallService {
     required String token,
     required String environment,
     required String bundleId,
+    String appVersion = '',
     http.Client? client,
   }) async {
     final cleanToken = token.trim();
@@ -981,7 +982,10 @@ class IncomingCallService {
     final httpClient = client ?? http.Client();
     try {
       final installationId =
-          (await CircleConnectDeviceKeyStore.instance.getInstallationId()) ?? '';
+          // The same stable per-install id as the FCM token, never empty
+          // (Circle Connect uses it to stop the normal call push on the phone
+          // that gets VoIP, so it doesn't ring twice).
+          await CircleConnectDeviceKeyStore.instance.ensureInstallationId();
       final rawToken = (activeAccessToken ?? '').trim();
       final bearer = rawToken.startsWith('Bearer ')
           ? rawToken.substring(7).trim()
@@ -1012,6 +1016,7 @@ class IncomingCallService {
         'token_type': 'apns_voip',
         'bundle_id': bundleId,
         'environment': environment,
+        if (appVersion.isNotEmpty) 'app_version': appVersion,
         if (activeUserId != null) 'user_id': activeUserId.toString(),
       });
       final resp = await httpClient.post(uri, headers: headers, body: payload);
@@ -1481,9 +1486,16 @@ class IncomingCallService {
         },
       };
 
+      // Same stable per-install id as the VoIP token (Circle Connect).
+      var installationId = '';
+      try {
+        installationId =
+            await CircleConnectDeviceKeyStore.instance.ensureInstallationId();
+      } catch (_) {}
       final payloadMap = <String, dynamic>{
         'device_token': deviceToken,
         'platform': resolvedPlatform,
+        if (installationId.isNotEmpty) 'installation_id': installationId,
         'token_type': resolvedTokenType,
         'user_id': userId.toString(),
         if (cleanToken.isNotEmpty) ...{

@@ -30,6 +30,8 @@ import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
 import '../services/subject_cutout_service.dart';
 import '../services/locked_call_mode.dart';
+import '../services/app_version.dart';
+import '../services/grid_huddle_voip.dart';
 import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
@@ -352,6 +354,28 @@ class GridInAppWebViewPage extends StatefulWidget {
       'if (typeof window.__gridChatResolveCutout === "function") '
       '{ window.__gridChatResolveCutout(${jsonEncode(requestId)}, '
       '${jsonEncode(pngDataUrl)}); }';
+
+  /// First version of `window.CircleConnectPush` for the Circle Connect page,
+  /// added at document start (before the page's own scripts): the stable
+  /// installation id, the app version and getToken(). The later injection
+  /// fills in the rest and keeps the token current (Circle Connect team).
+  static String buildCircleConnectPushBootstrapJs({
+    required String installationId,
+    required String appVersion,
+    required String token,
+  }) =>
+      '(function(){try{'
+      "if(location.protocol!=='https:'||location.hostname!=='efactor.tech')return;"
+      'var api=window.CircleConnectPush||(window.CircleConnectPush={});'
+      'api.installationId=${jsonEncode(installationId.toLowerCase())};'
+      'api.appVersion=${jsonEncode(appVersion)};'
+      "if(typeof window.__efactor_fcm_token!=='string'||!window.__efactor_fcm_token)"
+      'window.__efactor_fcm_token=${jsonEncode(token)};'
+      "if(typeof api.getToken!=='function')"
+      "api.getToken=function(){return window.__efactor_fcm_token||'';};"
+      "if(typeof api.getTokenPromise!=='function')"
+      "api.getTokenPromise=function(){return Promise.resolve(window.__efactor_fcm_token||'');};"
+      '}catch(e){}})();';
 
   static bool isExternalScheme(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
@@ -760,6 +784,67 @@ class GridInAppWebViewPage extends StatefulWidget {
   static _GridInAppWebViewPageState? _activeState;
   static Completer<void>? _clearOfflineDataCompleter;
   static WebViewController? _lastCircleConnectController;
+  // The open Professional Space (GRID / Team) page, for logout's
+  // window.gridClearOfflineData().
+  static WebViewController? _lastProfessionalSpaceController;
+  static Completer<void>? _clearGridOfflineCompleter;
+
+  /// Runs `window.gridClearOfflineData()` on the open GRID / Team page and
+  /// waits for it, before logout clears cookies. The page unregisters this
+  /// phone's FCM and VoIP tokens itself (waiting at most 2 s) and wipes its
+  /// offline data (GRID team, 31 Dec 2026). No open page: nothing to do (the
+  /// app's own unregister has already run).
+  static Future<void> clearGridOfflineDataOnLogout({
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    final controller = _lastProfessionalSpaceController;
+    if (controller == null) return;
+    final completer = Completer<void>();
+    _clearGridOfflineCompleter = completer;
+    const clearJs = '''
+(async function() {
+  try {
+    if (typeof window.gridClearOfflineData === 'function') {
+      await window.gridClearOfflineData();
+    }
+  } catch (err) {
+    console.error('gridClearOfflineData error:', err);
+  } finally {
+    try {
+      if (window.CircleConnectChannelsBridge) {
+        window.CircleConnectChannelsBridge.postMessage(JSON.stringify({
+          action: 'gridOfflineDataCleared'
+        }));
+      }
+    } catch (_) {}
+  }
+})();
+''';
+    try {
+      await controller.runJavaScript(clearJs);
+      await completer.future.timeout(timeout, onTimeout: () {
+        debugPrint('[GridInAppWebView] gridClearOfflineData timed out — continuing logout.');
+      });
+    } catch (e) {
+      debugPrint('[GridInAppWebView] gridClearOfflineData error: $e');
+    } finally {
+      _clearGridOfflineCompleter = null;
+      _lastProfessionalSpaceController = null;
+    }
+  }
+
+  /// A new PushKit VoIP token: give it to the open page as well (iPhone).
+  static Future<void> refreshVoipFlagsInWeb() async {
+    final state = _activeState;
+    if (state == null || !state.mounted) return;
+    final installationId =
+        await CircleConnectDeviceKeyStore.instance.ensureInstallationId();
+    final js = GridHuddleVoip.webFlagsJs(installationId: installationId);
+    if (js.isEmpty) return;
+    try {
+      await state._controller.runJavaScript(js);
+    } catch (_) {}
+  }
 
   /// Executes `window.gridChatClearOfflineData()` on the Circle Connect WebView
   /// and awaits its Promise before native logout clears auth tokens or disposes WebViews.
@@ -1690,6 +1775,9 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     HrmsFieldTracker.instance.locationBlocked
         .addListener(_onLocationBlockedChanged);
     _initController();
+    if (_isProfessionalSpace) {
+      GridInAppWebViewPage._lastProfessionalSpaceController = _controller;
+    }
     if (_isCircleConnect) {
       GridInAppWebViewPage._lastCircleConnectController = _controller;
       // Native owns OS audio focus + physical routing; forward each published
@@ -1920,6 +2008,9 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     }
     if (GridInAppWebViewPage._activeState == this) {
       GridInAppWebViewPage._activeState = null;
+    }
+    if (GridInAppWebViewPage._lastProfessionalSpaceController == _controller) {
+      GridInAppWebViewPage._lastProfessionalSpaceController = null;
     }
     IncomingCallService.instance.onCircleConnectReadinessChanged();
     super.dispose();
@@ -2358,6 +2449,11 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
                 ? -1
                 : DateTime.now().difference(_loadStartAt!).inMilliseconds;
             logDebug('[LOADTIME] $_moduleLabel finished in ${loadMs}ms url=$url');
+            // A GRID / Circle Connect page is up, so the ci_session cookie now
+            // exists: register the VoIP token with GRID (no-op if unchanged).
+            if (GridInAppWebViewPage._isAllowedTargetHost(Uri.tryParse(url) ?? Uri())) {
+              unawaited(GridHuddleVoip.register(reason: 'page'));
+            }
             if (!mounted) return;
             // Session timeout: the Main Hub sign-in page really loaded, so give
             // the user the host bars back (see onUrlChange).
@@ -2586,6 +2682,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     final installationId =
         await CircleConnectDeviceKeyStore.instance.ensureInstallationId();
     final installationIdJs = jsonEncode(installationId);
+    final appVersionJs = jsonEncode(await AppVersion.get());
     // Circle Connect shows its "Files" page (Browse documents / gallery /
     // audio) only when this is true. Android: the file chooser above opens
     // the right picker per accept type. iOS: WKWebView's own file menu
@@ -2596,7 +2693,14 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
 (function() {
   var fcmToken = $tokenJson;
   var portalUserId = $portalUserIdJson;
+  var previousFcmToken = window.__efactor_fcm_token;
   window.__efactor_fcm_token = fcmToken;
+  // The token at document start was missing (brand-new install) or older:
+  // tell the page (onTokenRefresh).
+  if (fcmToken && previousFcmToken !== fcmToken &&
+      window.CircleConnectPush && typeof window.CircleConnectPush.onTokenRefresh === 'function') {
+    try { window.CircleConnectPush.onTokenRefresh(fcmToken); } catch(e) {}
+  }
   window.__efactor_portal_user_id = portalUserId;
   $pushFormPatchJs
   window.__efactor_can_save_image = true;
@@ -2604,6 +2708,7 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   window.__efactor_can_save_file = true;
   window.__efactor_can_open_file = true;
   window.__efactor_can_share = true;
+  ${GridHuddleVoip.webFlagsJs(installationId: installationId)}
   window.CircleConnectDeviceLocked = ${GridInAppWebViewPage._deviceLockedFlag ? 'true' : 'false'};
 $subjectCutoutJs
   if (typeof window.gridNativePushTokenRefresh === 'function') {
@@ -2977,9 +3082,11 @@ $subjectCutoutJs
       var autoRegFd = new FormData();
       autoRegFd.append('device_token', fcmToken);
       autoRegFd.append('token', fcmToken);
-      autoRegFd.append('platform', 'android');
-      autoRegFd.append('installation_id', 'efactor_' + Date.now());
-      autoRegFd.append('app_version', '1.0.0');
+      // Real platform and the stable per-install id (the same as the VoIP
+      // token), so Circle Connect sees one phone, not a new one per load.
+      autoRegFd.append('platform', ${_isIOS ? "'ios'" : "'android'"});
+      autoRegFd.append('installation_id', $installationIdJs);
+      autoRegFd.append('app_version', $appVersionJs || '1.0.0');
       if (typeof window.__efactorPatchPushTokenFormData === 'function') {
         window.__efactorPatchPushTokenFormData(autoRegFd, fcmToken, portalUserId, chatUid);
       }
@@ -3024,6 +3131,7 @@ $subjectCutoutJs
   window.CircleConnectPush.saveFileSupported = true;
   window.CircleConnectPush.hasDeviceKey = $hasDeviceKeyJs;
   window.CircleConnectPush.installationId = $installationIdJs;
+  window.CircleConnectPush.appVersion = $appVersionJs;
   window.CircleConnectPush._token = fcmToken;
   window.CircleConnectPush.getToken = function() {
     return window.__efactor_fcm_token || "";
@@ -3517,6 +3625,9 @@ $subjectCutoutJs
             !GridInAppWebViewPage._clearOfflineDataCompleter!.isCompleted) {
           GridInAppWebViewPage._clearOfflineDataCompleter!.complete();
         }
+      } else if (action == 'gridOfflineDataCleared') {
+        final completer = GridInAppWebViewPage._clearGridOfflineCompleter;
+        if (completer != null && !completer.isCompleted) completer.complete();
       } else if (action == 'saveChannelsSnapshot') {
         final html = data['html']?.toString();
         if (html != null && html.length > 64) {
@@ -3926,6 +4037,13 @@ Error: $error
           requestId: data['requestId']?.toString() ?? '',
           dataUrl: data['dataUrl']?.toString() ?? '',
         );
+      } else if (action == 'huddleLeft' || action == 'huddleEnded') {
+        // GRID huddle page: the user left / the huddle ended. End the iPhone
+        // CallKit huddle call (kept active for background audio until now).
+        unawaited(GridHuddleVoip.endHuddleCall(
+          channelId: data['channel_id']?.toString(),
+          huddleId: data['huddle_id']?.toString(),
+        ));
       } else if (action == 'saveImage') {
         final fileName = data['fileName']?.toString() ?? 'grid-card.png';
         final mimeType = data['mimeType']?.toString() ?? 'image/png';
@@ -3974,6 +4092,35 @@ Error: $error
     } catch (e) {
       debugPrint(
           '[GridInAppWebView] Failed parsing CircleConnectPushBridge msg: $e');
+    }
+  }
+
+  /// Adds the CircleConnectPush first version at document start (Android:
+  /// only for https://efactor.tech; iPhone: the script checks the address).
+  Future<void> _installCircleConnectPushBootstrap() async {
+    try {
+      final platform = _controller.platform;
+      int? webViewId;
+      if (platform is AndroidWebViewController) {
+        webViewId = platform.webViewIdentifier;
+      } else if (platform is WebKitWebViewController) {
+        webViewId = platform.webViewIdentifier;
+      }
+      if (webViewId == null) return;
+      final js = GridInAppWebViewPage.buildCircleConnectPushBootstrapJs(
+        installationId:
+            await CircleConnectDeviceKeyStore.instance.ensureInstallationId(),
+        appVersion: await AppVersion.get(),
+        token: (IncomingCallService.instance.deviceToken ?? '').trim(),
+      );
+      final added = await const MethodChannel('tech.efactor/circle_connect')
+          .invokeMethod<bool>('addDocumentStartScript', <String, Object>{
+        'webViewId': webViewId,
+        'script': js,
+      });
+      logDebug('[CC_PUSH] document-start CircleConnectPush added=$added');
+    } catch (e) {
+      logDebug('[CC_PUSH] document-start CircleConnectPush failed: ${e.runtimeType}');
     }
   }
 
@@ -5589,6 +5736,12 @@ Error: $error
 
   Future<void> _setupPermissionsAndLoad() async {
     if (!mounted) return;
+    if (_isCircleConnect) {
+      // Before the first load: CircleConnectPush at document start.
+      await _installCircleConnectPushBootstrap()
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
+      if (!mounted) return;
+    }
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       final cameraStatus = await Permission.camera.status;
       if (!cameraStatus.isGranted) {

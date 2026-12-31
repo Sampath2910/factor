@@ -43,7 +43,11 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
@@ -456,6 +460,37 @@ class MainActivity : FlutterActivity() {
             }
         } catch (_: Exception) {
         }
+    }
+
+    /** One document-start script per WebView (replaced when it changes). */
+    private val documentStartScripts = mutableMapOf<Long, ScriptHandler>()
+
+    @Suppress("DEPRECATION")
+    private fun addDocumentStartScript(engine: FlutterEngine, webViewId: Long, script: String): Boolean {
+        return try {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false
+            val webView = WebViewFlutterAndroidExternalApi.getWebView(engine, webViewId) ?: return false
+            documentStartScripts.remove(webViewId)?.remove()
+            documentStartScripts[webViewId] =
+                WebViewCompat.addDocumentStartJavaScript(webView, script, setOf("https://efactor.tech"))
+            true
+        } catch (e: Exception) {
+            Log.w("DocStartScript", "not added: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    /** e.g. "1.0.0+5" (versionName + versionCode). */
+    private fun appVersionString(): String = try {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION") info.versionCode.toLong()
+        }
+        "${info.versionName ?: ""}+$code"
+    } catch (_: Exception) {
+        ""
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -954,6 +989,20 @@ class MainActivity : FlutterActivity() {
                 }
                 "isOngoingCallActive" -> {
                     result.success(OngoingCallService.isCallActive)
+                }
+                "getAppVersion" -> result.success(appVersionString())
+                "addDocumentStartScript" -> {
+                    // Circle Connect: a script that runs before the page's own
+                    // scripts, only for https://efactor.tech (CircleConnectPush).
+                    val id = (call.argument<Number>("webViewId"))?.toLong()
+                    val script = call.argument<String>("script") ?: ""
+                    result.success(
+                        if (id != null && script.isNotEmpty()) {
+                            addDocumentStartScript(flutterEngine, id, script)
+                        } else {
+                            false
+                        },
+                    )
                 }
                 "startIncomingRing" -> {
                     startIncomingRing()

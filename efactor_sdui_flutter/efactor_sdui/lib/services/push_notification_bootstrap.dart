@@ -23,6 +23,7 @@ import 'grid_unread_counts_service.dart';
 import 'huddle_notification.dart';
 import 'incoming_call_service.dart';
 import 'native_call_ring.dart';
+import 'grid_huddle_voip.dart';
 import 'locked_call_mode.dart';
 import 'json_http.dart';
 import 'ongoing_call_service.dart';
@@ -1848,11 +1849,24 @@ class PushNotificationBootstrap {
       final data = _coerceStringMap(call.arguments);
       final token = data?['token']?.toString() ?? '';
       if (token.isNotEmpty) {
+        final environment = data?['environment']?.toString() ?? 'sandbox';
+        final bundleId = data?['bundleId']?.toString() ?? 'com.efactor.sdui';
         unawaited(IncomingCallService.instance.registerVoipToken(
           token: token,
-          environment: data?['environment']?.toString() ?? 'sandbox',
-          bundleId: data?['bundleId']?.toString() ?? 'com.efactor.sdui',
+          environment: environment,
+          bundleId: bundleId,
+          appVersion: data?['appVersion']?.toString() ?? '',
         ));
+        _registerHuddleVoip(token, environment, bundleId, 'token-updated',
+            appVersion: data?['appVersion']?.toString());
+      }
+      return null;
+    });
+    // iOS CallKit Accept on a GRID huddle ring (app running).
+    CircleConnectChannel.register('openHuddleOnAnswer', (call) async {
+      final data = _coerceStringMap(call.arguments);
+      if (data != null && data.isNotEmpty) {
+        unawaited(GridHuddleVoip.openOnAnswer(data, cold: false));
       }
       return null;
     });
@@ -2402,6 +2416,19 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     }
   }
 
+  /// GRID huddle VoIP: remember the token, mark the native side signed in,
+  /// and register with GRID (needs a web session; retried on page loads).
+  void _registerHuddleVoip(
+      String token, String environment, String bundleId, String reason,
+      {String? appVersion}) {
+    GridHuddleVoip.noteVoipToken(token,
+        environment: environment, bundleId: bundleId, appVersion: appVersion);
+    unawaited(GridHuddleVoip.setSignedIn(true));
+    unawaited(GridHuddleVoip.register(reason: reason));
+    // An open GRID page gets the new token too (it registers itself with it).
+    unawaited(GridInAppWebViewPage.refreshVoipFlagsInWeb());
+  }
+
   /// iOS only: register the PushKit VoIP token and open any CallKit answer that
   /// launched the app, both buffered natively before Dart was ready.
   Future<void> _drainVoipHandoff() async {
@@ -2413,14 +2440,29 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       );
       final token = tokenInfo?['token']?.toString() ?? '';
       if (token.isNotEmpty) {
+        final environment = tokenInfo?['environment']?.toString() ?? 'sandbox';
+        final bundleId = tokenInfo?['bundleId']?.toString() ?? 'com.efactor.sdui';
         unawaited(IncomingCallService.instance.registerVoipToken(
           token: token,
-          environment: tokenInfo?['environment']?.toString() ?? 'sandbox',
-          bundleId: tokenInfo?['bundleId']?.toString() ?? 'com.efactor.sdui',
+          environment: environment,
+          bundleId: bundleId,
+          appVersion: tokenInfo?['appVersion']?.toString() ?? '',
         ));
+        _registerHuddleVoip(token, environment, bundleId, 'launch',
+            appVersion: tokenInfo?['appVersion']?.toString());
       }
     } catch (e) {
       logDebug('[PushBootstrap] getVoipToken error: $e');
+    }
+    try {
+      final pendingHuddle = _coerceStringMap(
+        await channel.invokeMethod<dynamic>('getPendingHuddleAnswer'),
+      );
+      if (pendingHuddle != null && pendingHuddle.isNotEmpty) {
+        unawaited(GridHuddleVoip.openOnAnswer(pendingHuddle, cold: true));
+      }
+    } catch (e) {
+      logDebug('[PushBootstrap] getPendingHuddleAnswer error: $e');
     }
     try {
       final pending = _coerceStringMap(
