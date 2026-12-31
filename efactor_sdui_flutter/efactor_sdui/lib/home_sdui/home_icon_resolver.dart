@@ -68,7 +68,9 @@ class HomeIconResolver {
     'cartShopping': FontAwesomeIcons.cartShopping,
     'userPen': FontAwesomeIcons.userPen,
     'moon': FontAwesomeIcons.moon,
-    'scanner': FontAwesomeIcons.qrcode,
+    // A scan frame (not the QR code itself, which is 'qrcode').
+    'scanner': FontAwesomeIcons.expand,
+    'copy': FontAwesomeIcons.copy,
     'cropFree': FontAwesomeIcons.qrcode,
     'viewfinder': FontAwesomeIcons.qrcode,
     'expand': FontAwesomeIcons.expand,
@@ -236,6 +238,7 @@ class HomeIconResolver {
     'alerts' || 'notification' || 'notifications' => 'bell',
     'appearance' || 'theme' => 'sliders',
     'scanner' || 'cropFree' || 'scan' || 'viewfinder' => 'scanner',
+    'copy' || 'contentCopy' || 'clipboard' || 'duplicate' => 'copy',
     'arrowRight' || 'arrow-right' => 'arrowRight',
     'chevronRight' || 'chevron-right' => 'chevronRight',
     'videoCamera' || 'video' => 'video',
