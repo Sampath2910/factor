@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'circle_connect_lock_service.dart';
 import 'json_http.dart' show logDebug;
 
 /// Clears saved sign-in data left over from an earlier install of the app.
@@ -101,5 +102,13 @@ class FreshInstallGuard {
     }
     logDebug('[FRESH_INSTALL] saved login before wipe: $before, '
         'after: ${await loginPresent()}');
+    // Circle Connect Locked chats keys live in their own Keychain area on
+    // iOS (Android deletes them with the app).
+    try {
+      await CircleConnectLockService.instance.deleteAllKeys();
+      logDebug('[FRESH_INSTALL] Locked chats keys cleared');
+    } catch (e) {
+      logDebug('[FRESH_INSTALL] Locked chats keys not cleared: ${e.runtimeType}');
+    }
   }
 }

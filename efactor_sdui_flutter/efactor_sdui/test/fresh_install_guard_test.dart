@@ -1,4 +1,6 @@
+import 'package:efactor_sdui/services/circle_connect_lock_service.dart';
 import 'package:efactor_sdui/services/fresh_install_guard.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,9 +44,30 @@ void main() {
     expect(wipes, 0);
   });
 
+  test('new install also deletes old Locked chats keys', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    FreshInstallGuard.wipeOverride = null;
+    final calls = <String>[];
+    CircleConnectLockService.instance.platform = _RecordingLock(calls);
+    expect(await FreshInstallGuard.run(), isTrue);
+    expect(calls, <String>['deleteAll']);
+  });
+
   test('a failing wipe never blocks startup', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FreshInstallGuard.wipeOverride = () async => throw Exception('keychain');
     expect(await FreshInstallGuard.run(), isFalse);
   });
+}
+
+class _RecordingLock implements CircleConnectLockPlatform {
+  _RecordingLock(this.calls);
+  final List<String> calls;
+
+  @override
+  Future<Object?> invoke(String method, [Map<String, Object?>? arguments]) async {
+    calls.add(method);
+    return true;
+  }
 }
