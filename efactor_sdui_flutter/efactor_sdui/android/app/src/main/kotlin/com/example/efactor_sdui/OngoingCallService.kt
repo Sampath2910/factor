@@ -32,11 +32,16 @@ class OngoingCallService : Service() {
 
         const val ACTION_START_CALL = "com.example.efactor_sdui.action.START_ONGOING_CALL"
         const val ACTION_STOP_CALL = "com.example.efactor_sdui.action.STOP_ONGOING_CALL"
+        /** Camera turned on / off mid-call: re-promote with / without the camera type. */
+        const val ACTION_UPDATE_MEDIA = "com.example.efactor_sdui.action.UPDATE_ONGOING_CALL_MEDIA"
+        const val EXTRA_VIDEO = "video"
 
         const val EXTRA_CALL_ID = "call_id"
         const val EXTRA_CALL_TYPE = "call_type"
         const val EXTRA_NAME = "name"
         const val EXTRA_IS_GROUP = "is_group"
+        /** "huddle" for a GRID huddle (notification "In a huddle · #channel"). */
+        const val EXTRA_KIND = "kind"
 
         var isCallActive: Boolean = false
             private set
@@ -45,6 +50,9 @@ class OngoingCallService : Service() {
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private var lastName: String = ""
+    private var lastIsGroup: Boolean = false
+    private var lastKind: String = ""
     private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -63,11 +71,22 @@ class OngoingCallService : Service() {
                 val callType = intent.getStringExtra(EXTRA_CALL_TYPE) ?: "audio"
                 val name = intent.getStringExtra(EXTRA_NAME) ?: ""
                 val isGroup = intent.getBooleanExtra(EXTRA_IS_GROUP, false)
+                val kind = intent.getStringExtra(EXTRA_KIND) ?: ""
 
-                startOngoingCallForeground(callId, callType, name, isGroup)
+                startOngoingCallForeground(callId, callType, name, isGroup, kind)
             }
             ACTION_STOP_CALL -> {
                 stopOngoingCallForeground()
+            }
+            ACTION_UPDATE_MEDIA -> {
+                val callId = activeCallId
+                if (isCallActive && callId != null) {
+                    val video = intent.getBooleanExtra(EXTRA_VIDEO, false)
+                    Log.i(TAG, "Updating call media video=$video")
+                    startOngoingCallForeground(
+                        callId, if (video) "video" else "audio", lastName, lastIsGroup, lastKind,
+                    )
+                }
             }
         }
 
@@ -98,11 +117,15 @@ class OngoingCallService : Service() {
         callId: String,
         callType: String,
         name: String,
-        isGroup: Boolean
+        isGroup: Boolean,
+        kind: String = "",
     ) {
         Log.i(TAG, "Starting OngoingCallService for callId=$callId, type=$callType, name=$name, isGroup=$isGroup")
         isCallActive = true
         activeCallId = callId
+        lastName = name
+        lastIsGroup = isGroup
+        lastKind = kind
 
         // Acquire partial WakeLock so CPU doesn't sleep during ongoing call audio/video streaming
         try {
@@ -152,13 +175,17 @@ class OngoingCallService : Service() {
         )
 
         val isVideo = callType.equals("video", ignoreCase = true)
+        val isHuddle = kind.equals("huddle", ignoreCase = true)
         val title = when {
+            isHuddle -> if (name.isNotBlank()) "In a huddle · $name" else "In a huddle"
             name.isNotBlank() -> name
             isGroup -> "Circle Connect Group Call"
             isVideo -> "Circle Connect Video Call"
             else -> "Circle Connect Voice Call"
         }
-        val subtitle = if (isVideo) {
+        val subtitle = if (isHuddle) {
+            "Tap to return"
+        } else if (isVideo) {
             "Ongoing video call · tap to return"
         } else {
             "Ongoing call · tap to return"
@@ -168,7 +195,11 @@ class OngoingCallService : Service() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(subtitle)
-            .setSubText(if (isGroup) "Group Call" else (if (isVideo) "Video Call" else "Voice Call"))
+            .setSubText(
+                if (isHuddle) "Huddle"
+                else if (isGroup) "Group Call"
+                else (if (isVideo) "Video Call" else "Voice Call"),
+            )
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setAutoCancel(false)

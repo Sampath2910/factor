@@ -16,6 +16,7 @@ import '../iot_sdui/iot_sdui_state.dart';
 import '../sdui/sdui_network_image_cache.dart';
 import 'circle_connect_device_key_store.dart';
 import 'circle_connect_lock_service.dart';
+import 'screen_share_service.dart';
 import 'device_parameter_store.dart';
 import 'efactor_cloud_service.dart';
 import 'json_http.dart';
@@ -70,6 +71,13 @@ class AppCacheManager {
       await CircleConnectLockService.instance.deleteAllKeys();
     } catch (e) {
       logDebug('[AppCacheManager] CircleConnect lock keys delete error: $e');
+    }
+
+    // 0a. A running screen share stops with the session.
+    try {
+      await ScreenShareService.instance.stop();
+    } catch (e) {
+      logDebug('[AppCacheManager] screen share stop error: $e');
     }
 
     // 0b. Circle Connect device key revocation

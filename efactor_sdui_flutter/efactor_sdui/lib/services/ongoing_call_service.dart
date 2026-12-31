@@ -68,6 +68,8 @@ class OngoingCallService {
     required String callType,
     required String name,
     bool isGroup = false,
+    /// "huddle" for a GRID huddle (notification "In a huddle · #channel").
+    String kind = '',
   }) async {
     _isCallActive = true;
     callActive.value = true;
@@ -90,6 +92,7 @@ class OngoingCallService {
           'callType': _activeCallType,
           'name': _activeCallerName,
           'isGroup': _isGroup,
+          if (kind.isNotEmpty) 'kind': kind,
         });
       } catch (e) {
         debugPrint('[OngoingCallService] Failed starting ongoing call service: $e');
@@ -134,6 +137,22 @@ class OngoingCallService {
       } catch (e) {
         debugPrint('[OngoingCallService] Failed stopping ongoing call service: $e');
       }
+    }
+  }
+
+  /// Camera turned on / off during the call (e.g. a huddle): the foreground
+  /// service adds / drops the camera type. Android only.
+  Future<void> updateCallMedia({required bool video}) async {
+    if (!_isCallActive) return;
+    _activeCallType = video ? 'video' : 'audio';
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<bool>(
+        'updateOngoingCallMedia',
+        <String, dynamic>{'video': video},
+      );
+    } catch (e) {
+      debugPrint('[OngoingCallService] updateOngoingCallMedia failed: $e');
     }
   }
 

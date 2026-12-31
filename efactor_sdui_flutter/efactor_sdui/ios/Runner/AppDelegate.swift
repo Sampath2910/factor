@@ -68,9 +68,11 @@ import webview_flutter_wkwebview
     }
 
     let result = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    setUpHuddlePip()
     if !isBridgeRegistered, let controller = (window?.rootViewController as? FlutterViewController) ?? (topViewController() as? FlutterViewController) {
       GeneratedPluginRegistrant.register(with: self)
       flutterPluginRegistry = self
+      HuddlePipController.shared.pluginRegistry = self
       wifiNativeBridge.register(with: controller.binaryMessenger)
       subjectCutoutBridge.register(with: controller.binaryMessenger)
       circleConnectLockBridge.register(with: controller.binaryMessenger)
@@ -86,6 +88,7 @@ import webview_flutter_wkwebview
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     flutterPluginRegistry = engineBridge.pluginRegistry
+    HuddlePipController.shared.pluginRegistry = engineBridge.pluginRegistry
     if !isBridgeRegistered {
       let messenger = engineBridge.applicationRegistrar.messenger()
       wifiNativeBridge.register(with: messenger)
@@ -322,6 +325,11 @@ import webview_flutter_wkwebview
         let webViewId = (args?["webViewId"] as? NSNumber)?.int64Value
         let script = args?["script"] as? String ?? ""
         result(self.addDocumentStartScript(webViewId: webViewId, script: script))
+      case "setHuddlePip":
+        // GRID huddle joined / left: iPhone small window (see HuddlePipController).
+        let active = args?["active"] as? Bool ?? false
+        let webViewId = (args?["webViewId"] as? NSNumber)?.int64Value
+        result(HuddlePipController.shared.setHuddlePip(active: active, webViewId: webViewId))
       case "isOngoingCallActive":
         result(self.isOngoingCallAudioActive)
       case "getVoipToken":
@@ -918,6 +926,18 @@ import webview_flutter_wkwebview
   private func jsonSafeValue(_ value: Any) -> Any {
     if value is String || value is NSNumber || value is Bool { return value }
     return String(describing: value)
+  }
+
+  /// iPhone huddle small window -> Dart `pipChanged {inPip, dismissed}`,
+  /// the same event Android sends (CallPip on the Dart side).
+  private func setUpHuddlePip() {
+    HuddlePipController.shared.notify = { [weak self] inPip, dismissed in
+      DispatchQueue.main.async {
+        guard let messenger = self?.currentBinaryMessenger() else { return }
+        FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+          .invokeMethod("pipChanged", arguments: ["inPip": inPip, "dismissed": dismissed])
+      }
+    }
   }
 
   private func currentBinaryMessenger() -> FlutterBinaryMessenger? {

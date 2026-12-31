@@ -1,18 +1,23 @@
 package com.example.efactor_sdui
 
 import android.app.KeyguardManager
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaScannerConnection
@@ -39,6 +44,7 @@ import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.lifecycle.Lifecycle
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -77,6 +83,9 @@ class MainActivity : FlutterActivity() {
         private const val PREF_NOTIF_SOUND_ID = "flutter.circle_connect_notification_sound_id"
         private const val PREF_MESSAGES_CHANNEL_VER = "flutter.circle_connect_messages_channel_version"
 
+        private const val ACTION_PIP_BUTTON = "com.example.efactor_sdui.action.PIP_BUTTON"
+        private const val EXTRA_PIP_ACTION = "pip_action"
+
         /** Circle Connect channel of the running Flutter engine (null when none). */
         @Volatile
         private var dartChannel: MethodChannel? = null
@@ -110,6 +119,8 @@ class MainActivity : FlutterActivity() {
     private val subjectCutoutBridge = SubjectCutoutBridge()
     // Circle Connect App lock / Locked chats (window.CircleConnectLock).
     private var circleConnectLockBridge: CircleConnectLockBridge? = null
+    // Huddle screen share (the page's getDisplayMedia).
+    private var screenShareBridge: ScreenShareBridge? = null
     private var incomingRingtone: Ringtone? = null
     private var previewRingtone: Ringtone? = null
     private var pendingRingtoneResult: MethodChannel.Result? = null
@@ -132,6 +143,26 @@ class MainActivity : FlutterActivity() {
     /** A Circle Connect video call is connected (startOngoingCallService /
      *  startCallAudio / callMediaTypeChanged; cleared on stopOngoingCallService). */
     private var isVideoCallActive = false
+
+    /** A GRID huddle is joined (huddleJoined .. huddleLeft / huddleEnded): the
+     *  small window opens on leaving the app, audio or video, with Mute/Unmute
+     *  and Leave buttons; closing the window counts as Leave. */
+    private var huddlePipActive = false
+    private var huddleMuted = false
+    private var pipActionReceiverRegistered = false
+    private val pipActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.getStringExtra(EXTRA_PIP_ACTION) ?: return
+            Log.i("CallPip", "pip button=$action")
+            try {
+                dartChannel?.invokeMethod("pipAction", mapOf("action" to action))
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private val pipEligible: Boolean
+        get() = isVideoCallActive || huddlePipActive
     private val pipHandler = Handler(Looper.getMainLooper())
     private val closePipAfterCallEnd = Runnable {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode &&
@@ -150,30 +181,72 @@ class MainActivity : FlutterActivity() {
     private fun pipParams(): PictureInPictureParams =
         PictureInPictureParams.Builder()
             .setAspectRatio(Rational(9, 16))
+            .setActions(if (huddlePipActive) huddlePipActions() else emptyList())
             .apply {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    setAutoEnterEnabled(isVideoCallActive)
+                    setAutoEnterEnabled(pipEligible)
                     setSeamlessResizeEnabled(false)
                 }
             }
             .build()
 
+    /** Window buttons for a huddle: Mute / Unmute (from huddleState) and Leave. */
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun huddlePipActions(): List<RemoteAction> {
+        fun button(action: String, label: String, icon: Int, code: Int): RemoteAction {
+            val intent = Intent(ACTION_PIP_BUTTON)
+                .setPackage(packageName)
+                .putExtra(EXTRA_PIP_ACTION, action)
+            val pending = PendingIntent.getBroadcast(
+                this, code, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            return RemoteAction(Icon.createWithResource(this, icon), label, label, pending)
+        }
+        val mute = if (huddleMuted) {
+            button("unmute", "Unmute", android.R.drawable.ic_lock_silent_mode_off, 7101)
+        } else {
+            button("mute", "Mute", android.R.drawable.ic_lock_silent_mode, 7101)
+        }
+        val leave = button("leave", "Leave", android.R.drawable.ic_menu_close_clear_cancel, 7102)
+        return listOf(mute, leave)
+    }
+
+    private fun applyPipParams() {
+        if (!canUsePip()) return
+        try {
+            setPictureInPictureParams(pipParams())
+        } catch (e: IllegalStateException) {
+            Log.w("CallPip", "setPictureInPictureParams failed: ${e.message}")
+        }
+    }
+
+    private fun setHuddlePip(active: Boolean, muted: Boolean) {
+        huddlePipActive = active
+        huddleMuted = muted
+        Log.i("CallPip", "huddle active=$active muted=$muted")
+        if (active && !pipActionReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                pipActionReceiver,
+                IntentFilter(ACTION_PIP_BUTTON),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            pipActionReceiverRegistered = true
+        }
+        applyPipParams()
+    }
+
     private fun setVideoCallActive(active: Boolean) {
         if (isVideoCallActive == active) return
         isVideoCallActive = active
         Log.i("CallPip", "videoCallActive=$active")
-        if (canUsePip()) {
-            try {
-                setPictureInPictureParams(pipParams())
-            } catch (e: IllegalStateException) {
-                Log.w("CallPip", "setPictureInPictureParams failed: ${e.message}")
-            }
-        }
+        applyPipParams()
     }
 
-    /** False when not a video call, PiP unsupported, or switched off by the user. */
+    /** False when not a video call / huddle, PiP unsupported, or switched off by the user. */
     private fun enterCallPip(): Boolean {
-        if (!isVideoCallActive || !OngoingCallService.isCallActive || !canUsePip()) return false
+        if (!pipEligible || !OngoingCallService.isCallActive || !canUsePip()) return false
         return try {
             enterPictureInPictureMode(pipParams())
         } catch (e: IllegalStateException) {
@@ -193,9 +266,16 @@ class MainActivity : FlutterActivity() {
         newConfig: Configuration,
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        Log.i("CallPip", "inPip=$isInPictureInPictureMode")
+        // Window closed with X (not expanded back to full screen): the activity
+        // is left stopped. For a huddle that counts as Leave (handled in Dart).
+        val dismissed = !isInPictureInPictureMode &&
+            lifecycle.currentState == Lifecycle.State.CREATED
+        Log.i("CallPip", "inPip=$isInPictureInPictureMode dismissed=$dismissed")
         try {
-            dartChannel?.invokeMethod("pipChanged", mapOf("inPip" to isInPictureInPictureMode))
+            dartChannel?.invokeMethod(
+                "pipChanged",
+                mapOf("inPip" to isInPictureInPictureMode, "dismissed" to dismissed),
+            )
         } catch (_: Throwable) {
         }
         // The small window is paused but visible: keep the call WebView running.
@@ -504,6 +584,7 @@ class MainActivity : FlutterActivity() {
         circleConnectLockBridge = CircleConnectLockBridge(this).also {
             it.register(flutterEngine)
         }
+        screenShareBridge = ScreenShareBridge(this).also { it.register(flutterEngine) }
 
         val circleConnectChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -949,6 +1030,7 @@ class MainActivity : FlutterActivity() {
                     val callType = call.argument<String>("callType") ?: "audio"
                     val name = call.argument<String>("name") ?: ""
                     val isGroup = call.argument<Boolean>("isGroup") ?: false
+                    val kind = call.argument<String>("kind") ?: ""
                     setVideoCallActive(callType.equals("video", ignoreCase = true))
 
                     val serviceIntent = Intent(this, OngoingCallService::class.java).apply {
@@ -957,6 +1039,7 @@ class MainActivity : FlutterActivity() {
                         putExtra(OngoingCallService.EXTRA_CALL_TYPE, callType)
                         putExtra(OngoingCallService.EXTRA_NAME, name)
                         putExtra(OngoingCallService.EXTRA_IS_GROUP, isGroup)
+                        putExtra(OngoingCallService.EXTRA_KIND, kind)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         ContextCompat.startForegroundService(this, serviceIntent)
@@ -971,12 +1054,31 @@ class MainActivity : FlutterActivity() {
                     }
                     startService(serviceIntent)
                     setVideoCallActive(false)
+                    if (huddlePipActive) setHuddlePip(false, false)
                     // Call ended in the small window: let "Call ended" show for a
                     // moment, then close the window (the user stays in the other app).
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
                         pipHandler.removeCallbacks(closePipAfterCallEnd)
                         pipHandler.postDelayed(closePipAfterCallEnd, 1000)
                     }
+                    result.success(true)
+                }
+                "updateOngoingCallMedia" -> {
+                    if (OngoingCallService.isCallActive) {
+                        val serviceIntent = Intent(this, OngoingCallService::class.java).apply {
+                            action = OngoingCallService.ACTION_UPDATE_MEDIA
+                            putExtra(OngoingCallService.EXTRA_VIDEO, call.argument<Boolean>("video") ?: false)
+                        }
+                        // Already a foreground service: a plain start delivers the update.
+                        startService(serviceIntent)
+                    }
+                    result.success(true)
+                }
+                "setHuddlePip" -> {
+                    setHuddlePip(
+                        call.argument<Boolean>("active") ?: false,
+                        call.argument<Boolean>("muted") ?: false,
+                    )
                     result.success(true)
                 }
                 "leaveDuringCall" -> {
@@ -1223,6 +1325,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (circleConnectLockBridge?.handleActivityResult(requestCode, resultCode) == true) return
+        if (screenShareBridge?.handleActivityResult(requestCode, resultCode, data) == true) return
         if (requestCode == REQUEST_CODE_BATTERY_OPTI) {
             val res = pendingBatteryOptiResult
             pendingBatteryOptiResult = null
@@ -1480,6 +1583,13 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        if (pipActionReceiverRegistered) {
+            try {
+                unregisterReceiver(pipActionReceiver)
+            } catch (_: Throwable) {
+            }
+            pipActionReceiverRegistered = false
+        }
         NativeCallRing.appInForeground = false
         dartChannel = null
         if (userPresentRegistered) {

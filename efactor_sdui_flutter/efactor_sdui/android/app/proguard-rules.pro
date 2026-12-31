@@ -35,3 +35,8 @@
 
 # Preserve annotations/signatures used by reflection-based libraries.
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+
+# Huddle screen share (ScreenShareBridge): WebRTC calls Java from native code
+# by name, so its classes must not be renamed or removed.
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

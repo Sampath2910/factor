@@ -26,6 +26,7 @@ import '../services/grid_chat_message_notification.dart';
 import '../services/hrms_field_tracker.dart';
 import '../services/incoming_call_service.dart';
 import '../services/call_pip.dart';
+import '../services/huddle_session.dart';
 import '../services/ongoing_call_service.dart';
 import '../services/push_notification_bootstrap.dart';
 import '../services/subject_cutout_service.dart';
@@ -33,6 +34,7 @@ import '../services/locked_call_mode.dart';
 import '../services/circle_connect_lock_service.dart';
 import '../services/app_version.dart';
 import '../services/grid_huddle_voip.dart';
+import '../services/screen_share_service.dart';
 import '../services/grid_notifications_service.dart';
 import '../services/grid_unread_counts_service.dart';
 import 'dynamic_grid_sdui_page.dart';
@@ -207,6 +209,10 @@ class GridInAppWebViewPage extends StatefulWidget {
   /// Shown on iPhone when Back is pressed during a Circle Connect call.
   static const String callInProgressBackHint =
       'Call in progress. End the call to leave Circle Connect.';
+
+  /// Shown on iPhone when Back is pressed during a GRID huddle.
+  static const String huddleInProgressBackHint =
+      'Huddle in progress. Leave the huddle to close this page.';
 
   static bool usesNativeBackBar({
     required bool showAppBar,
@@ -503,6 +509,156 @@ class GridInAppWebViewPage extends StatefulWidget {
       "if(typeof api.getTokenPromise!=='function')"
       "api.getTokenPromise=function(){return Promise.resolve(window.__efactor_fcm_token||'');};"
       '}catch(e){}})();';
+
+  /// `navigator.mediaDevices.getDisplayMedia()` for the GRID page on Android
+  /// (agreed with the GRID team): the app captures the screen and hands the
+  /// page a normal MediaStream received over a WebRTC connection inside the
+  /// phone, so the page's desktop screen-share code works unchanged.
+  /// [pageToken] is new for every page load and kept inside this closure.
+  /// The app's offer / candidates arrive via window.__efactorScreenShare.
+  static String buildScreenShareJs(String pageToken) => '''
+  if (!window.__efactorScreenShare && navigator.mediaDevices) {
+    (function() {
+      var pageToken = ${jsonEncode(pageToken)};
+      var state = { pc: null, stream: null, resolve: null, reject: null, queued: [] };
+      function post(msg) {
+        msg.token = pageToken;
+        try { window.EfactorScreenShareBridge.postMessage(JSON.stringify(msg)); } catch (e) {}
+      }
+      function finish(reason) {
+        if (state.firstFrameTimer) { clearTimeout(state.firstFrameTimer); state.firstFrameTimer = null; }
+        var s = state.stream;
+        if (state.pc) { try { state.pc.close(); } catch (e) {} }
+        state.pc = null;
+        state.stream = null;
+        state.queued = [];
+        if (state.reject) {
+          var rj = state.reject;
+          state.resolve = null;
+          state.reject = null;
+          rj(reason === 'cancelled'
+            ? new DOMException('Permission denied', 'NotAllowedError')
+            : new DOMException('Screen share failed', 'AbortError'));
+        }
+        if (s) {
+          s.getTracks().forEach(function(t) {
+            try { if (t.__efactorStop) t.__efactorStop(); } catch (e) {}
+            try { t.dispatchEvent(new Event('ended')); } catch (e) {}
+          });
+        }
+      }
+      window.__efactorScreenShare = {
+        onSignal: function(sig) {
+          if (!sig) return;
+          if (sig.type === 'offer') {
+            var pc = new RTCPeerConnection({ iceServers: [] });
+            state.pc = pc;
+            pc.onicecandidate = function(e) {
+              if (e.candidate) {
+                post({ action: 'signal', type: 'candidate', candidate: e.candidate.candidate,
+                  sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex });
+              }
+            };
+            pc.ontrack = function(e) {
+              var track = e.track;
+              var nativeStop = track.stop.bind(track);
+              track.__efactorStop = nativeStop;
+              track.stop = function() {
+                post({ action: 'stop' });
+                nativeStop();
+                if (state.pc) { try { state.pc.close(); } catch (x) {} state.pc = null; }
+                state.stream = null;
+              };
+              var stream = new MediaStream([track]);
+              state.stream = stream;
+              // Resolve only once the first picture has arrived (the track
+              // stops being "muted"), at most 10 s.
+              var deliver = function() {
+                if (state.firstFrameTimer) { clearTimeout(state.firstFrameTimer); state.firstFrameTimer = null; }
+                if (state.resolve) {
+                  var rs = state.resolve;
+                  state.resolve = null;
+                  state.reject = null;
+                  rs(stream);
+                }
+              };
+              if (!track.muted) {
+                deliver();
+              } else {
+                track.addEventListener('unmute', deliver, { once: true });
+                state.firstFrameTimer = setTimeout(function() {
+                  state.firstFrameTimer = null;
+                  if (state.resolve) { post({ action: 'stop' }); finish('failed'); }
+                }, 10000);
+              }
+            };
+            pc.onconnectionstatechange = function() {
+              if (pc.connectionState === 'failed') { post({ action: 'stop' }); finish('failed'); }
+            };
+            pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp })
+              .then(function() { return pc.createAnswer(); })
+              .then(function(answer) {
+                return pc.setLocalDescription(answer).then(function() {
+                  post({ action: 'signal', type: 'answer', sdp: answer.sdp });
+                });
+              })
+              .then(function() {
+                state.queued.splice(0).forEach(function(c) { pc.addIceCandidate(c).catch(function() {}); });
+              })
+              .catch(function() { post({ action: 'stop' }); finish('failed'); });
+          } else if (sig.type === 'candidate') {
+            var c = { candidate: sig.candidate, sdpMid: sig.sdpMid, sdpMLineIndex: sig.sdpMLineIndex };
+            if (state.pc && state.pc.remoteDescription) {
+              state.pc.addIceCandidate(c).catch(function() {});
+            } else {
+              state.queued.push(c);
+            }
+          }
+        },
+        onEnded: function(reason) { finish(reason || 'ended'); },
+        onError: function(code) { finish(code === 'cancelled' ? 'cancelled' : 'failed'); }
+      };
+      var getDisplayMedia = function() {
+        return new Promise(function(resolve, reject) {
+          if (state.pc || state.resolve) {
+            reject(new DOMException('Screen share already running', 'InvalidStateError'));
+            return;
+          }
+          if (!window.EfactorScreenShareBridge) {
+            reject(new DOMException('Not supported', 'NotSupportedError'));
+            return;
+          }
+          state.resolve = resolve;
+          state.reject = reject;
+          state.queued = [];
+          post({ action: 'start' });
+        });
+      };
+      try { navigator.mediaDevices.getDisplayMedia = getDisplayMedia; } catch (e) {}
+    })();
+  }
+''';
+
+  /// JS that calls window.__efactorScreenShare.[method] with [payload].
+  static String buildScreenShareCallJs(String method, Object? payload) =>
+      'if (window.__efactorScreenShare && window.__efactorScreenShare.$method) '
+      '{ window.__efactorScreenShare.$method(${jsonEncode(payload)}); }';
+
+  /// Screen share answers only the main page on https://efactor.tech.
+  static bool isScreenShareUrlAllowed(
+    String? url, {
+    bool offlinePageLoadedByApp = false,
+  }) {
+    final value = (url ?? '').trim();
+    if (offlinePageLoadedByApp && (value.isEmpty || value == 'about:blank')) {
+      return true;
+    }
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.host.toLowerCase() == 'efactor.tech' &&
+        uri.port == 443;
+  }
 
   static bool isExternalScheme(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
@@ -1583,6 +1739,24 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   String _lockPageToken = CircleConnectLockService.newPageToken();
   bool _lockOfflinePage = false;
 
+  // Huddle screen share (Android): a new random value per page load (only the
+  // main page gets it), and whether this page has a share running.
+  String _screenShareToken = ScreenShareService.newPageToken();
+  bool _sharingScreen = false;
+  StreamSubscription<Map<String, dynamic>>? _screenShareSignalSub;
+  StreamSubscription<String>? _screenShareEndedSub;
+
+  /// Professional Space huddles and Circle Connect calls (both agreed the
+  /// app's getDisplayMedia), on phones that can share.
+  bool get _screenShareAvailable =>
+      (_isProfessionalSpace || _isCircleConnect) &&
+      ScreenShareService.instance.supported;
+
+  // The current page is the offline page this app loaded itself with
+  // loadHtmlString (some platforms report its address as empty or
+  // about:blank). getDisplayMedia must exist there too (Circle Connect).
+  bool _screenShareOfflinePage = false;
+
   /// Shows a lightweight static cover over the WebView during the Professional
   /// Space (GRID home) cold open, lifted on the web app's `gridReady` signal
   /// (first paint) via [GridLifecycleBridge] — or on onPageFinished / a safety
@@ -1718,6 +1892,9 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
 
   void _dispatchWebViewVisibility(bool visible, {bool force = false}) {
     if (!_emitsWebLifecycleEvents) return;
+    // During a huddle the page stays live (small window / background), and
+    // efactor-webview-hidden would mark the user offline.
+    if (!visible && _inLiveHuddle) return;
     if (!force && _isWebViewEventVisible == visible) return;
     _isWebViewEventVisible = visible;
 
@@ -1917,9 +2094,13 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
       // route snapshot to the web client so its call-audio UI stays in sync.
       _audioRoutesSub =
           OngoingCallService.instance.routesChanged.listen(_dispatchAudioRoutes);
-      CallPip.ensureRegistered();
-      CallPip.inPip.addListener(_onPipChanged);
     }
+    // Small call window: Circle Connect calls and GRID huddles (whichever page
+    // hosts the huddle).
+    CallPip.ensureRegistered();
+    CallPip.inPip.addListener(_onPipChanged);
+    _pipActionSub = CallPip.actions.listen(_onPipAction);
+    _pipDismissedSub = CallPip.dismissed.listen((_) => _onPipDismissed());
     // Professional Space cold open: show the lightweight cover from the first
     // frame; lifted on gridReady / onPageFinished / safety timeout. Set the
     // field directly (build() hasn't run yet) and arm the safety timer.
@@ -2116,6 +2297,13 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     _dispatchWebViewVisibility(false);
     WidgetsBinding.instance.removeObserver(this);
     CallPip.inPip.removeListener(_onPipChanged);
+    _pipActionSub?.cancel();
+    _pipDismissedSub?.cancel();
+    if (_sharingScreen) _endScreenShare(stopNative: true);
+    // The page holding the huddle is gone, so the huddle is too.
+    if (_hostsHuddle && HuddleSession.instance.active) {
+      unawaited(HuddleSession.instance.ended(const <String, dynamic>{}));
+    }
     HrmsFieldTracker.instance.locationBlocked
         .removeListener(_onLocationBlockedChanged);
     ThemeController.instance.removeListener(_onAppThemeChanged);
@@ -2548,6 +2736,15 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
             if (GridInAppWebViewPage.endsCircleConnectOfflinePage(url)) {
               _lockOfflinePage = false;
             }
+            // Screen share: a new page token per load; a share started by the
+            // previous page ends with it.
+            _screenShareToken = ScreenShareService.newPageToken();
+            if (_sharingScreen) _endScreenShare(stopNative: true);
+            final startedUri = Uri.tryParse(url);
+            final startedScheme = startedUri?.scheme.toLowerCase() ?? '';
+            if (startedScheme == 'http' || startedScheme == 'https') {
+              _screenShareOfflinePage = false;
+            }
             _webCallUiReady = false;
             _chatUiReady = false;
             // Set the offline marker as early as possible (contract §7). Use the
@@ -2715,6 +2912,16 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
       );
     }
 
+    // Huddle screen share requests (GRID / Team pages on Android only).
+    if (_screenShareAvailable) {
+      _controller.addJavaScriptChannel(
+        'EfactorScreenShareBridge',
+        onMessageReceived: (JavaScriptMessage msg) {
+          _handleScreenShareMessage(msg.message);
+        },
+      );
+    }
+
     // Disable iOS back-forward swipe interception so horizontal swipes (e.g. Reels -> Chats
     // and in-chat 3-pane navigation) are delivered directly to the web application.
     if (_controller.platform is WebKitWebViewController) {
@@ -2841,6 +3048,8 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
     final subjectCutoutJs = GridInAppWebViewPage.buildSubjectCutoutBridgeJs();
     // Built last (no await after it), so it always carries this page's token.
     final circleConnectLockJs = await _circleConnectLockJsForCurrentPage();
+    // Built last (no await after it), so it always carries this page's token.
+    final screenShareJs = await _screenShareJsForCurrentPage();
     final js = '''
 (function() {
   var fcmToken = $tokenJson;
@@ -2861,6 +3070,10 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
   window.__efactor_can_open_file = true;
   window.__efactor_can_share = true;
   ${GridHuddleVoip.webFlagsJs(installationId: installationId)}
+  // Huddle screen share: true where the app provides getDisplayMedia (GRID
+  // pages on Android); false elsewhere, so the page shows "Desktop only".
+  window.__efactor_can_share_screen = ${screenShareJs.isNotEmpty ? 'true' : 'false'};
+$screenShareJs
   window.CircleConnectDeviceLocked = ${GridInAppWebViewPage._deviceLockedFlag ? 'true' : 'false'};
 $subjectCutoutJs
 $circleConnectLockJs
@@ -3826,6 +4039,7 @@ $circleConnectLockJs
     try {
       final data = jsonDecode(rawJson) as Map<String, dynamic>;
       final action = data['action']?.toString();
+      if (_handleHuddleBridgeAction(action, data)) return;
       if (action == 'startRinging') {
         final callId = data['callId']?.toString() ?? '';
         final callerName = data['callerName']?.toString() ?? 'Caller';
@@ -3877,6 +4091,8 @@ $circleConnectLockJs
       } else if (action == 'callStarted') {
         final callId = data['callId']?.toString() ?? '';
         final callType = data['callType']?.toString() ?? 'audio';
+        // iPhone: small window during a video call (Circle Connect 4C, Way C).
+        _setIosCallWindow(callType == 'video');
         final name = data['name']?.toString() ?? '';
         final isGroup = data['isGroup'] == true;
 
@@ -3894,6 +4110,12 @@ $circleConnectLockJs
       } else if (action == 'callEnded') {
         final callId = data['callId']?.toString() ?? '';
         IncomingCallService.instance.stopRingingFromWeb(callId);
+        _setIosCallWindow(false);
+        // The call is over: stop a screen share with it (Circle Connect).
+        if (_sharingScreen) {
+          unawaited(_callScreenShareJs('onEnded', 'ended'));
+          _endScreenShare(stopNative: true);
+        }
         if (_isConnectingCall && mounted) {
           setState(() => _isConnectingCall = false);
         }
@@ -3914,6 +4136,7 @@ $circleConnectLockJs
           deviceName: data['deviceName']?.toString(),
         ));
       } else if (action == 'callMediaTypeChanged') {
+        _setIosCallWindow(data['video'] == true);
         unawaited(OngoingCallService.instance.callMediaTypeChanged(
           callId: data['callId']?.toString() ?? '',
           video: data['video'] == true,
@@ -4361,6 +4584,96 @@ Error: $error
     } catch (e) {
       logDebug('[CC_PUSH] document-start CircleConnectPush failed: ${e.runtimeType}');
     }
+  }
+
+  /// The getDisplayMedia script for the current page, or '' when screen
+  /// share isn't offered here.
+  Future<String> _screenShareJsForCurrentPage() async {
+    if (!_screenShareAvailable) return '';
+    if (!await _screenSharePageAllowed()) return '';
+    return GridInAppWebViewPage.buildScreenShareJs(_screenShareToken);
+  }
+
+  Future<bool> _screenSharePageAllowed() async {
+    String? url;
+    try {
+      url = await _controller.currentUrl();
+    } catch (_) {}
+    return GridInAppWebViewPage.isScreenShareUrlAllowed(
+      url,
+      offlinePageLoadedByApp: _screenShareOfflinePage,
+    );
+  }
+
+  Future<void> _callScreenShareJs(String method, Object? payload) async {
+    if (!mounted) return;
+    try {
+      await _controller.runJavaScript(
+        GridInAppWebViewPage.buildScreenShareCallJs(method, payload),
+      );
+    } catch (_) {}
+  }
+
+  /// Requests from the page's getDisplayMedia (current page load only, on
+  /// https://efactor.tech): start / signal (answer, candidates) / stop.
+  void _handleScreenShareMessage(String raw) {
+    if (!_screenShareAvailable) return;
+    unawaited(() async {
+      Map<String, dynamic> data;
+      try {
+        data = jsonDecode(raw) as Map<String, dynamic>;
+      } catch (_) {
+        return;
+      }
+      if (data['token']?.toString() != _screenShareToken) return;
+      if (!await _screenSharePageAllowed()) return;
+      final share = ScreenShareService.instance;
+      switch (data['action']?.toString()) {
+        case 'start':
+          if (_sharingScreen) {
+            await _callScreenShareJs('onError', 'busy');
+            return;
+          }
+          _sharingScreen = true;
+          _screenShareSignalSub = share.signals.listen(
+            (signal) => unawaited(_callScreenShareJs('onSignal', signal)),
+          );
+          _screenShareEndedSub = share.ended.listen((reason) {
+            unawaited(_callScreenShareJs('onEnded', reason));
+            _endScreenShare(stopNative: false);
+          });
+          try {
+            await share.start();
+          } on ScreenShareError catch (e) {
+            await _callScreenShareJs('onError', e.code);
+            _endScreenShare(stopNative: false);
+          }
+        case 'signal':
+          if (_sharingScreen) await share.signal(data);
+        case 'stop':
+          _endScreenShare(stopNative: true);
+      }
+    }());
+  }
+
+  void _endScreenShare({required bool stopNative}) {
+    _sharingScreen = false;
+    _screenShareSignalSub?.cancel();
+    _screenShareSignalSub = null;
+    _screenShareEndedSub?.cancel();
+    _screenShareEndedSub = null;
+    if (stopNative) unawaited(ScreenShareService.instance.stop());
+  }
+
+  /// iPhone small window for a Circle Connect video call: armed / cleared.
+  void _setIosCallWindow(bool videoCallActive) {
+    if (!_isCircleConnect) return;
+    int? webViewId;
+    if (_controller.platform is WebKitWebViewController) {
+      webViewId =
+          (_controller.platform as WebKitWebViewController).webViewIdentifier;
+    }
+    unawaited(CallPip.setIosCallPip(active: videoCallActive, webViewId: webViewId));
   }
 
   /// Grid Chat "Create sticker": cuts the subject out on the phone and
@@ -5387,12 +5700,83 @@ Error: $error
   /// Small call window opened / closed: tell the Circle Connect page (it then
   /// shows only the call) and hide / restore the app's own overlays.
   void _onPipChanged() {
-    if (!mounted || !_isCircleConnect) return;
+    if (!mounted) return;
     final inPip = CallPip.inPip.value;
+    if (_isCircleConnect) {
+      if (_inPip != inPip) setState(() => _inPip = inPip);
+      unawaited(
+        _controller.runJavaScript(CallPip.pipChangedJs(inPip)).catchError((_) {}),
+      );
+      return;
+    }
+    if (!_hostsHuddle) return;
+    // GRID huddle page: efactor-pip {active}; it switches to its compact layout.
     if (_inPip != inPip) setState(() => _inPip = inPip);
     unawaited(
-      _controller.runJavaScript(CallPip.pipChangedJs(inPip)).catchError((_) {}),
+      _controller.runJavaScript(CallPip.huddlePipJs(inPip)).catchError((_) {}),
     );
+  }
+
+  StreamSubscription<String>? _pipActionSub;
+  StreamSubscription<void>? _pipDismissedSub;
+
+  /// This page sent huddleJoined (and not yet huddleLeft / huddleEnded).
+  bool _hostsHuddle = false;
+
+  bool get _inLiveHuddle => _hostsHuddle && HuddleSession.instance.active;
+
+  /// Small-window button (Mute / Unmute / Leave) -> efactor-pip-action.
+  void _onPipAction(String action) {
+    if (!mounted || !_inLiveHuddle) return;
+    // The page leaves on the server, then sends huddleLeft (about 5 s): keep
+    // the WebView and foreground service until then.
+    if (action == 'leave') HuddleSession.instance.leaveRequested();
+    unawaited(
+      _controller
+          .runJavaScript(CallPip.huddlePipActionJs(action))
+          .catchError((_) {}),
+    );
+  }
+
+  /// Small window closed with X: for a huddle that counts as Leave (the page
+  /// leaves and then sends huddleLeft). A Circle Connect call keeps going.
+  void _onPipDismissed() => _onPipAction('leave');
+
+  /// huddleJoined / huddleState / huddleLeft / huddleEnded from the GRID page,
+  /// posted on window.CircleConnectPushBridge (registered on every in-app
+  /// page, including GRID / Team). True when handled.
+  bool _handleHuddleBridgeAction(String? action, Map<String, dynamic> data) {
+    switch (action) {
+      case 'huddleJoined':
+        _hostsHuddle = true;
+        // iPhone: native shows this page's WebView in the small window.
+        if (_controller.platform is WebKitWebViewController) {
+          CallPip.huddleWebViewId =
+              (_controller.platform as WebKitWebViewController).webViewIdentifier;
+        }
+        unawaited(HuddleSession.instance.joined(data));
+        return true;
+      case 'huddleState':
+        if (_hostsHuddle) unawaited(HuddleSession.instance.state(data));
+        return true;
+      case 'huddleLeft':
+      case 'huddleEnded':
+        final wasHost = _hostsHuddle;
+        _hostsHuddle = false;
+        if (_inPip) setState(() => _inPip = false);
+        if (wasHost) {
+          unawaited(HuddleSession.instance.ended(data).then((_) {
+            // efactor-webview-hidden was held back during the huddle; send it
+            // now if the app is no longer on screen.
+            final life = WidgetsBinding.instance.lifecycleState;
+            if (mounted && life != null && life != AppLifecycleState.resumed) {
+              _dispatchWebViewVisibility(false);
+            }
+          }));
+        }
+        return true;
+    }
+    return false;
   }
 
   /// Back reached the end during a Circle Connect call. Android: the small
@@ -5417,9 +5801,11 @@ Error: $error
     _lastCallBackHintAt = now;
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(
-        content: Text(GridInAppWebViewPage.callInProgressBackHint),
-        duration: Duration(seconds: 3),
+      SnackBar(
+        content: Text(_inLiveHuddle
+            ? GridInAppWebViewPage.huddleInProgressBackHint
+            : GridInAppWebViewPage.callInProgressBackHint),
+        duration: const Duration(seconds: 3),
       ),
     );
   }
@@ -5428,6 +5814,13 @@ Error: $error
 
   void _safeExitToGrid() {
     if (!mounted || _isPopping) return;
+    // In a GRID huddle: never hide the page with the mic on (and don't send
+    // efactor-webview-hidden, which marks the user offline). Android: small
+    // window or app to the background; iPhone: stay, with a message.
+    if (_inLiveHuddle) {
+      _leaveDuringCall('huddle back');
+      return;
+    }
     _refreshGridUpdatesAfterChat();
     _dispatchWebViewVisibility(false);
     // Keep-alive host (Professional Space): HIDE instead of popping, so the
@@ -6085,6 +6478,7 @@ Error: $error
           'Circle Connect shell with origin $_origin',
         );
         _lockOfflinePage = true;
+        _screenShareOfflinePage = true;
         await _controller.loadHtmlString(shell, baseUrl: _offlineShellBaseUrl);
         return;
       }
@@ -6096,6 +6490,7 @@ Error: $error
           '[GridInAppWebView] Offline -> loading cached chat snapshot with origin $_origin',
         );
         _lockOfflinePage = true;
+        _screenShareOfflinePage = true;
         await _controller.loadHtmlString(chatSnapshot, baseUrl: _offlineShellBaseUrl);
         return;
       }
@@ -6285,6 +6680,7 @@ Error: $error
     );
     _showingSnapshot = true;
     _lockOfflinePage = true;
+    _screenShareOfflinePage = true;
     await _controller.loadHtmlString(
       interactive,
       baseUrl: _effectiveUri.origin,
@@ -7179,7 +7575,7 @@ Future<bool> _showCustomJsConfirmDialog(
               // not reintroduce the repaint cost that got the old loader removed).
               // Lifted on gridReady (first paint) / onPageFinished / safety
               // timeout. Only shown for Professional Space; warm shells skip it.
-              if (_coverVisible && _error == null)
+              if (!_inPip && _coverVisible && _error == null)
                 const Positioned.fill(
                   child: ColoredBox(
                     color: Color(0xFF0F172A),
