@@ -59,8 +59,10 @@ import WebKit
     }
 
     let result = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    setUpHuddlePip()
     if !isBridgeRegistered, let controller = (window?.rootViewController as? FlutterViewController) ?? (topViewController() as? FlutterViewController) {
       GeneratedPluginRegistrant.register(with: self)
+      HuddlePipController.shared.pluginRegistry = self
       wifiNativeBridge.register(with: controller.binaryMessenger)
       subjectCutoutBridge.register(with: controller.binaryMessenger)
       registerCircleConnectBridge(with: controller.binaryMessenger)
@@ -72,6 +74,7 @@ import WebKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    HuddlePipController.shared.pluginRegistry = engineBridge.pluginRegistry
     if !isBridgeRegistered {
       let messenger = engineBridge.applicationRegistrar.messenger()
       wifiNativeBridge.register(with: messenger)
@@ -298,6 +301,11 @@ import WebKit
         // call UI. Does not post to the server — the web side already ended it.
         self.voipCallManager.endCallFromWeb(callId: args?["callId"] as? String)
         result(true)
+      case "setHuddlePip":
+        // GRID huddle joined / left: iPhone small window (see HuddlePipController).
+        let active = args?["active"] as? Bool ?? false
+        let webViewId = (args?["webViewId"] as? NSNumber)?.int64Value
+        result(HuddlePipController.shared.setHuddlePip(active: active, webViewId: webViewId))
       case "isOngoingCallActive":
         result(self.isOngoingCallAudioActive)
       case "getVoipToken":
@@ -865,6 +873,18 @@ import WebKit
   private func jsonSafeValue(_ value: Any) -> Any {
     if value is String || value is NSNumber || value is Bool { return value }
     return String(describing: value)
+  }
+
+  /// iPhone huddle small window -> Dart `pipChanged {inPip, dismissed}`,
+  /// the same event Android sends (CallPip on the Dart side).
+  private func setUpHuddlePip() {
+    HuddlePipController.shared.notify = { [weak self] inPip, dismissed in
+      DispatchQueue.main.async {
+        guard let messenger = self?.currentBinaryMessenger() else { return }
+        FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+          .invokeMethod("pipChanged", arguments: ["inPip": inPip, "dismissed": dismissed])
+      }
+    }
   }
 
   private func currentBinaryMessenger() -> FlutterBinaryMessenger? {

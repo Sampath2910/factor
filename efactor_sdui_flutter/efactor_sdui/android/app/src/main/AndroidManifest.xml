@@ -3,6 +3,8 @@
 
     <!-- Internet and network -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Huddle screen share: mediaProjection foreground service (Android 14+) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
@@ -208,6 +210,12 @@
             android:name=".OngoingCallService"
             android:exported="false"
             android:foregroundServiceType="microphone|camera" />
+
+        <!-- Huddle screen share (ScreenShareBridge) -->
+        <service
+            android:name=".ScreenShareService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!-- Flutter Local Notifications Action Receiver for notification action buttons (Reply, Mark as Read, Mute) -->
         <receiver

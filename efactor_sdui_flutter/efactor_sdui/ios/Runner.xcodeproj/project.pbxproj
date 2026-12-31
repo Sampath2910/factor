@@ -19,6 +19,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A1B2C3D4E5F60718293A0001 /* WifiNativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0002 /* WifiNativeBridge.swift */; };
 		A1B2C3D4E5F60718293A0201 /* SubjectCutoutBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0202 /* SubjectCutoutBridge.swift */; };
+		A1B2C3D4E5F60718293A0401 /* HuddlePipController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0402 /* HuddlePipController.swift */; };
 		A1B2C3D4E5F60718293A0101 /* VoipCallManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0102 /* VoipCallManager.swift */; };
 		B1C2D3E4F5A60718293B0001 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A60718293B0002 /* GoogleService-Info.plist */; };
 		D1C2D3E4F5A60718293B0001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D1C2D3E4F5A60718293B0002 /* PrivacyInfo.xcprivacy */; };
@@ -73,6 +74,7 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A0002 /* WifiNativeBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WifiNativeBridge.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A0202 /* SubjectCutoutBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SubjectCutoutBridge.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A0402 /* HuddlePipController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HuddlePipController.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A0102 /* VoipCallManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VoipCallManager.swift; sourceTree = "<group>"; };
 		B1C2D3E4F5A60718293B0002 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		D1C2D3E4F5A60718293B0002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -182,6 +184,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				A1B2C3D4E5F60718293A0002 /* WifiNativeBridge.swift */,
 				A1B2C3D4E5F60718293A0202 /* SubjectCutoutBridge.swift */,
+				A1B2C3D4E5F60718293A0402 /* HuddlePipController.swift */,
 				A1B2C3D4E5F60718293A0102 /* VoipCallManager.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
@@ -462,6 +465,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				A1B2C3D4E5F60718293A0001 /* WifiNativeBridge.swift in Sources */,
 				A1B2C3D4E5F60718293A0201 /* SubjectCutoutBridge.swift in Sources */,
+				A1B2C3D4E5F60718293A0401 /* HuddlePipController.swift in Sources */,
 				A1B2C3D4E5F60718293A0101 /* VoipCallManager.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
