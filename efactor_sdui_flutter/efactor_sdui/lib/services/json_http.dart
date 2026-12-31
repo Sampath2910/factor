@@ -13,6 +13,11 @@ void logDebug(String message) {
 final RegExp _jwtPattern =
     RegExp(r'eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*');
 
+/// Firebase (FCM) push tokens, e.g. `dXyz…:APA91b…`, wherever they appear in a
+/// line (not only after a `token` field name).
+final RegExp _fcmTokenPattern =
+    RegExp(r'[A-Za-z0-9_-]{8,}:APA91[A-Za-z0-9_-]{20,}');
+
 /// JSON / query fields that hold credentials, e.g. `"token":"…"`,
 /// `access_token=…`, `"password": "…"`, the GRID sign-in code in page URLs
 /// (`grid_sso=…`) and the Circle Connect device key (`"device_key":"…"`).
@@ -30,11 +35,14 @@ final RegExp _encodedSecretFieldPattern = RegExp(
   caseSensitive: false,
 );
 
-/// Hides credentials before text reaches a log. Replaces JWTs and the values
-/// of credential fields with `<redacted>`; everything else is unchanged.
+/// Hides credentials before text reaches a log. Replaces JWTs, FCM push
+/// tokens and the values of credential fields with `<redacted>`; everything
+/// else is unchanged.
 String redactSecrets(String text) {
   if (text.isEmpty) return text;
-  final noJwt = text.replaceAll(_jwtPattern, '<redacted-jwt>');
+  final noJwt = text
+      .replaceAll(_jwtPattern, '<redacted-jwt>')
+      .replaceAll(_fcmTokenPattern, '<redacted-fcm-token>');
   return noJwt
       .replaceAllMapped(
         _secretFieldPattern,

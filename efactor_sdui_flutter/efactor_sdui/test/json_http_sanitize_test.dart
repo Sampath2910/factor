@@ -163,5 +163,18 @@ void main() {
       expect(out, isNot(contains('dk_9f8e7d6c')));
       expect(out, contains('"voip_token_saved":true'));
     });
+
+    test('hides an FCM token printed without a field name', () {
+      const fcm = 'cXk3B9aQTr2uZ:APA91bHqL0xV7mN2pR5sT8wY1zA4cD6eF9gJ2kL5nP8qS1uW4xZ7';
+      final out = redactSecrets('Startup FCM token captured (142 chars): $fcm');
+      expect(out, isNot(contains('APA91b')));
+      expect(out, contains('<redacted-fcm-token>'));
+      expect(out, startsWith('Startup FCM token captured (142 chars): '));
+    });
+
+    test('leaves ordinary text with colons alone', () {
+      const text = 'Call ended at 18:17:00, channel=grid:42';
+      expect(redactSecrets(text), text);
+    });
   });
 }
