@@ -44,6 +44,14 @@ class AppCacheManager {
   }) async {
     logDebug('[AppCacheManager] Starting comprehensive logout cache cleanup for user=$userId...');
 
+    // 0-. Professional Space (GRID / Team) offline data + its push tokens,
+    // while the session cookie still exists (GRID team, 31 Dec 2026).
+    try {
+      await GridInAppWebViewPage.clearGridOfflineDataOnLogout();
+    } catch (e) {
+      logDebug('[AppCacheManager] GRID offline data clear error: $e');
+    }
+
     // 0. Circle Connect offline data and snapshot deletion per FLUTTER_OFFLINE_HANDOFF
     try {
       await GridInAppWebViewPage.clearGridChatOfflineDataOnLogout();

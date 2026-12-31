@@ -6,6 +6,7 @@ import QuickLook
 import UIKit
 import UserNotifications
 import WebKit
+import webview_flutter_wkwebview
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -32,6 +33,10 @@ import WebKit
   // callbacks, so we capture taps natively and forward them to Dart over the
   // existing tech.efactor/circle_connect channel.
   private var pendingNotificationTapData: [String: Any]?
+  /// Plugin registry (to reach the WebView for document-start scripts).
+  var flutterPluginRegistry: FlutterPluginRegistry?
+  /// WebViews that already have the Circle Connect document-start script.
+  let documentStartWebViews = NSHashTable<WKWebView>.weakObjects()
   private var isDartNotificationReady = false
   private var lastHandledTapKey: String?
   private var lastHandledTapAt: Date?
@@ -43,6 +48,8 @@ import WebKit
   private var latestVoipEnvironment = "sandbox"
   private var latestVoipBundleId = "com.efactor.sdui"
   private var pendingCallAnswer: [String: Any]?
+  /// Huddle Accept buffered during a cold start (drained via getPendingHuddleAnswer).
+  private var pendingHuddleAnswer: [String: Any]?
 
   override func application(
     _ application: UIApplication,
@@ -63,6 +70,7 @@ import WebKit
     let result = super.application(application, didFinishLaunchingWithOptions: launchOptions)
     if !isBridgeRegistered, let controller = (window?.rootViewController as? FlutterViewController) ?? (topViewController() as? FlutterViewController) {
       GeneratedPluginRegistrant.register(with: self)
+      flutterPluginRegistry = self
       wifiNativeBridge.register(with: controller.binaryMessenger)
       subjectCutoutBridge.register(with: controller.binaryMessenger)
       circleConnectLockBridge.register(with: controller.binaryMessenger)
@@ -77,6 +85,7 @@ import WebKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    flutterPluginRegistry = engineBridge.pluginRegistry
     if !isBridgeRegistered {
       let messenger = engineBridge.applicationRegistrar.messenger()
       wifiNativeBridge.register(with: messenger)
@@ -305,6 +314,14 @@ import WebKit
         // call UI. Does not post to the server — the web side already ended it.
         self.voipCallManager.endCallFromWeb(callId: args?["callId"] as? String)
         result(true)
+      case "getAppVersion":
+        result(Self.appVersionString())
+      case "addDocumentStartScript":
+        // Circle Connect: a script that runs before the page's own scripts
+        // (CircleConnectPush). The script itself checks it is on efactor.tech.
+        let webViewId = (args?["webViewId"] as? NSNumber)?.int64Value
+        let script = args?["script"] as? String ?? ""
+        result(self.addDocumentStartScript(webViewId: webViewId, script: script))
       case "isOngoingCallActive":
         result(self.isOngoingCallAudioActive)
       case "getVoipToken":
@@ -314,6 +331,7 @@ import WebKit
             "token": token,
             "environment": self.latestVoipEnvironment,
             "bundleId": self.latestVoipBundleId,
+            "appVersion": Self.appVersionString(),
           ])
         } else {
           result(nil)
@@ -325,6 +343,22 @@ import WebKit
         let pending = self.pendingCallAnswer
         self.pendingCallAnswer = nil
         result(pending)
+      case "getPendingHuddleAnswer":
+        // Huddle Accept that launched / woke the app before Dart was ready.
+        self.isDartNotificationReady = true
+        let pending = self.pendingHuddleAnswer
+        self.pendingHuddleAnswer = nil
+        result(pending)
+      case "endHuddleCall":
+        // The huddle page sent huddleLeft / huddleEnded: end the CallKit call.
+        self.voipCallManager.endHuddleFromWeb(
+          channelId: args?["channelId"] as? String,
+          huddleId: args?["huddleId"] as? String)
+        result(true)
+      case "setVoipSignedIn":
+        // Signed-out safety net: a signed-out iPhone never rings for VoIP.
+        VoipCallManager.setSignedIn((args?["signedIn"] as? Bool) ?? true)
+        result(true)
       case "openNotificationChannelSettings", "openAppNotificationSettings", "openNotificationSettings":
         if let url = URL(string: UIApplication.openSettingsURLString), UIApplication.shared.canOpenURL(url) {
           UIApplication.shared.open(url, options: [:], completionHandler: nil)
@@ -683,6 +717,13 @@ import WebKit
   ) {
     super.application(application, didReceiveRemoteNotification: userInfo, fetchCompletionHandler: { _ in })
 
+    // GRID huddle stop (HUDDLE_ENDED / HUDDLE_JOINED) sent as a normal
+    // background push instead of VoIP: end the ringing CallKit huddle call.
+    if voipCallManager.endHuddleFromPush(userInfo) {
+      completionHandler(.newData)
+      return
+    }
+
     let dataDict = (userInfo["data"] as? [String: Any]) ?? (userInfo as? [String: Any]) ?? [:]
     let convId = (dataDict["conversation_id"] as? String)
       ?? (dataDict["conversationId"] as? String)
@@ -890,15 +931,60 @@ import WebKit
 
   /// PushKit handed us a fresh VoIP token. Push it to Dart to register with
   /// token_kind:"voip"; if Dart isn't up yet it drains it via getVoipToken.
+  /// App version for the GRID device-token register (`app_version`), e.g.
+  /// "1.0.0+5" (CFBundleShortVersionString + CFBundleVersion).
+  /// Adds [script] at document start to the WebView with [webViewId], once
+  /// per WebView (main frame only).
+  func addDocumentStartScript(webViewId: Int64?, script: String) -> Bool {
+    guard let id = webViewId, !script.isEmpty,
+          let registry = flutterPluginRegistry,
+          let registrar = registry.registrar(forPlugin: "EfactorDocumentStart"),
+          let webView = FWFWebViewFlutterWKWebViewExternalAPI.webView(
+            forIdentifier: id, withPluginRegistrar: registrar) else {
+      return false
+    }
+    if documentStartWebViews.contains(webView) { return true }
+    webView.configuration.userContentController.addUserScript(
+      WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    documentStartWebViews.add(webView)
+    return true
+  }
+
+  static func appVersionString() -> String {
+    let info = Bundle.main.infoDictionary
+    let short = info?["CFBundleShortVersionString"] as? String ?? ""
+    let build = info?["CFBundleVersion"] as? String ?? ""
+    if short.isEmpty { return build }
+    return build.isEmpty ? short : "\(short)+\(build)"
+  }
+
   func voipTokenDidUpdate(token: String, environment: String, bundleId: String) {
     latestVoipToken = token
     latestVoipEnvironment = environment
     latestVoipBundleId = bundleId
-    let payload: [String: Any] = ["token": token, "environment": environment, "bundleId": bundleId]
+    let payload: [String: Any] = [
+      "token": token,
+      "environment": environment,
+      "bundleId": bundleId,
+      "appVersion": Self.appVersionString(),
+    ]
     DispatchQueue.main.async {
       if let messenger = self.currentBinaryMessenger() {
         let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
         channel.invokeMethod("onVoipTokenUpdated", arguments: payload)
+      }
+    }
+  }
+
+  /// The user accepted a GRID huddle ring. Hand the push data to Dart to open
+  /// target_url. Buffered if Dart isn't ready (cold-start accept).
+  func voipHuddleAnswered(_ payload: [String: Any]) {
+    DispatchQueue.main.async {
+      if self.isDartNotificationReady, let messenger = self.currentBinaryMessenger() {
+        let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+        channel.invokeMethod("openHuddleOnAnswer", arguments: payload)
+      } else {
+        self.pendingHuddleAnswer = payload
       }
     }
   }
