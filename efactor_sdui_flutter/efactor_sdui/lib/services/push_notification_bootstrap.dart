@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'call_lifecycle_tracker.dart';
 import 'circle_connect_channel.dart';
 import 'circle_connect_device_key_store.dart';
+import 'circle_connect_contacts_service.dart';
 import 'field_tracker_integration.dart';
 import 'grid_chat_message_notification.dart';
 import 'grid_notifications_service.dart';
@@ -23,6 +24,7 @@ import 'grid_unread_counts_service.dart';
 import 'huddle_notification.dart';
 import 'incoming_call_service.dart';
 import 'native_call_ring.dart';
+import 'grid_huddle_voip.dart';
 import 'locked_call_mode.dart';
 import 'json_http.dart';
 import 'ongoing_call_service.dart';
@@ -280,6 +282,16 @@ String notificationTapDedupKey(Map<String, dynamic> data) {
   return [fcm, conv, msg, action].where((s) => s.isNotEmpty).join('|');
 }
 
+/// The call button tapped on a call notification (`answer`, `decline`,
+/// `callback`, `message`), or null for a body tap / any other notification.
+String? callNotificationAction(Map<String, dynamic> data) {
+  final callId = (data['call_id'] ?? data['callId'] ?? '').toString().trim();
+  if (callId.isEmpty) return null;
+  final action = (data['actionId'] ?? '').toString().trim();
+  const known = <String>{'answer', 'decline', 'callback', 'message'};
+  return known.contains(action) ? action : null;
+}
+
 /// Notification category for Professional Space / GRID payloads.
 enum ProfessionalSpaceNotificationKind { dm, team, activity }
 
@@ -484,29 +496,66 @@ Future<bool> routeProfessionalSpaceNotificationTap(
 
 /// Darwin notification categories providing interactive action buttons on iOS
 /// (Answer/Decline on calls, inline text Reply + Mark as read on messages, and Stop on live location).
+/// Answer / Decline on a ringing call. Decline has no `foreground` option:
+/// on iPhone it is sent from Swift while the app stays closed.
+List<DarwinNotificationAction> _callActions() => <DarwinNotificationAction>[
+      DarwinNotificationAction.plain(
+        'decline',
+        'Decline',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.destructive,
+        },
+      ),
+      DarwinNotificationAction.plain(
+        'answer',
+        'Answer',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.foreground,
+        },
+      ),
+    ];
+
+/// Call back / Message on a missed call (both open the app).
+List<DarwinNotificationAction> _missedCallActions() =>
+    <DarwinNotificationAction>[
+      DarwinNotificationAction.plain(
+        'callback',
+        'Call back',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.foreground,
+        },
+      ),
+      DarwinNotificationAction.plain(
+        'message',
+        'Message',
+        options: <DarwinNotificationActionOption>{
+          DarwinNotificationActionOption.foreground,
+        },
+      ),
+    ];
+
 List<DarwinNotificationCategory> get kDarwinNotificationCategories =>
     <DarwinNotificationCategory>[
       DarwinNotificationCategory(
         'calls_category',
-        actions: <DarwinNotificationAction>[
-          DarwinNotificationAction.plain(
-            'decline',
-            'Decline',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.destructive,
-            },
-          ),
-          DarwinNotificationAction.plain(
-            'answer',
-            'Answer',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.foreground,
-            },
-          ),
-        ],
+        actions: _callActions(),
         options: <DarwinNotificationCategoryOption>{
           DarwinNotificationCategoryOption.hiddenPreviewShowTitle,
         },
+      ),
+      // The Circle Connect server's own category names for call pushes
+      // (Circle Connect No. 2). The two app categories stay for the app's
+      // own notifications.
+      DarwinNotificationCategory(
+        'INCOMING_CALL',
+        actions: _callActions(),
+        options: <DarwinNotificationCategoryOption>{
+          DarwinNotificationCategoryOption.hiddenPreviewShowTitle,
+        },
+      ),
+      DarwinNotificationCategory(
+        'MISSED_CALL',
+        actions: _missedCallActions(),
       ),
       DarwinNotificationCategory(
         'messages_category',
@@ -539,22 +588,7 @@ List<DarwinNotificationCategory> get kDarwinNotificationCategories =>
       ),
       DarwinNotificationCategory(
         'missed_calls_category',
-        actions: <DarwinNotificationAction>[
-          DarwinNotificationAction.plain(
-            'callback',
-            'Call back',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.foreground,
-            },
-          ),
-          DarwinNotificationAction.plain(
-            'message',
-            'Message',
-            options: <DarwinNotificationActionOption>{
-              DarwinNotificationActionOption.foreground,
-            },
-          ),
-        ],
+        actions: _missedCallActions(),
       ),
       DarwinNotificationCategory(
         'live_location_category',
@@ -1293,7 +1327,7 @@ Future<void> showMessageNotificationOnPlugin(
   final isLocked = data['locked'] == true || data['locked'] == 'true';
   final isGroup =
       GridChatMessage.isTruthyFlag(data['is_group'] ?? data['isGroup']);
-  final senderName = (data['sender_name'] ??
+  final pushSenderName = (data['sender_name'] ??
           data['senderName'] ??
           data['name'] ??
           data['user_name'] ??
@@ -1301,6 +1335,14 @@ Future<void> showMessageNotificationOnPlugin(
           '')
       .toString()
       .trim();
+  // Android: a name the user saved in the phone's contacts replaces only
+  // sender_name (1:1 title / group "Name: message"), found by sender_grid_id.
+  // Never for locked chats. iPhone banners stay as the server sends them.
+  final savedSenderName = (isLocked || defaultTargetPlatform != TargetPlatform.android)
+      ? null
+      : await CircleConnectContactsService.savedName(
+          data['sender_grid_id'] ?? data['senderGridId']);
+  final senderName = savedSenderName ?? pushSenderName;
   final groupTitle =
       (data['group_title'] ?? data['groupTitle'] ?? '').toString().trim();
   final rawTitle =
@@ -1848,11 +1890,24 @@ class PushNotificationBootstrap {
       final data = _coerceStringMap(call.arguments);
       final token = data?['token']?.toString() ?? '';
       if (token.isNotEmpty) {
+        final environment = data?['environment']?.toString() ?? 'sandbox';
+        final bundleId = data?['bundleId']?.toString() ?? 'com.efactor.sdui';
         unawaited(IncomingCallService.instance.registerVoipToken(
           token: token,
-          environment: data?['environment']?.toString() ?? 'sandbox',
-          bundleId: data?['bundleId']?.toString() ?? 'com.efactor.sdui',
+          environment: environment,
+          bundleId: bundleId,
+          appVersion: data?['appVersion']?.toString() ?? '',
         ));
+        _registerHuddleVoip(token, environment, bundleId, 'token-updated',
+            appVersion: data?['appVersion']?.toString());
+      }
+      return null;
+    });
+    // iOS CallKit Accept on a GRID huddle ring (app running).
+    CircleConnectChannel.register('openHuddleOnAnswer', (call) async {
+      final data = _coerceStringMap(call.arguments);
+      if (data != null && data.isNotEmpty) {
+        unawaited(GridHuddleVoip.openOnAnswer(data, cold: false));
       }
       return null;
     });
@@ -2402,6 +2457,19 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
     }
   }
 
+  /// GRID huddle VoIP: remember the token, mark the native side signed in,
+  /// and register with GRID (needs a web session; retried on page loads).
+  void _registerHuddleVoip(
+      String token, String environment, String bundleId, String reason,
+      {String? appVersion}) {
+    GridHuddleVoip.noteVoipToken(token,
+        environment: environment, bundleId: bundleId, appVersion: appVersion);
+    unawaited(GridHuddleVoip.setSignedIn(true));
+    unawaited(GridHuddleVoip.register(reason: reason));
+    // An open GRID page gets the new token too (it registers itself with it).
+    unawaited(GridInAppWebViewPage.refreshVoipFlagsInWeb());
+  }
+
   /// iOS only: register the PushKit VoIP token and open any CallKit answer that
   /// launched the app, both buffered natively before Dart was ready.
   Future<void> _drainVoipHandoff() async {
@@ -2413,14 +2481,29 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
       );
       final token = tokenInfo?['token']?.toString() ?? '';
       if (token.isNotEmpty) {
+        final environment = tokenInfo?['environment']?.toString() ?? 'sandbox';
+        final bundleId = tokenInfo?['bundleId']?.toString() ?? 'com.efactor.sdui';
         unawaited(IncomingCallService.instance.registerVoipToken(
           token: token,
-          environment: tokenInfo?['environment']?.toString() ?? 'sandbox',
-          bundleId: tokenInfo?['bundleId']?.toString() ?? 'com.efactor.sdui',
+          environment: environment,
+          bundleId: bundleId,
+          appVersion: tokenInfo?['appVersion']?.toString() ?? '',
         ));
+        _registerHuddleVoip(token, environment, bundleId, 'launch',
+            appVersion: tokenInfo?['appVersion']?.toString());
       }
     } catch (e) {
       logDebug('[PushBootstrap] getVoipToken error: $e');
+    }
+    try {
+      final pendingHuddle = _coerceStringMap(
+        await channel.invokeMethod<dynamic>('getPendingHuddleAnswer'),
+      );
+      if (pendingHuddle != null && pendingHuddle.isNotEmpty) {
+        unawaited(GridHuddleVoip.openOnAnswer(pendingHuddle, cold: true));
+      }
+    } catch (e) {
+      logDebug('[PushBootstrap] getPendingHuddleAnswer error: $e');
     }
     try {
       final pending = _coerceStringMap(
@@ -2651,6 +2734,29 @@ Notification: ${message.notification?.title} | ${message.notification?.body}
   }
 
   void _handlePayloadMap(Map<String, dynamic> data) {
+    // A button on a call notification (iPhone: INCOMING_CALL / MISSED_CALL).
+    // Same handling as the app's own call notification buttons.
+    final callAction = callNotificationAction(data);
+    if (callAction != null) {
+      final call = IncomingCallData.fromJson(data);
+      switch (callAction) {
+        case 'answer':
+          if (call.callId.isNotEmpty) {
+            unawaited(CallLifecycleTracker.markCallFinished(call.callId));
+          }
+          unawaited(IncomingCallService.instance.answerCall(call));
+        case 'decline':
+          if (call.callId.isNotEmpty) {
+            unawaited(CallLifecycleTracker.markCallFinished(call.callId));
+          }
+          unawaited(IncomingCallService.instance.declineCall(call));
+        case 'callback':
+          unawaited(IncomingCallService.instance.callbackCall(call));
+        case 'message':
+          unawaited(IncomingCallService.instance.messageCall(call));
+      }
+      return;
+    }
     final type = (data['type'] ?? data['event'] ?? '').toString().toUpperCase();
     if (CallLifecycleTracker.kRingCallTypes.contains(type)) {
       final call = IncomingCallData.fromJson(data);

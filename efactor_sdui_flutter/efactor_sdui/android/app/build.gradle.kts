@@ -125,6 +125,12 @@ dependencies {
     // Same BoM as firebase_core 3.15.2 (FirebaseSDKVersion), so no second copy.
     implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // Document-start scripts for the Circle Connect page (same version as
+    // webview_flutter_android uses).
+    implementation("androidx.webkit:webkit:1.15.0")
+    // Huddle screen share: hands the captured screen to the page over WebRTC
+    // (ScreenShareBridge). Loaded only when sharing starts.
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Grid Chat "Create sticker" auto cut-out (SubjectCutoutBridge.kt).
     // Model is provided by Google Play services, not bundled in the APK.

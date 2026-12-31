@@ -18,6 +18,7 @@ import 'home_schema_repository.dart';
 import 'home_sdui_renderer.dart';
 import 'home_sdui_state.dart';
 import '../core/theme_controller.dart';
+import '../services/call_pip.dart';
 import '../services/ongoing_call_service.dart';
 
 /// Rebuilding Home replaces what is mounted under it, including a Circle
@@ -144,6 +145,8 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     OngoingCallService.instance.callActive.addListener(_onCallActiveChanged);
+    // Small call window (call / huddle): only the WebView may show in it.
+    CallPip.inPip.addListener(_onPipChanged);
     // The Home palette is chosen by the app-wide Appearance switch (resolving
     // `system` against the OS). Rebuild when that choice changes.
     ThemeController.instance.addListener(_onAppearanceChanged);
@@ -363,6 +366,10 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
   Map<String, dynamic>? _deferredSchema;
   String? _deferredFingerprint;
   Timer? _deferredApplyTimer;
+
+  void _onPipChanged() {
+    if (mounted) setState(() {});
+  }
 
   void _onCallActiveChanged() {
     if (OngoingCallService.instance.callActive.value) return;
@@ -997,6 +1004,7 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
   void dispose() {
     _loadGeneration++;
     OngoingCallService.instance.callActive.removeListener(_onCallActiveChanged);
+    CallPip.inPip.removeListener(_onPipChanged);
     _deferredApplyTimer?.cancel();
     _autoRefreshTimer?.cancel();
     _schemaEventDebounceTimer?.cancel();
@@ -1151,7 +1159,8 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
             renderer.tokenColor('colors.text') ??
             const Color(0xFF0F172A);
 
-        final PreferredSizeWidget? appBar = hasHistory
+        final inPip = CallPip.inPip.value;
+        final PreferredSizeWidget? appBar = hasHistory && !inPip
             ? AppBar(
                 backgroundColor: background,
                 foregroundColor: onPageBackground,
@@ -1240,11 +1249,11 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
               ),
             ),
             bottomNavigationBar:
-                chromeHiddenForGrid || bottomId == null
+                chromeHiddenForGrid || bottomId == null || inPip
                     ? null
                     : renderer.buildComponent(context, bottomId),
             floatingActionButton:
-                chromeHiddenForGrid || fabId == null
+                chromeHiddenForGrid || fabId == null || inPip
                     ? null
                     : renderer.buildComponent(context, fabId),
           ),
