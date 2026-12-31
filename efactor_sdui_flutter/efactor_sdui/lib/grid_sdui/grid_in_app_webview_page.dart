@@ -2832,7 +2832,6 @@ class _GridInAppWebViewPageState extends State<GridInAppWebViewPage>
             // Contacts: a new page token per load; a real page ends the
             // offline page state.
             _contactsPageToken = _newContactsToken();
-            final startedScheme = Uri.tryParse(url)?.scheme.toLowerCase() ?? '';
             if (startedScheme == 'http' || startedScheme == 'https') {
               _contactsOfflinePage = false;
             }
