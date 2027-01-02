@@ -1033,6 +1033,8 @@ class MainActivity : FlutterActivity() {
                     val callType = call.argument<String>("callType") ?: "audio"
                     val name = call.argument<String>("name") ?: ""
                     val isGroup = call.argument<Boolean>("isGroup") ?: false
+                    val peerGridId = call.argument<String>("peerGridId") ?: ""
+                    val conversationId = call.argument<String>("conversationId") ?: ""
                     val kind = call.argument<String>("kind") ?: ""
                     setVideoCallActive(callType.equals("video", ignoreCase = true))
 
@@ -1042,6 +1044,8 @@ class MainActivity : FlutterActivity() {
                         putExtra(OngoingCallService.EXTRA_CALL_TYPE, callType)
                         putExtra(OngoingCallService.EXTRA_NAME, name)
                         putExtra(OngoingCallService.EXTRA_IS_GROUP, isGroup)
+                        putExtra(OngoingCallService.EXTRA_PEER_GRID_ID, peerGridId)
+                        putExtra(OngoingCallService.EXTRA_CONVERSATION_ID, conversationId)
                         putExtra(OngoingCallService.EXTRA_KIND, kind)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

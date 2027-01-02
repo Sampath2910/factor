@@ -68,6 +68,8 @@ class OngoingCallService {
     required String callType,
     required String name,
     bool isGroup = false,
+    String peerGridId = '',
+    String conversationId = '',
     /// "huddle" for a GRID huddle (notification "In a huddle · #channel").
     String kind = '',
   }) async {
@@ -92,6 +94,9 @@ class OngoingCallService {
           'callType': _activeCallType,
           'name': _activeCallerName,
           'isGroup': _isGroup,
+          // For the notification Hang-up button -> call/end.
+          'peerGridId': peerGridId.trim(),
+          'conversationId': conversationId.trim(),
           if (kind.isNotEmpty) 'kind': kind,
         });
       } catch (e) {
