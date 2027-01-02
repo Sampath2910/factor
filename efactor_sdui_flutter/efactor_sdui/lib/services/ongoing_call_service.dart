@@ -45,6 +45,11 @@ class OngoingCallService {
   }
 
   bool _isCallActive = false;
+
+  /// True while a Circle Connect call is connected (callStarted ..
+  /// callEnded). Listened to by screens that must not rebuild the call's
+  /// WebView mid-call (e.g. the Home schema refresh).
+  final ValueNotifier<bool> callActive = ValueNotifier<bool>(false);
   String? _activeCallId;
   String? _activeCallType;
   String? _activeCallerName;
@@ -65,8 +70,11 @@ class OngoingCallService {
     bool isGroup = false,
     String peerGridId = '',
     String conversationId = '',
+    /// "huddle" for a GRID huddle (notification "In a huddle · #channel").
+    String kind = '',
   }) async {
     _isCallActive = true;
+    callActive.value = true;
     _activeCallId = callId.trim();
     _activeCallType = callType.trim().toLowerCase();
     _activeCallerName = name.trim();
@@ -89,6 +97,7 @@ class OngoingCallService {
           // For the notification Hang-up button -> call/end.
           'peerGridId': peerGridId.trim(),
           'conversationId': conversationId.trim(),
+          if (kind.isNotEmpty) 'kind': kind,
         });
       } catch (e) {
         debugPrint('[OngoingCallService] Failed starting ongoing call service: $e');
@@ -116,6 +125,7 @@ class OngoingCallService {
     );
 
     _isCallActive = false;
+    callActive.value = false;
     _activeCallId = null;
     _activeCallType = null;
     _activeCallerName = null;
@@ -132,6 +142,22 @@ class OngoingCallService {
       } catch (e) {
         debugPrint('[OngoingCallService] Failed stopping ongoing call service: $e');
       }
+    }
+  }
+
+  /// Camera turned on / off during the call (e.g. a huddle): the foreground
+  /// service adds / drops the camera type. Android only.
+  Future<void> updateCallMedia({required bool video}) async {
+    if (!_isCallActive) return;
+    _activeCallType = video ? 'video' : 'audio';
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<bool>(
+        'updateOngoingCallMedia',
+        <String, dynamic>{'video': video},
+      );
+    } catch (e) {
+      debugPrint('[OngoingCallService] updateOngoingCallMedia failed: $e');
     }
   }
 

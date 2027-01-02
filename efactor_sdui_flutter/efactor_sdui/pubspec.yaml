@@ -2,7 +2,7 @@ name: efactor_sdui
 description: Server-driven UI renderer for Efactor Design Studio device schemas (STUDIO_9_7).
 publish_to: "none"
 
-version: 0.1.0+4
+version: 1.0.0+5
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -73,6 +73,8 @@ dependencies:
   firebase_messaging: ^15.2.10
   flutter_local_notifications: ^19.4.2
   app_links: ^7.2.2
+  firebase_crashlytics: ^4.3.10
+  intl: ^0.20.3
 
 dev_dependencies:
   flutter_test:

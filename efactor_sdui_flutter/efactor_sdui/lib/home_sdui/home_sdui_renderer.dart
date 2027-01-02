@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../core/responsive_util.dart';
 import '../core/theme_controller.dart';
@@ -61,7 +62,7 @@ class HomeSduiRenderer {
       'banner' => _banner(context, component, item: item),
       'summaryBanner' => _summaryBanner(context, component, item: item),
       'statusSummary' => _statusSummary(context, component, item: item),
-      'responsiveGrid' => _responsiveGrid(context, component),
+      'responsiveGrid' => _responsiveGridStyled(context, component),
       'rotatingFaceCard' => _rotatingFaceCard(context, component, item: item),
       'rotatingDeviceCard' => _rotatingDeviceCard(
           context,
@@ -498,10 +499,11 @@ class HomeSduiRenderer {
         tokenColor('colors.avatarGradientStart');
     final avatarEnd = _color(appearance['avatarGradientEnd']) ??
         tokenColor('colors.avatarGradientEnd');
-    final name = _boundText(c, 'name');
-    final email = _boundText(c, 'email');
     final phone = _boundText(c, 'phone');
+    final name = _profileHeaderName(c, phone);
+    final email = _boundText(c, 'email');
     final memberId = _boundText(c, 'memberId');
+    final eyebrow = _profileHeaderEyebrow(c, memberId);
     var avatarText = _boundText(c, 'avatarText');
     if (avatarText.isEmpty && name.isNotEmpty) {
       avatarText = name[0].toUpperCase();
@@ -608,11 +610,16 @@ class HomeSduiRenderer {
       );
     }
 
+    // A grid joined below (e.g. the Profile QR actions): square bottom
+    // corners, so both read as one card.
+    final joinedBelow = _joinedGridBelow(c['id']?.toString()) != null;
     return Container(
       padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: joinedBelow
+            ? BorderRadius.vertical(top: Radius.circular(radius))
+            : BorderRadius.circular(radius),
         border: border == null ? null : Border.all(color: border),
         boxShadow: _boxShadowFromToken(appearance['cardShadowToken']),
       ),
@@ -621,6 +628,19 @@ class HomeSduiRenderer {
         children: <Widget>[
           avatarWidget,
           SizedBox(height: _tokenNumber('spacing.md') ?? 0),
+          if (eyebrow.isNotEmpty) ...<Widget>[
+            Text(
+              eyebrow.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: tokenColor('colors.textSecondary'),
+                fontSize: metaSize,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
+            ),
+            SizedBox(height: _tokenNumber('spacing.xs') ?? 0),
+          ],
           Text(
             name,
             textAlign: TextAlign.center,
@@ -639,7 +659,7 @@ class HomeSduiRenderer {
               fontSize: emailSize,
             ),
           ),
-          if (phone.isNotEmpty || memberId.isNotEmpty) ...<Widget>[
+          if (phone.isNotEmpty || (memberId.isNotEmpty && eyebrow.isEmpty)) ...<Widget>[
             SizedBox(height: _tokenNumber('spacing.md') ?? 12),
             Wrap(
               alignment: WrapAlignment.center,
@@ -647,7 +667,8 @@ class HomeSduiRenderer {
               runSpacing: 8,
               children: <Widget>[
                 if (phone.isNotEmpty) _profileChip(phone, appearance),
-                if (memberId.isNotEmpty) _profileChip(memberId, appearance),
+                if (memberId.isNotEmpty && eyebrow.isEmpty)
+                  _profileChip(memberId, appearance),
               ],
             ),
           ],
@@ -856,10 +877,11 @@ class HomeSduiRenderer {
       );
     }
 
-    final name = _boundText(c, 'name');
-    final email = _boundText(c, 'email');
     final phone = _boundText(c, 'phone');
+    final name = _profileHeaderName(c, phone);
+    final email = _boundText(c, 'email');
     final memberId = _boundText(c, 'memberId');
+    final eyebrow = _profileHeaderEyebrow(c, memberId);
     var avatarText = _boundText(c, 'avatarText');
     if (avatarText.isEmpty && name.isNotEmpty) {
       avatarText = name[0].toUpperCase();
@@ -979,6 +1001,17 @@ class HomeSduiRenderer {
         children: [
           avatarWidget,
           SizedBox(height: gap),
+          if (eyebrow.isNotEmpty) ...[
+            Text(
+              eyebrow.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: _typography(
+                'typography.cardSubtitle',
+                fallbackColor: tokenColor('colors.textSecondary'),
+              ),
+            ),
+            SizedBox(height: _tokenNumber('spacing.xs') ?? 0),
+          ],
           Text(
             name,
             textAlign: TextAlign.center,
@@ -1005,7 +1038,7 @@ class HomeSduiRenderer {
                       tokenColor('colors.textSecondary'),
             ),
           ),
-          if (phone.isNotEmpty || memberId.isNotEmpty) ...[
+          if (phone.isNotEmpty || (memberId.isNotEmpty && eyebrow.isEmpty)) ...[
             SizedBox(height: gap),
             Wrap(
               alignment: WrapAlignment.center,
@@ -1013,7 +1046,7 @@ class HomeSduiRenderer {
               runSpacing: chipGap,
               children: [
                 if (phone.isNotEmpty) chipWidget(phone),
-                if (memberId.isNotEmpty) chipWidget(memberId),
+                if (memberId.isNotEmpty && eyebrow.isEmpty) chipWidget(memberId),
               ],
             ),
           ],
@@ -1416,6 +1449,19 @@ class HomeSduiRenderer {
       );
     }
 
+    if (appearance['direction']?.toString() == 'vertical') {
+      return _actionButtonVertical(
+        c: c,
+        appearance: appearance,
+        label: label,
+        actionId: actionId,
+        background: background,
+        foreground: foreground,
+        height: height,
+        radius: radius,
+      );
+    }
+
     return Semantics(
       button: true,
       label: label,
@@ -1462,6 +1508,231 @@ class HomeSduiRenderer {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Icon above the label (`appearance.direction: "vertical"`), the icon in
+  /// a box (`iconBoxShape` circle / square, `iconBoxSize`,
+  /// `iconBackgroundColor`, `iconColor`). Used by the Profile QR actions.
+  Widget _actionButtonVertical({
+    required Map<String, dynamic> c,
+    required Map<String, dynamic> appearance,
+    required String label,
+    required String actionId,
+    required Color background,
+    required Color foreground,
+    required double height,
+    required double radius,
+  }) {
+    final boxSize = _d(appearance['iconBoxSize']) ?? 44;
+    final boxColor = _color(appearance['iconBackgroundColor']);
+    final iconColor = _color(appearance['iconColor']) ?? foreground;
+    final circle = (appearance['iconBoxShape']?.toString() ?? 'circle') == 'circle';
+    final borderWidth = _d(appearance['borderWidth']) ?? 0;
+    final borderColor = _color(appearance['borderColor']) ??
+        tokenColor(appearance['borderColorToken']?.toString());
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(radius),
+        onTap: () => state.dispatchAction(actionId),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(radius),
+            border: borderWidth > 0 && borderColor != null
+                ? Border.all(color: borderColor, width: borderWidth)
+                : null,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (c['iconToken'] != null)
+                    Container(
+                      width: boxSize,
+                      height: boxSize,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: boxColor,
+                        shape: circle ? BoxShape.circle : BoxShape.rectangle,
+                        borderRadius:
+                            circle ? null : BorderRadius.circular(boxSize / 4),
+                      ),
+                      child: FaIconAdapter(
+                        icon: icons.resolve(c['iconToken']?.toString()),
+                        color: iconColor,
+                        size: _d(appearance['iconSize']) ?? boxSize * 0.42,
+                      ),
+                    ),
+                  SizedBox(height: _d(appearance['gap']) ?? 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _typography(
+                      appearance['typographyToken']?.toString() ??
+                          'typography.cardSubtitle',
+                      fallbackColor: foreground,
+                    ).copyWith(color: foreground),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A grid with its own card look (`appearance`: background, radius with
+  /// per-corner overrides, padding, top divider) and `layout.marginTop`
+  /// (negative = joined to the card above). Grids without these are drawn
+  /// exactly as before.
+  Widget _responsiveGridStyled(BuildContext context, Map<String, dynamic> c) {
+    final grid = _responsiveGrid(context, c);
+    final appearance = _map(c['appearance']);
+    final marginTop = _d(_map(c['layout'])?['marginTop']) ?? 0;
+    if (appearance == null && marginTop == 0) return grid;
+    final header = _joinedHeaderAbove(c['id']?.toString());
+    if (appearance != null && header != null) {
+      return _joinedGridCard(c, appearance, header, grid);
+    }
+    Widget out = grid;
+    if (appearance != null) {
+      final radius = _d(appearance['borderRadius']) ?? 0;
+      double corner(String key) => _d(appearance[key]) ?? radius;
+      final divider = appearance['showDivider'] == true
+          ? _color(appearance['dividerColor']) ?? tokenColor('colors.border')
+          : null;
+      final horizontal = _d(appearance['paddingHorizontal']) ?? 0;
+      out = Container(
+        padding: EdgeInsets.fromLTRB(
+          horizontal,
+          _d(appearance['paddingTop']) ?? 0,
+          horizontal,
+          _d(appearance['paddingBottom']) ?? 0,
+        ),
+        decoration: BoxDecoration(
+          color: _color(appearance['backgroundColor']) ??
+              tokenColor(appearance['backgroundColorToken']?.toString()),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(corner('borderTopLeftRadius')),
+            topRight: Radius.circular(corner('borderTopRightRadius')),
+            bottomLeft: Radius.circular(corner('borderBottomLeftRadius')),
+            bottomRight: Radius.circular(corner('borderBottomRightRadius')),
+          ),
+        ),
+        // Divider as a line inside the card: a one-sided border can't be
+        // combined with rounded corners.
+        child: divider == null
+            ? grid
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(height: 1, color: divider),
+                  grid,
+                ],
+              ),
+      );
+    }
+    if (marginTop < 0) {
+      // Pull up under the card above (e.g. the Profile header).
+      out = Transform.translate(offset: Offset(0, marginTop), child: out);
+    } else if (marginTop > 0) {
+      out = Padding(padding: EdgeInsets.only(top: marginTop), child: out);
+    }
+    return out;
+  }
+
+  /// The id of the child right after / before [id] in its parent's
+  /// `children`, or null.
+  String? _siblingOf(String? id, int offset) {
+    if (id == null) return null;
+    final components = state.schema['components'];
+    if (components is! Map) return null;
+    for (final parent in components.values) {
+      final children = parent is Map ? parent['children'] : null;
+      if (children is! List) continue;
+      final index = children.indexOf(id);
+      if (index < 0) continue;
+      final at = index + offset;
+      if (at < 0 || at >= children.length) return null;
+      final sibling = children[at];
+      return sibling is String ? sibling : null;
+    }
+    return null;
+  }
+
+  static bool _pullsUp(Map<String, dynamic>? grid) =>
+      grid != null &&
+      grid['type'] == 'responsiveGrid' &&
+      grid['appearance'] is Map &&
+      ((grid['layout'] is Map ? (grid['layout'] as Map)['marginTop'] : null)
+                  as num? ??
+              0) <
+          0;
+
+  /// The styled grid pulled up under this profile header, or null.
+  Map<String, dynamic>? _joinedGridBelow(String? headerId) {
+    final next = _siblingOf(headerId, 1);
+    final grid = next == null ? null : state.component(next);
+    return _pullsUp(grid) ? grid : null;
+  }
+
+  /// The profile header this styled grid is pulled up under, or null.
+  Map<String, dynamic>? _joinedHeaderAbove(String? gridId) {
+    final grid = gridId == null ? null : state.component(gridId);
+    if (!_pullsUp(grid)) return null;
+    final previous = _siblingOf(gridId, -1);
+    final header = previous == null ? null : state.component(previous);
+    return header?['type'] == 'profileHeader' ? header : null;
+  }
+
+  /// The grid as the lower part of the header card: same outline, square
+  /// top corners, overlapping the header's bottom outline by one line (that
+  /// line is the divider), the schema's bottom radius.
+  Widget _joinedGridCard(
+    Map<String, dynamic> c,
+    Map<String, dynamic> appearance,
+    Map<String, dynamic> header,
+    Widget grid,
+  ) {
+    final headerAppearance = _map(header['appearance']) ?? const <String, dynamic>{};
+    final outline = _color(headerAppearance['cardBorderColor']) ??
+        _color(appearance['dividerColor']) ??
+        tokenColor('colors.border');
+    final bottomRadius = _d(appearance['borderBottomLeftRadius']) ??
+        _d(appearance['borderRadius']) ??
+        _d(headerAppearance['cardBorderRadius']) ??
+        0;
+    final horizontal = _d(appearance['paddingHorizontal']) ?? 0;
+    return Transform.translate(
+      offset: const Offset(0, -1),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          horizontal,
+          _d(appearance['paddingTop']) ?? 0,
+          horizontal,
+          _d(appearance['paddingBottom']) ?? 0,
+        ),
+        decoration: BoxDecoration(
+          // The header's own background, so both halves match in light and
+          // dark mode (the schema's grid colour is a fixed dark value).
+          // Same as the flat header's background (colors.surface).
+          color: tokenColor('colors.surface') ?? _color(appearance['backgroundColor']),
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(bottomRadius)),
+          border: outline == null ? null : Border.all(color: outline),
+        ),
+        child: grid,
       ),
     );
   }
@@ -3009,6 +3280,55 @@ class HomeSduiRenderer {
     final value = _textValue(face['value'], item: item);
     final unit = _textValue(face['unit'], item: item);
 
+    // The value line is drawn unless it only repeats the title (e.g. a clock
+    // face whose value is the same local.time snapshot), or contentLayout
+    // names its fields and none of primaryField / secondaryField / valueField
+    // is "value". Stat faces (primaryField "value") and price faces
+    // (valueField "value") keep their value.
+    final namedFields = <String>{
+      contentLayout['primaryField']?.toString().trim() ?? '',
+      contentLayout['secondaryField']?.toString().trim() ?? '',
+      contentLayout['valueField']?.toString().trim() ?? '',
+    }..remove('');
+    final showValueLine = value.isNotEmpty &&
+        value != title &&
+        (namedFields.isEmpty || namedFields.contains('value'));
+
+    // liveSource "time" / "date": the schema title is the server's snapshot
+    // of the moment it built the schema, so the device's live time / date is
+    // shown instead, in the schema's timeFormat / dateFormat.
+    final liveSource = face['liveSource']?.toString().trim().toLowerCase();
+    final liveClock = liveSource == 'time' || liveSource == 'date';
+    final liveDate = liveSource == 'date';
+    final liveFormat =
+        (liveDate ? face['dateFormat'] : face['timeFormat'])?.toString();
+    Widget titleText(
+      String text, {
+      required TextAlign textAlign,
+      int? maxLines,
+      TextOverflow? overflow,
+      TextStyle? style,
+    }) {
+      if (liveClock) {
+        return HomeLiveClockText(
+          fallback: text,
+          showDate: liveDate,
+          format: liveFormat,
+          textAlign: textAlign,
+          maxLines: maxLines,
+          overflow: overflow,
+          style: style,
+        );
+      }
+      return Text(
+        text,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+        style: style,
+      );
+    }
+
     final tileWidth = _d(face['width']) ??
         _d(appearance['width']) ??
         _d(parent['width']) ??
@@ -3103,7 +3423,7 @@ class HomeSduiRenderer {
             : CrossAxisAlignment.center,
         children: [
           if (title.isNotEmpty)
-            Text(
+            titleText(
               title,
               textAlign: align,
               maxLines: titleMaxLines ?? 2,
@@ -3169,7 +3489,7 @@ class HomeSduiRenderer {
             if (hasText) SizedBox(height: iconTitleGap!),
           ],
           if (title.isNotEmpty)
-            Text(
+            titleText(
               title,
               textAlign: TextAlign.center,
               maxLines: titleMaxLines!,
@@ -3180,7 +3500,7 @@ class HomeSduiRenderer {
                 fontSize: titleSize!,
               ),
             ),
-          if (value.isNotEmpty) ...[
+          if (showValueLine) ...[
             SizedBox(height: detailGap!),
             Text(
               '$value$unit',
@@ -4120,6 +4440,40 @@ class HomeSduiRenderer {
     );
   }
 
+  /// The header title. With `layout.neverPromotePhoneToTitle` (studioIdentity)
+  /// a phone number is never the title: the schema's own name fallbacks are
+  /// used instead.
+  String _profileHeaderName(Map<String, dynamic> c, String phone) {
+    final name = _boundText(c, 'name');
+    final layout = _map(c['layout']);
+    final noPhoneTitle = layout?['neverPromotePhoneToTitle'] == true ||
+        _map(c['appearance'])?['neverPromotePhoneToTitle'] == true;
+    bool isPhone(String v) =>
+        v.isNotEmpty && (v == phone || HomeSduiState.looksLikePhone(v));
+    if (!noPhoneTitle || !isPhone(name)) return name;
+    final candidates = <dynamic>[
+      _map(c['nameBinding'])?['fallback'],
+      c['fullName'],
+      c['displayName'],
+      _map(c['titleBinding'])?['fallback'],
+      c['name'],
+    ];
+    for (final candidate in candidates) {
+      final text = _textValue(candidate).trim();
+      if (text.isNotEmpty && !isPhone(text)) return text;
+    }
+    return name;
+  }
+
+  /// The small line above the name: the member (GRID) ID when the schema
+  /// asks for it (`layout.showMemberIdAsEyebrow`), else ''.
+  String _profileHeaderEyebrow(Map<String, dynamic> c, String memberId) {
+    final layout = _map(c['layout']);
+    if (layout?['showMemberIdAsEyebrow'] != true) return '';
+    final eyebrow = _boundText(c, 'eyebrow');
+    return eyebrow.isNotEmpty ? eyebrow : memberId;
+  }
+
   String _boundText(Map<String, dynamic> c, String key) {
     final binding = c['${key}Binding'];
     if (binding != null) {
@@ -4424,6 +4778,8 @@ class HomeSduiRenderer {
   Color? _color(dynamic raw) {
     final text = raw?.toString().trim();
     if (text == null || text.isEmpty) return null;
+    // CSS keyword used by the schema (e.g. Profile QR actions).
+    if (text.toLowerCase() == 'transparent') return const Color(0x00000000);
 
     if (text.startsWith('#')) {
       var hex = text.substring(1);
@@ -5850,5 +6206,133 @@ class FaIconAdapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FaIcon(icon, color: color, size: size);
+  }
+}
+
+/// Device local time or date for a Home face with `liveSource: "time"` or
+/// `liveSource: "date"`. The schema's title is only the server's snapshot of
+/// the moment it built the schema, so the phone's own clock is shown instead.
+///
+/// - [format]: the schema's `timeFormat` / `dateFormat` pattern (e.g.
+///   `hh:mm a`, `EEE, MMM d`). Without one, time follows the phone's 12/24-hour
+///   setting and date uses the medium date (e.g. `Wed, Dec 30`).
+/// - Refreshed at every minute change (time) or midnight (date), and whenever
+///   the app comes back to the foreground.
+/// - Shows [fallback] (the schema title) when nothing can be formatted.
+class HomeLiveClockText extends StatefulWidget {
+  const HomeLiveClockText({
+    super.key,
+    required this.fallback,
+    this.showDate = false,
+    this.format,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+    this.style,
+    this.now,
+  });
+
+  final String fallback;
+
+  /// True for `liveSource: "date"`, false for `liveSource: "time"`.
+  final bool showDate;
+
+  /// Schema pattern (`timeFormat` / `dateFormat`); null or empty = default.
+  final String? format;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextStyle? style;
+
+  /// Clock source; tests pass a fixed time.
+  final DateTime Function()? now;
+
+  @override
+  State<HomeLiveClockText> createState() => _HomeLiveClockTextState();
+}
+
+class _HomeLiveClockTextState extends State<HomeLiveClockText>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleNext();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeLiveClockText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.showDate != widget.showDate) _scheduleNext();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Timers don't run while the app is in the background; on return the
+    // shown time / date may be stale, so refresh at once.
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+      _scheduleNext();
+    }
+  }
+
+  void _scheduleNext() {
+    final now = _now();
+    final next = widget.showDate
+        ? DateTime(now.year, now.month, now.day + 1)
+        : DateTime(now.year, now.month, now.day, now.hour, now.minute + 1);
+    _timer?.cancel();
+    _timer = Timer(next.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleNext();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _formatted(BuildContext context) {
+    final now = _now();
+    final pattern = widget.format?.trim() ?? '';
+    if (pattern.isNotEmpty) {
+      try {
+        final text = DateFormat(pattern).format(now).trim();
+        if (text.isNotEmpty) return text;
+      } catch (_) {
+        // Unusable pattern: fall through to the default format.
+      }
+    }
+    final localizations = Localizations.of<MaterialLocalizations>(
+      context,
+      MaterialLocalizations,
+    );
+    if (localizations == null) return '';
+    if (widget.showDate) return localizations.formatMediumDate(now);
+    return localizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(now),
+      alwaysUse24HourFormat:
+          MediaQuery.maybeAlwaysUse24HourFormatOf(context) ?? false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _formatted(context);
+    return Text(
+      text.isEmpty ? widget.fallback : text,
+      textAlign: widget.textAlign,
+      maxLines: widget.maxLines,
+      overflow: widget.overflow,
+      style: widget.style,
+    );
   }
 }

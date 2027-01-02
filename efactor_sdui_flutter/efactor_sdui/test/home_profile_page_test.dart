@@ -57,6 +57,146 @@ void main() {
     await tester.pump();
     expect(loggedOut, isTrue);
   });
+
+  Future<void> pumpProfile(WidgetTester tester, HomeSduiState state) async {
+    await tester.binding.setSurfaceSize(const Size(400, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) =>
+                HomeSduiRenderer(state).buildComponent(context, 'profile-page'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  test('a phone number is recognised as a phone number', () {
+    expect(HomeSduiState.looksLikePhone('9391043781'), isTrue);
+    expect(HomeSduiState.looksLikePhone('+91 98765 43210'), isTrue);
+    expect(HomeSduiState.looksLikePhone('pavankiran26082003'), isFalse);
+    expect(HomeSduiState.looksLikePhone('Efactor IoE'), isFalse);
+  });
+
+  testWidgets('phone sign-in: the server name is the title, not the phone',
+      (tester) async {
+    final schema = _profileSchema();
+    schema['state'] = <String, dynamic>{
+      'session': <String, dynamic>{
+        'user': <String, dynamic>{'displayName': 'Real Name'},
+      },
+    };
+    final state = HomeSduiState(
+      schema: schema,
+      accessToken: 'token',
+      userId: 1,
+      email: 'someone@example.com',
+      username: '9876543210',
+    );
+    await pumpProfile(tester, state);
+    expect(find.text('Real Name'), findsOneWidget);
+    expect(state.readState('session.user.displayName'), 'Real Name');
+  });
+
+  testWidgets(
+      'studioIdentity: GRID ID above the name (not a chip), phone never the title',
+      (tester) async {
+    final schema = _profileSchema();
+    final header = (schema['components'] as Map)['profile-header'] as Map;
+    header['layout'] = <String, dynamic>{
+      'variant': 'studioIdentity',
+      'showMemberIdAsEyebrow': true,
+      'showPhoneAsChip': true,
+      'neverPromotePhoneToTitle': true,
+    };
+    header['eyebrowBinding'] = <String, dynamic>{
+      r'$state': 'session.user.memberId',
+      'fallback': 'a7ab387b2a9c',
+    };
+    // Phone sign-in and no server name: the login id must not become the title.
+    final state = HomeSduiState(
+      schema: schema,
+      accessToken: 'token',
+      userId: 1,
+      username: '7815827400',
+    );
+    await pumpProfile(tester, state);
+    expect(find.text('pavankiran26082003'), findsOneWidget); // schema fallback name
+    // The member id shows once: as the eyebrow above the name, not as a chip.
+    expect(find.text('EF-655'), findsOneWidget);
+    final eyebrowY = tester.getTopLeft(find.text('EF-655')).dy;
+    final nameY = tester.getTopLeft(find.text('pavankiran26082003')).dy;
+    expect(eyebrowY, lessThan(nameY));
+    expect(find.text('7815827400'), findsOneWidget); // only the phone chip
+  });
+
+  testWidgets('QR actions: icon above label inside one card, no errors',
+      (tester) async {
+    final schema = _profileSchema();
+    final components = schema['components'] as Map;
+    (components['profile-page'] as Map)['children'] = <String>[
+      'profile-header',
+      'profile-qr-actions',
+      'profile-menu',
+      'profile-logout-button',
+    ];
+    Map<String, dynamic> button(String id, String label, String icon) =>
+        <String, dynamic>{
+          'id': id,
+          'type': 'actionButton',
+          'actionId': 'noop',
+          'label': label,
+          'iconToken': icon,
+          'appearance': <String, dynamic>{
+            'variant': 'text',
+            'minHeight': 76,
+            'borderRadius': 0,
+            'borderWidth': 0,
+            'backgroundColor': 'transparent',
+            'textColor': '#ffffff',
+            'iconColor': '#7c3aed',
+            'iconBackgroundColor': 'rgba(167,139,250,.22)',
+            'iconBoxShape': 'circle',
+            'iconBoxSize': 44,
+            'direction': 'vertical',
+          },
+        };
+    components['profile-my-qr'] = button('profile-my-qr', 'My QR', 'qrcode');
+    components['profile-scan-qr'] = button('profile-scan-qr', 'Scan QR', 'scanner');
+    components['profile-copy-id'] = button('profile-copy-id', 'Copy', 'copy');
+    components['profile-qr-actions'] = <String, dynamic>{
+      'id': 'profile-qr-actions',
+      'type': 'responsiveGrid',
+      'children': <String>['profile-my-qr', 'profile-scan-qr', 'profile-copy-id'],
+      'layout': <String, dynamic>{
+        'columns': 3,
+        'columnGap': 0,
+        'rowGap': 0,
+        'marginTop': -12,
+      },
+      'appearance': <String, dynamic>{
+        'backgroundColor': '#151b2e',
+        'borderRadius': 18,
+        'borderTopLeftRadius': 0,
+        'borderTopRightRadius': 0,
+        'paddingTop': 4,
+        'paddingBottom': 12,
+        'paddingHorizontal': 8,
+        'showDivider': true,
+      },
+    };
+    final state = HomeSduiState(schema: schema, accessToken: 'token', userId: 1);
+    await pumpProfile(tester, state);
+    expect(tester.takeException(), isNull);
+    for (final label in <String>['My QR', 'Scan QR', 'Copy']) {
+      final text = find.text(label);
+      expect(text, findsOneWidget);
+      // Label sits in a Column (icon above it), not a Row.
+      expect(find.ancestor(of: text, matching: find.byType(Column)), findsWidgets);
+    }
+  });
 }
 
 Map<String, dynamic> _profileSchema() {

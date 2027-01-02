@@ -15,6 +15,9 @@ import '../iot_sdui/iot_schema_repository.dart';
 import '../iot_sdui/iot_sdui_state.dart';
 import '../sdui/sdui_network_image_cache.dart';
 import 'circle_connect_device_key_store.dart';
+import 'circle_connect_lock_service.dart';
+import 'screen_share_service.dart';
+import 'circle_connect_contacts_service.dart';
 import 'device_parameter_store.dart';
 import 'efactor_cloud_service.dart';
 import 'json_http.dart';
@@ -43,6 +46,14 @@ class AppCacheManager {
   }) async {
     logDebug('[AppCacheManager] Starting comprehensive logout cache cleanup for user=$userId...');
 
+    // 0-. Professional Space (GRID / Team) offline data + its push tokens,
+    // while the session cookie still exists (GRID team, 31 Dec 2026).
+    try {
+      await GridInAppWebViewPage.clearGridOfflineDataOnLogout();
+    } catch (e) {
+      logDebug('[AppCacheManager] GRID offline data clear error: $e');
+    }
+
     // 0. Circle Connect offline data and snapshot deletion per FLUTTER_OFFLINE_HANDOFF
     try {
       await GridInAppWebViewPage.clearGridChatOfflineDataOnLogout();
@@ -53,6 +64,28 @@ class AppCacheManager {
       await GridWebSnapshot.clearUserSnapshots(userId: userId);
     } catch (e) {
       logDebug('[AppCacheManager] CircleConnect user snapshots clear error: $e');
+    }
+
+    // 0a. Circle Connect Locked chats keys. After gridChatClearOfflineData
+    // above has finished (Circle Connect team: wait for it, then delete).
+    try {
+      await CircleConnectLockService.instance.deleteAllKeys();
+    } catch (e) {
+      logDebug('[AppCacheManager] CircleConnect lock keys delete error: $e');
+    }
+
+    // 0a. A running screen share stops with the session.
+    try {
+      await ScreenShareService.instance.stop();
+    } catch (e) {
+      logDebug('[AppCacheManager] screen share stop error: $e');
+    }
+
+    // 0a. Names saved from the phone's contacts (Circle Connect No. 5).
+    try {
+      await CircleConnectContactsService.instance.clearAll();
+    } catch (e) {
+      logDebug('[AppCacheManager] contacts names clear error: $e');
     }
 
     // 0b. Circle Connect device key revocation

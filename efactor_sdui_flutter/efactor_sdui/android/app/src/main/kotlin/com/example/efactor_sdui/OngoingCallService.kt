@@ -39,6 +39,9 @@ class OngoingCallService : Service() {
         const val ACTION_START_CALL = "com.example.efactor_sdui.action.START_ONGOING_CALL"
         const val ACTION_STOP_CALL = "com.example.efactor_sdui.action.STOP_ONGOING_CALL"
         const val ACTION_HANGUP = "com.example.efactor_sdui.action.HANGUP_ONGOING_CALL"
+        /** Camera turned on / off mid-call: re-promote with / without the camera type. */
+        const val ACTION_UPDATE_MEDIA = "com.example.efactor_sdui.action.UPDATE_ONGOING_CALL_MEDIA"
+        const val EXTRA_VIDEO = "video"
 
         const val EXTRA_CALL_ID = "call_id"
         const val EXTRA_CALL_TYPE = "call_type"
@@ -51,6 +54,8 @@ class OngoingCallService : Service() {
         private const val END_CALL_URL =
             "https://efactor.tech/index.php/grid-chat/api/call/end"
         private const val COOKIE_ORIGIN = "https://efactor.tech"
+        /** "huddle" for a GRID huddle (notification "In a huddle · #channel"). */
+        const val EXTRA_KIND = "kind"
 
         var isCallActive: Boolean = false
             private set
@@ -59,6 +64,9 @@ class OngoingCallService : Service() {
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private var lastName: String = ""
+    private var lastIsGroup: Boolean = false
+    private var lastKind: String = ""
     private var wifiLock: WifiManager.WifiLock? = null
     private var activePeerGridId: String = ""
     private var activeConversationId: String = ""
@@ -83,14 +91,25 @@ class OngoingCallService : Service() {
                 activePeerGridId = intent.getStringExtra(EXTRA_PEER_GRID_ID) ?: ""
                 activeConversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID) ?: ""
                 activeIsGroup = isGroup
+                val kind = intent.getStringExtra(EXTRA_KIND) ?: ""
 
-                startOngoingCallForeground(callId, callType, name, isGroup)
+                startOngoingCallForeground(callId, callType, name, isGroup, kind)
             }
             ACTION_STOP_CALL -> {
                 stopOngoingCallForeground()
             }
             ACTION_HANGUP -> {
                 hangUpCall()
+            }
+            ACTION_UPDATE_MEDIA -> {
+                val callId = activeCallId
+                if (isCallActive && callId != null) {
+                    val video = intent.getBooleanExtra(EXTRA_VIDEO, false)
+                    Log.i(TAG, "Updating call media video=$video")
+                    startOngoingCallForeground(
+                        callId, if (video) "video" else "audio", lastName, lastIsGroup, lastKind,
+                    )
+                }
             }
         }
 
@@ -121,11 +140,15 @@ class OngoingCallService : Service() {
         callId: String,
         callType: String,
         name: String,
-        isGroup: Boolean
+        isGroup: Boolean,
+        kind: String = "",
     ) {
         Log.i(TAG, "Starting OngoingCallService for callId=$callId, type=$callType, name=$name, isGroup=$isGroup")
         isCallActive = true
         activeCallId = callId
+        lastName = name
+        lastIsGroup = isGroup
+        lastKind = kind
 
         // Acquire partial WakeLock so CPU doesn't sleep during ongoing call audio/video streaming
         try {
@@ -175,13 +198,17 @@ class OngoingCallService : Service() {
         )
 
         val isVideo = callType.equals("video", ignoreCase = true)
+        val isHuddle = kind.equals("huddle", ignoreCase = true)
         val title = when {
+            isHuddle -> if (name.isNotBlank()) "In a huddle · $name" else "In a huddle"
             name.isNotBlank() -> name
             isGroup -> "Circle Connect Group Call"
             isVideo -> "Circle Connect Video Call"
             else -> "Circle Connect Voice Call"
         }
-        val subtitle = if (isVideo) {
+        val subtitle = if (isHuddle) {
+            "Tap to return"
+        } else if (isVideo) {
             "Ongoing video call · tap to return"
         } else {
             "Ongoing call · tap to return"
@@ -199,18 +226,30 @@ class OngoingCallService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        // Hang up only for a one-to-one Circle Connect call with a known peer:
+        // call/end takes {call_id, peer_grid_id} and must never get a
+        // conversation_id (that ends a group call for everyone). No button for
+        // group calls or huddles.
+        val canHangUp = !isHuddle && !isGroup && activePeerGridId.isNotBlank() && callId.isNotBlank()
+
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(subtitle)
-            .setSubText(if (isGroup) "Group Call" else (if (isVideo) "Video Call" else "Voice Call"))
+            .setSubText(
+                if (isHuddle) "Huddle"
+                else if (isGroup) "Group Call"
+                else (if (isVideo) "Video Call" else "Voice Call"),
+            )
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setAutoCancel(false)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(pendingIntent)
-            .addAction(R.drawable.ic_notification, "Hang up", hangupPending)
-            .build()
+        if (canHangUp) {
+            builder.addAction(R.drawable.ic_notification, "Hang up", hangupPending)
+        }
+        val notification = builder.build()
 
         promoteToForeground(notification, isVideo)
         // Audio focus/mode/routing are owned solely by CallAudioController
@@ -257,16 +296,19 @@ class OngoingCallService : Service() {
         val callId = activeCallId ?: ""
         val isGroup = activeIsGroup
         val peerGridId = activePeerGridId
-        val conversationId = activeConversationId
         Log.i(TAG, "Hang up tapped: callId=$callId isGroup=$isGroup")
+        if (isGroup || peerGridId.isBlank() || callId.isBlank()) {
+            // Never end a group call for everyone from here.
+            Log.w(TAG, "Hang up ignored: not a one-to-one call with a known peer")
+            return
+        }
 
         Thread {
             try {
                 val cookie = CookieManager.getInstance().getCookie(COOKIE_ORIGIN) ?: ""
                 val body = JSONObject().apply {
                     put("call_id", callId)
-                    if (isGroup) put("conversation_id", conversationId)
-                    else put("peer_grid_id", peerGridId)
+                    put("peer_grid_id", peerGridId)
                 }.toString()
 
                 val conn = (URL(END_CALL_URL).openConnection() as HttpURLConnection).apply {

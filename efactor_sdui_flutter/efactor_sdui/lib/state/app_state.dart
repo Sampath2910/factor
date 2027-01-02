@@ -14,6 +14,7 @@ import '../services/device_parameter_store.dart';
 import '../services/efactor_cloud_service.dart';
 import '../services/efactor_device_api_transport.dart';
 import '../services/efactor_http_transport.dart';
+import '../services/bitwise_packer.dart';
 import '../services/json_http.dart';
 import '../services/schema_patch.dart';
 import '../sdui/schema_runtime.dart';
@@ -5477,11 +5478,108 @@ class AppState extends ChangeNotifier {
   /// only the control's own field takes [value]; the others are sent with
   /// their current readings. Returns null after telling the user why when a
   /// value is not valid or another setting is not known yet.
+  // ── Bitwise packing (several child controls share one parent Data byte) ──
+  // See BitwisePacker. Only controls the schema marks bitwise take this path;
+  // every other control is built exactly as before.
+
+  /// Last packed parent value this app SENT (delivered), per node + parent.
+  final Map<String, int> _lastPackedBitwise = <String, int>{};
+
+  /// Packed value of a bitwise send in flight, committed when delivered.
+  final Map<String, ({String key, int packed})> _pendingBitwise =
+      <String, ({String key, int packed})>{};
+
+  @visibleForTesting
+  int? lastPackedBitwiseForTest(String nodeId, String parentFieldId) =>
+      _lastPackedBitwise['$nodeId|$parentFieldId'];
+
+  /// The control's bit identity (protocolMeta + its action's input.dataField),
+  /// or null when the control is not bitwise.
+  BitwiseChild? _bitwiseChildOf(Map<String, dynamic> control) {
+    final meta = control['protocolMeta'];
+    final actionId = control['action']?.toString().trim() ?? '';
+    Map? dataField;
+    if (actionId.isNotEmpty) {
+      final input = lookupActionMap(actionId)?['input'];
+      if (input is Map && input['dataField'] is Map) {
+        dataField = input['dataField'] as Map;
+      }
+    }
+    return BitwisePacker.childOf(meta is Map ? meta : null, dataField);
+  }
+
+  /// Packs [value] into the control's bits of its parent Data field. Starts
+  /// from the last packed value sent (else the schema value), then applies
+  /// every sibling child's current value (so live state for the children is
+  /// honoured), then the new value. Null when the control is not bitwise.
+  BitwisePack? _planBitwiseWrite({
+    required Map<String, dynamic> control,
+    required Map<String, dynamic> effectiveControl,
+    required dynamic value,
+    required String binding,
+  }) {
+    final child = _bitwiseChildOf(control);
+    if (child == null) return null;
+    final frame = effectiveControl['deviceFrame'];
+    final commands = frame is Map ? frame['commands'] : null;
+    if (commands is! List || commands.isEmpty) {
+      return const BitwisePack.failure('the command frame is empty.');
+    }
+    final key = '${resolveDeviceIdentity().nodeId ?? ''}|${child.parentFieldId}';
+    final pack = BitwisePacker.prepare(
+      commands: commands,
+      child: child,
+      appValue: value,
+      base: (schemaValue) {
+        var current = _lastPackedBitwise[key] ?? schemaValue;
+        for (final candidate in controls) {
+          if (candidate['id'] == control['id']) continue;
+          final sibling = _bitwiseChildOf(candidate);
+          if (sibling == null ||
+              sibling.parentFieldId != child.parentFieldId ||
+              sibling.fieldId == child.fieldId) {
+            continue;
+          }
+          final siblingBinding = candidate['binding']?.toString() ?? '';
+          if (siblingBinding.isEmpty) continue;
+          final bits =
+              BitwisePacker.bitsFromAppValue(resolveBinding(siblingBinding));
+          if (bits == null || bits < 0 || bits > sibling.maxValue) continue;
+          current = BitwisePacker.pack(current, sibling, bits);
+        }
+        return current;
+      },
+    );
+    if (pack.ok) {
+      _pendingBitwise[binding] = (key: key, packed: pack.packed!);
+    } else {
+      _pendingBitwise.remove(binding);
+    }
+    return pack;
+  }
+
+  /// A bitwise send was delivered: remember its packed parent value.
+  void _commitBitwiseSend(String binding) {
+    final pending = _pendingBitwise.remove(binding);
+    if (pending != null) _lastPackedBitwise[pending.key] = pending.packed;
+  }
+
   DeviceFrameBuildResult? _buildDeviceFrame({
     required Map<String, dynamic> control,
     required Map<String, dynamic> effectiveControl,
     required dynamic value,
+    BitwisePack? bitwise,
   }) {
+    // Bitwise child: the packed byte goes into the parent Data field only;
+    // every other field keeps its schema bytes (nested bits add no bytes).
+    if (bitwise != null && bitwise.ok) {
+      return DeviceFrameBuilder.build(
+        control: effectiveControl,
+        runtimeValue: value,
+        settingHex: <int, String>{bitwise.parentIndex!: bitwise.hex},
+        ownFieldIndex: bitwise.parentIndex,
+      );
+    }
     final frame = effectiveControl['deviceFrame'];
     final commands = frame is Map ? frame['commands'] : null;
     final ownIndex = _commandFieldIndexFor(control);
@@ -5686,10 +5784,25 @@ class AppState extends ChangeNotifier {
     final protocolMeta = Map<String, dynamic>.from(
       effectiveControl['protocolMeta'] as Map? ?? const <String, dynamic>{},
     );
-    final mappedProtocolValue = DeviceFrameBuilder.resolveProtocolValue(
-      effectiveControl,
-      value,
+    final bitwise = _planBitwiseWrite(
+      control: control,
+      effectiveControl: effectiveControl,
+      value: value,
+      binding: binding,
     );
+    if (bitwise != null && !bitwise.ok) {
+      _showCommandError(
+        '[Device Command] Not sent: bitwise value rejected.\n'
+        'Control: $controlId\n${bitwise.error}',
+      );
+      return null;
+    }
+    final mappedProtocolValue = bitwise != null
+        ? bitwise.hex
+        : DeviceFrameBuilder.resolveProtocolValue(
+            effectiveControl,
+            value,
+          );
     logDebug(
       '[DEVICE MAP] control=$controlId binding=$binding '
       'appValue=$value protocolValue=${mappedProtocolValue ?? "<unmapped>"}',
@@ -5699,6 +5812,7 @@ class AppState extends ChangeNotifier {
       control: control,
       effectiveControl: effectiveControl,
       value: value,
+      bitwise: bitwise,
     );
     if (frameBuild == null) return null;
     if (!frameBuild.ok) {
@@ -5980,6 +6094,11 @@ class AppState extends ChangeNotifier {
 
     try {
       final result = await _sendDeviceCommand(request);
+      if (result.accepted) {
+        _commitBitwiseSend(binding);
+      } else {
+        _pendingBitwise.remove(binding);
+      }
       if (!result.accepted) {
         if (!isAccordionToggle) {
           _showCommandError(result.message ?? '[Device Command] Unknown error.');

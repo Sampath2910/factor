@@ -12,6 +12,11 @@ import '../services/json_http.dart';
 import '../services/schema_patch.dart';
 
 class HomeSduiState extends ChangeNotifier {
+  /// A phone number (digits with optional +, spaces, dashes, brackets), so it
+  /// is never shown as the user's name.
+  static bool looksLikePhone(String value) =>
+      RegExp(r'^\+?[0-9][0-9 ()\-]{5,}$').hasMatch(value.trim());
+
   HomeSduiState({
     required this.schema,
     required String? accessToken,
@@ -41,12 +46,6 @@ class HomeSduiState extends ChangeNotifier {
     }
     if (trimmedUsername.isNotEmpty) {
       writeState('session.user.username', trimmedUsername, notify: false);
-    }
-    final displayName = trimmedUsername.isNotEmpty
-        ? trimmedUsername
-        : trimmedEmail;
-    if (displayName.isNotEmpty) {
-      writeState('session.user.displayName', displayName, notify: false);
     }
     if (roles != null) {
       writeState('session.roles', roles, notify: false);
@@ -78,6 +77,21 @@ class HomeSduiState extends ChangeNotifier {
         );
       } else {
         copyIfEmpty('session.user.avatarUrl', profileAvatar);
+      }
+    }
+
+    // Display name: the server's own value (schema state / profile data)
+    // wins. The login identity is only a last resort, and never a phone
+    // number: the schema says neverPromotePhoneToTitle, and its own fallback
+    // name is used instead.
+    final serverName =
+        readState('session.user.displayName')?.toString().trim() ?? '';
+    if (serverName.isEmpty) {
+      final loginName = (trimmedUsername.isNotEmpty && !looksLikePhone(trimmedUsername))
+          ? trimmedUsername
+          : trimmedEmail;
+      if (loginName.isNotEmpty) {
+        writeState('session.user.displayName', loginName, notify: false);
       }
     }
 

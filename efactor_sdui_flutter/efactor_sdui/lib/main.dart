@@ -19,12 +19,16 @@ import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import 'services/call_permission_helper.dart';
+import 'services/circle_connect_contacts_service.dart';
+import 'services/crash_reporting.dart';
 import 'services/efactor_cloud_service.dart';
 import 'services/field_tracker_integration.dart';
+import 'services/fresh_install_guard.dart';
 import 'services/grid_chat_message_notification.dart';
 import 'services/incoming_call_service.dart';
 import 'services/location_startup_gate.dart';
 import 'services/push_notification_bootstrap.dart';
+import 'services/json_http.dart' show redactSecrets;
 import 'services/schema_prefetch.dart';
 import 'services/shared_link_service.dart';
 import 'services/session_sign_out.dart';
@@ -32,6 +36,14 @@ import 'services/user_location_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Crash reporting first, so start-up crashes are recorded too (release
+  // builds only; see CrashReporting).
+  await CrashReporting.init();
+  // Saved contact names for the incoming-call screen (Circle Connect No. 5).
+  unawaited(CircleConnectContactsService.instance.loadCache());
+  // Before anything reads the saved sign-in: a reinstalled iPhone app must not
+  // open as the previous install's user (the Keychain survives an uninstall).
+  await FreshInstallGuard.run();
   // Use Android's system Photo Picker (ACTION_PICK_IMAGES) for image_picker
   // instead of the ACTION_GET_CONTENT fallback, which opened the DocumentsUI
   // file manager on some devices (e.g. iQOO/Vivo, Android 14). Applies to the
@@ -54,8 +66,10 @@ Future<void> main() async {
   if (kDebugMode) {
     debugPrint = (String? message, {int? wrapWidth}) {
       if (message != null) {
+        // Debug logs get shared while testing: hide sign-in codes, tokens
+        // and keys (e.g. page URLs from onPageStarted / onPageFinished).
         // ignore: avoid_print
-        print(message);
+        print(redactSecrets(message));
       }
     };
     // ignore: avoid_print

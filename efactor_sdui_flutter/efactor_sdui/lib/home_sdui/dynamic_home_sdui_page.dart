@@ -18,6 +18,24 @@ import 'home_schema_repository.dart';
 import 'home_sdui_renderer.dart';
 import 'home_sdui_state.dart';
 import '../core/theme_controller.dart';
+import '../services/call_pip.dart';
+import '../services/ongoing_call_service.dart';
+
+/// Rebuilding Home replaces what is mounted under it, including a Circle
+/// Connect page that is holding a live call; closing that page ends the call
+/// (seen on iPhone 30 Dec 2026: the 60 s Home refresh dropped an answered
+/// call). So while a call is connected, a Home update (60 s refresh, resume,
+/// server invalidation, manual refresh) is held back and only the newest one
+/// is applied shortly after the call ends. The first load is never held.
+class DynamicHomeSduiPageCallGuard {
+  const DynamicHomeSduiPageCallGuard._();
+
+  static bool shouldDefer({
+    required bool hasCurrentState,
+    required bool callActive,
+  }) =>
+      hasCurrentState && callActive;
+}
 
 class DynamicHomeSduiPage extends StatefulWidget {
   const DynamicHomeSduiPage({
@@ -126,6 +144,9 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    OngoingCallService.instance.callActive.addListener(_onCallActiveChanged);
+    // Small call window (call / huddle): only the WebView may show in it.
+    CallPip.inPip.addListener(_onPipChanged);
     // The Home palette is chosen by the app-wide Appearance switch (resolving
     // `system` against the OS). Rebuild when that choice changes.
     ThemeController.instance.addListener(_onAppearanceChanged);
@@ -341,10 +362,54 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
     }
   }
 
+  /// A Home schema update that arrived during a call, applied when it ends.
+  Map<String, dynamic>? _deferredSchema;
+  String? _deferredFingerprint;
+  Timer? _deferredApplyTimer;
+
+  void _onPipChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onCallActiveChanged() {
+    if (OngoingCallService.instance.callActive.value) return;
+    if (_deferredSchema == null) return;
+    _deferredApplyTimer?.cancel();
+    // Let the call's end screen settle before Home is rebuilt.
+    _deferredApplyTimer = Timer(const Duration(seconds: 2), () {
+      final schema = _deferredSchema;
+      final fingerprint = _deferredFingerprint;
+      _deferredSchema = null;
+      _deferredFingerprint = null;
+      if (!mounted || schema == null || fingerprint == null) return;
+      if (OngoingCallService.instance.callActive.value) {
+        // A new call started meanwhile: keep waiting.
+        _deferredSchema = schema;
+        _deferredFingerprint = fingerprint;
+        return;
+      }
+      logDebug('[HOME_SDUI][CALL_GUARD] call ended: applying the held Home update');
+      unawaited(_applyHomeSchema(schema, fingerprint: fingerprint));
+    });
+  }
+
   Future<void> _applyHomeSchema(
     Map<String, dynamic> schema, {
     required String fingerprint,
   }) async {
+    if (DynamicHomeSduiPageCallGuard.shouldDefer(
+      hasCurrentState: _state != null,
+      callActive: OngoingCallService.instance.callActive.value,
+    )) {
+      _deferredSchema = schema;
+      _deferredFingerprint = fingerprint;
+      logDebug('[HOME_SDUI][CALL_GUARD] call in progress: Home update held '
+          '(hash=$fingerprint)');
+      return;
+    }
+    _deferredApplyTimer?.cancel();
+    _deferredSchema = null;
+    _deferredFingerprint = null;
     _activeSchemaFingerprint = fingerprint;
 
     final next = HomeSduiState(
@@ -450,7 +515,7 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
 
       if (hasChanged || forceFull || _state == null) {
         logDebug(
-          '[HOME_SDUI][DIRECT_UPDATE] Updating Home UI! '
+          '[HOME_SDUI][DIRECT_UPDATE] Home schema changed, updating (held during a call) '
           'reason=${hasChanged ? "schema-hash-changed" : (forceFull ? "manual-forced-refresh" : "initial")}',
         );
         await _applyHomeSchema(incoming, fingerprint: fingerprint);
@@ -938,6 +1003,9 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
   @override
   void dispose() {
     _loadGeneration++;
+    OngoingCallService.instance.callActive.removeListener(_onCallActiveChanged);
+    CallPip.inPip.removeListener(_onPipChanged);
+    _deferredApplyTimer?.cancel();
     _autoRefreshTimer?.cancel();
     _schemaEventDebounceTimer?.cancel();
     _schemaInvalidationSubscription?.cancel();
@@ -1091,7 +1159,8 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
             renderer.tokenColor('colors.text') ??
             const Color(0xFF0F172A);
 
-        final PreferredSizeWidget? appBar = hasHistory
+        final inPip = CallPip.inPip.value;
+        final PreferredSizeWidget? appBar = hasHistory && !inPip
             ? AppBar(
                 backgroundColor: background,
                 foregroundColor: onPageBackground,
@@ -1128,10 +1197,6 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
         // on Home/IoT/Explore/Profile too.
         final chromeHiddenForGrid =
             _professionalSpaceFullscreen && state.shouldEmbedLiveGrid();
-        debugPrint('[BOTBAR_DIAG] build: psFullscreen='
-            '$_professionalSpaceFullscreen gridActive=${state.shouldEmbedLiveGrid()} '
-            'bottomId=$bottomId activeRoute=${state.activeRouteId} '
-            'barShown=${!(chromeHiddenForGrid || bottomId == null)}');
         Widget homeShell = PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) async {
@@ -1184,11 +1249,11 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
               ),
             ),
             bottomNavigationBar:
-                chromeHiddenForGrid || bottomId == null
+                chromeHiddenForGrid || bottomId == null || inPip
                     ? null
                     : renderer.buildComponent(context, bottomId),
             floatingActionButton:
-                chromeHiddenForGrid || fabId == null
+                chromeHiddenForGrid || fabId == null || inPip
                     ? null
                     : renderer.buildComponent(context, fabId),
           ),
@@ -1353,8 +1418,6 @@ class DynamicHomeSduiPageState extends State<DynamicHomeSduiPage>
   }
 
   void _onGridFullscreenChanged(bool fullscreen) {
-    debugPrint('[BOTBAR_DIAG] onGridFullscreenChanged($fullscreen) '
-        'current=$_professionalSpaceFullscreen');
     if (!mounted || _professionalSpaceFullscreen == fullscreen) return;
     setState(() => _professionalSpaceFullscreen = fullscreen);
   }

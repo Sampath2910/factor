@@ -10,6 +10,7 @@ import 'auth_secure_storage.dart';
 import '../services/app_cache_manager.dart';
 import '../services/json_http.dart';
 import '../services/location_startup_gate.dart';
+import '../services/session_sign_out.dart';
 import '../services/user_location_service.dart';
 
 class AuthState extends ChangeNotifier {
@@ -546,7 +547,13 @@ class AuthState extends ChangeNotifier {
         return;
 
       case 'clearAuthSession':
-        await clearSession();
+        // Same sign-out as Logout (push unregistered, GPS stopped, caches
+        // and session cleared).
+        await signOutSession(
+          userId: int.tryParse(read('auth.userId')?.toString() ?? ''),
+          accessToken: accessToken,
+          clearSession: () => clearSession(),
+        );
         return;
 
       case 'http':

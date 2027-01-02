@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:efactor_sdui/services/incoming_call_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -438,6 +440,53 @@ void main() {
       expect(service.pendingRing, isNotNull);
       service.dismissCall();
       expect(service.pendingRing, isNull);
+    });
+  });
+
+  group('one phone, one installation_id (Circle Connect VoIP)', () {
+    final uuid = RegExp(
+        r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    });
+
+    test('FCM and VoIP registrations send the same stable id', () async {
+      final service = IncomingCallService.instance;
+      final bodies = <http.Request>[];
+      final client = MockClient((request) async {
+        bodies.add(request);
+        return http.Response('{"status":"success","voip_token_saved":true}', 200);
+      });
+
+      await service.registerDeviceTokenWithBackend(
+        backendUrl: 'https://efactor.tech/index.php/api/register_device_token',
+        userId: '1234',
+        deviceToken: 'fcm_abc',
+        platform: 'ios',
+        tokenType: 'fcm',
+        accessToken: 'tok',
+        client: client,
+      );
+      await service.registerVoipToken(
+        token: 'ab' * 32,
+        environment: 'sandbox',
+        bundleId: 'com.efactor.sdui',
+        appVersion: '1.0.0+5',
+        client: client,
+      );
+
+      final fcmBody = jsonDecode(bodies.first.body) as Map<String, dynamic>;
+      final fcmId = fcmBody['installation_id'] as String;
+      expect(uuid.hasMatch(fcmId), isTrue);
+
+      final voip = jsonDecode(bodies.last.body) as Map<String, dynamic>;
+      expect(voip['installation_id'], fcmId);
+      expect(voip['token_kind'], 'voip');
+      expect(voip['platform'], 'ios');
+      expect(voip['environment'], 'sandbox');
+      expect(voip['app_version'], '1.0.0+5');
     });
   });
 }

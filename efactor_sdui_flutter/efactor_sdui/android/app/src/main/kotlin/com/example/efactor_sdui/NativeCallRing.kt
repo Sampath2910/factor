@@ -143,12 +143,30 @@ object NativeCallRing {
         }
     }
 
+    /**
+     * The name saved for [gridId] by Circle Connect's setNames (Flutter
+     * SharedPreferences: cc_contact_names_active -> cc_contact_names.<account>).
+     */
+    private fun savedContactName(context: Context, gridId: String): String? {
+        if (gridId.isBlank()) return null
+        return try {
+            val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val account = prefs.getString("flutter.cc_contact_names_active", null) ?: return null
+            val raw = prefs.getString("flutter.cc_contact_names.$account", null) ?: return null
+            org.json.JSONObject(raw).optString(gridId.trim()).trim().ifEmpty { null }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun showRing(context: Context, data: Map<String, String>, callId: String) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureCallsChannel(context, nm)
         val channelId = channelFor(data, nm)
 
-        val callerName = str(data, "title", "caller_name", "callerName", "name").ifEmpty { "Efactor Member" }
+        // A name the user saved in the phone's contacts wins (Circle Connect No. 5).
+        val callerName = savedContactName(context, str(data, "caller_grid_id", "callerGridId"))
+            ?: str(data, "title", "caller_name", "callerName", "name").ifEmpty { "Efactor Member" }
         val isVideo = str(data, "call_type", "callType").equals("video", ignoreCase = true)
         val subtitle = str(data, "body").ifEmpty { if (isVideo) "Incoming video call" else "Incoming voice call" }
         val payload = JSONObject(data as Map<*, *>).toString()
@@ -305,6 +323,9 @@ object NativeCallRing {
             false
         }
     }
+
+    /** For [NativeHuddleRing]: a call is in progress, so a huddle doesn't ring. */
+    fun isOngoingCallActiveFor(context: Context): Boolean = isOngoingCallActive(context)
 
     private fun isOngoingCallActive(context: Context): Boolean {
         if (OngoingCallService.isCallActive) return true

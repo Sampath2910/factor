@@ -7,8 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'call_lifecycle_tracker.dart';
 import 'incoming_call_service.dart';
+import '../grid_sdui/grid_in_app_webview_page.dart';
+import 'huddle_notification.dart';
 import 'json_http.dart';
 import 'locked_call_mode.dart';
+import 'push_notification_bootstrap.dart' show routeProfessionalSpaceNotificationTap;
 
 /// Dart side of the native Android incoming-call ring (NativeCallRing.kt).
 ///
@@ -113,8 +116,39 @@ class NativeCallRing {
     return true;
   }
 
-  /// A native full-screen (`ring`) or Answer (`answer`) launch.
+  /// Push data in a native launch / action message (empty when unreadable).
+  @visibleForTesting
+  static Map<String, dynamic> dataFrom(dynamic message) {
+    if (message is! Map) return const <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(message['payload']?.toString() ?? '');
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : const {};
+    } catch (_) {
+      return const <String, dynamic>{};
+    }
+  }
+
+  /// Native huddle ring Join / tap: opens the huddle (target_url). Cold start:
+  /// as the first screen; running: like a Professional Space tap.
+  static Future<void> _openHuddle(dynamic launch, {required bool warm}) async {
+    final data = dataFrom(launch);
+    final url = HuddlePush.targetUrlOf(data);
+    logDebug('[NATIVE_RING] huddle join warm=$warm hasUrl=${url.isNotEmpty}');
+    if (url.isEmpty) return;
+    if (warm) {
+      await routeProfessionalSpaceNotificationTap(data);
+    } else {
+      GridInAppWebViewPage.setPendingTargetUrl(url);
+    }
+  }
+
+  /// A native full-screen (`ring`), Answer (`answer`) or huddle Join
+  /// (`huddle_join`) launch.
   static Future<void> handleLaunch(dynamic launch, {required bool warm}) async {
+    if (launch is Map && launch['action']?.toString() == 'huddle_join') {
+      await _openHuddle(launch, warm: warm);
+      return;
+    }
     final call = callFrom(launch);
     if (call == null) return;
     final action = (launch as Map)['action']?.toString() ?? '';

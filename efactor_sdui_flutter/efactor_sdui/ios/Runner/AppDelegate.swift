@@ -6,11 +6,16 @@ import QuickLook
 import UIKit
 import UserNotifications
 import WebKit
+import webview_flutter_wkwebview
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let wifiNativeBridge = WifiNativeBridge()
   private let subjectCutoutBridge = SubjectCutoutBridge()
+  // Circle Connect App lock / Locked chats (window.CircleConnectLock).
+  private let circleConnectLockBridge = CircleConnectLockBridge()
+  // Circle Connect: names from the phone's contacts (No. 5).
+  private let contactsBridge = ContactsBridge()
   private var isBridgeRegistered = false
   private var incomingRingPlayer: AVAudioPlayer?
   private var incomingRingTimer: Timer?
@@ -30,6 +35,10 @@ import WebKit
   // callbacks, so we capture taps natively and forward them to Dart over the
   // existing tech.efactor/circle_connect channel.
   private var pendingNotificationTapData: [String: Any]?
+  /// Plugin registry (to reach the WebView for document-start scripts).
+  var flutterPluginRegistry: FlutterPluginRegistry?
+  /// WebViews that already have the Circle Connect document-start script.
+  let documentStartWebViews = NSHashTable<WKWebView>.weakObjects()
   private var isDartNotificationReady = false
   private var lastHandledTapKey: String?
   private var lastHandledTapAt: Date?
@@ -41,6 +50,8 @@ import WebKit
   private var latestVoipEnvironment = "sandbox"
   private var latestVoipBundleId = "com.efactor.sdui"
   private var pendingCallAnswer: [String: Any]?
+  /// Huddle Accept buffered during a cold start (drained via getPendingHuddleAnswer).
+  private var pendingHuddleAnswer: [String: Any]?
 
   override func application(
     _ application: UIApplication,
@@ -59,23 +70,34 @@ import WebKit
     }
 
     let result = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    setUpHuddlePip()
     if !isBridgeRegistered, let controller = (window?.rootViewController as? FlutterViewController) ?? (topViewController() as? FlutterViewController) {
       GeneratedPluginRegistrant.register(with: self)
+      flutterPluginRegistry = self
+      HuddlePipController.shared.pluginRegistry = self
       wifiNativeBridge.register(with: controller.binaryMessenger)
       subjectCutoutBridge.register(with: controller.binaryMessenger)
+      circleConnectLockBridge.register(with: controller.binaryMessenger)
+      contactsBridge.register(with: controller.binaryMessenger)
       registerCircleConnectBridge(with: controller.binaryMessenger)
       isBridgeRegistered = true
     }
     voipCallManager.start(appDelegate: self)
+    // Message buttons that could not be sent earlier (no connection).
+    flushPendingChatActions()
     return result
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    flutterPluginRegistry = engineBridge.pluginRegistry
+    HuddlePipController.shared.pluginRegistry = engineBridge.pluginRegistry
     if !isBridgeRegistered {
       let messenger = engineBridge.applicationRegistrar.messenger()
       wifiNativeBridge.register(with: messenger)
       subjectCutoutBridge.register(with: messenger)
+      circleConnectLockBridge.register(with: messenger)
+      contactsBridge.register(with: messenger)
       registerCircleConnectBridge(with: messenger)
       isBridgeRegistered = true
     }
@@ -85,6 +107,8 @@ import WebKit
     guard !isBridgeRegistered else { return }
     wifiNativeBridge.register(with: messenger)
     subjectCutoutBridge.register(with: messenger)
+    circleConnectLockBridge.register(with: messenger)
+    contactsBridge.register(with: messenger)
     registerCircleConnectBridge(with: messenger)
     isBridgeRegistered = true
   }
@@ -298,6 +322,19 @@ import WebKit
         // call UI. Does not post to the server — the web side already ended it.
         self.voipCallManager.endCallFromWeb(callId: args?["callId"] as? String)
         result(true)
+      case "getAppVersion":
+        result(Self.appVersionString())
+      case "addDocumentStartScript":
+        // Circle Connect: a script that runs before the page's own scripts
+        // (CircleConnectPush). The script itself checks it is on efactor.tech.
+        let webViewId = (args?["webViewId"] as? NSNumber)?.int64Value
+        let script = args?["script"] as? String ?? ""
+        result(self.addDocumentStartScript(webViewId: webViewId, script: script))
+      case "setHuddlePip":
+        // GRID huddle joined / left: iPhone small window (see HuddlePipController).
+        let active = args?["active"] as? Bool ?? false
+        let webViewId = (args?["webViewId"] as? NSNumber)?.int64Value
+        result(HuddlePipController.shared.setHuddlePip(active: active, webViewId: webViewId))
       case "isOngoingCallActive":
         result(self.isOngoingCallAudioActive)
       case "getVoipToken":
@@ -307,6 +344,7 @@ import WebKit
             "token": token,
             "environment": self.latestVoipEnvironment,
             "bundleId": self.latestVoipBundleId,
+            "appVersion": Self.appVersionString(),
           ])
         } else {
           result(nil)
@@ -318,6 +356,22 @@ import WebKit
         let pending = self.pendingCallAnswer
         self.pendingCallAnswer = nil
         result(pending)
+      case "getPendingHuddleAnswer":
+        // Huddle Accept that launched / woke the app before Dart was ready.
+        self.isDartNotificationReady = true
+        let pending = self.pendingHuddleAnswer
+        self.pendingHuddleAnswer = nil
+        result(pending)
+      case "endHuddleCall":
+        // The huddle page sent huddleLeft / huddleEnded: end the CallKit call.
+        self.voipCallManager.endHuddleFromWeb(
+          channelId: args?["channelId"] as? String,
+          huddleId: args?["huddleId"] as? String)
+        result(true)
+      case "setVoipSignedIn":
+        // Signed-out safety net: a signed-out iPhone never rings for VoIP.
+        VoipCallManager.setSignedIn((args?["signedIn"] as? Bool) ?? true)
+        result(true)
       case "openNotificationChannelSettings", "openAppNotificationSettings", "openNotificationSettings":
         if let url = URL(string: UIApplication.openSettingsURLString), UIApplication.shared.canOpenURL(url) {
           UIApplication.shared.open(url, options: [:], completionHandler: nil)
@@ -676,6 +730,13 @@ import WebKit
   ) {
     super.application(application, didReceiveRemoteNotification: userInfo, fetchCompletionHandler: { _ in })
 
+    // GRID huddle stop (HUDDLE_ENDED / HUDDLE_JOINED) sent as a normal
+    // background push instead of VoIP: end the ringing CallKit huddle call.
+    if voipCallManager.endHuddleFromPush(userInfo) {
+      completionHandler(.newData)
+      return
+    }
+
     let dataDict = (userInfo["data"] as? [String: Any]) ?? (userInfo as? [String: Any]) ?? [:]
     let convId = (dataDict["conversation_id"] as? String)
       ?? (dataDict["conversationId"] as? String)
@@ -776,6 +837,10 @@ import WebKit
       completed = true
       completionHandler()
     }
+    // Message / call buttons: sent from Swift, the app stays closed.
+    if handleNativeNotificationAction(response, completion: completeOnce) {
+      return
+    }
     let userInfo = response.notification.request.content.userInfo
     let isLocal = isLocalNotification(userInfo)
     if !isLocal {
@@ -796,6 +861,7 @@ import WebKit
 
   /// Cold-start tap forwarded from SceneDelegate (UIScene path).
   func handleLaunchNotificationResponse(_ response: UNNotificationResponse) {
+    if handleNativeNotificationAction(response, completion: {}) { return }
     let userInfo = response.notification.request.content.userInfo
     guard !isLocalNotification(userInfo) else { return }
     captureRemoteTap(
@@ -867,6 +933,18 @@ import WebKit
     return String(describing: value)
   }
 
+  /// iPhone huddle small window -> Dart `pipChanged {inPip, dismissed}`,
+  /// the same event Android sends (CallPip on the Dart side).
+  private func setUpHuddlePip() {
+    HuddlePipController.shared.notify = { [weak self] inPip, dismissed in
+      DispatchQueue.main.async {
+        guard let messenger = self?.currentBinaryMessenger() else { return }
+        FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+          .invokeMethod("pipChanged", arguments: ["inPip": inPip, "dismissed": dismissed])
+      }
+    }
+  }
+
   private func currentBinaryMessenger() -> FlutterBinaryMessenger? {
     let controller = (topViewController() as? FlutterViewController)
       ?? (window?.rootViewController as? FlutterViewController)
@@ -878,15 +956,60 @@ import WebKit
 
   /// PushKit handed us a fresh VoIP token. Push it to Dart to register with
   /// token_kind:"voip"; if Dart isn't up yet it drains it via getVoipToken.
+  /// App version for the GRID device-token register (`app_version`), e.g.
+  /// "1.0.0+5" (CFBundleShortVersionString + CFBundleVersion).
+  /// Adds [script] at document start to the WebView with [webViewId], once
+  /// per WebView (main frame only).
+  func addDocumentStartScript(webViewId: Int64?, script: String) -> Bool {
+    guard let id = webViewId, !script.isEmpty,
+          let registry = flutterPluginRegistry,
+          let registrar = registry.registrar(forPlugin: "EfactorDocumentStart"),
+          let webView = FWFWebViewFlutterWKWebViewExternalAPI.webView(
+            forIdentifier: id, withPluginRegistrar: registrar) else {
+      return false
+    }
+    if documentStartWebViews.contains(webView) { return true }
+    webView.configuration.userContentController.addUserScript(
+      WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    documentStartWebViews.add(webView)
+    return true
+  }
+
+  static func appVersionString() -> String {
+    let info = Bundle.main.infoDictionary
+    let short = info?["CFBundleShortVersionString"] as? String ?? ""
+    let build = info?["CFBundleVersion"] as? String ?? ""
+    if short.isEmpty { return build }
+    return build.isEmpty ? short : "\(short)+\(build)"
+  }
+
   func voipTokenDidUpdate(token: String, environment: String, bundleId: String) {
     latestVoipToken = token
     latestVoipEnvironment = environment
     latestVoipBundleId = bundleId
-    let payload: [String: Any] = ["token": token, "environment": environment, "bundleId": bundleId]
+    let payload: [String: Any] = [
+      "token": token,
+      "environment": environment,
+      "bundleId": bundleId,
+      "appVersion": Self.appVersionString(),
+    ]
     DispatchQueue.main.async {
       if let messenger = self.currentBinaryMessenger() {
         let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
         channel.invokeMethod("onVoipTokenUpdated", arguments: payload)
+      }
+    }
+  }
+
+  /// The user accepted a GRID huddle ring. Hand the push data to Dart to open
+  /// target_url. Buffered if Dart isn't ready (cold-start accept).
+  func voipHuddleAnswered(_ payload: [String: Any]) {
+    DispatchQueue.main.async {
+      if self.isDartNotificationReady, let messenger = self.currentBinaryMessenger() {
+        let channel = FlutterMethodChannel(name: "tech.efactor/circle_connect", binaryMessenger: messenger)
+        channel.invokeMethod("openHuddleOnAnswer", arguments: payload)
+      } else {
+        self.pendingHuddleAnswer = payload
       }
     }
   }
@@ -983,5 +1106,234 @@ extension AppDelegate {
     var allowed = CharacterSet.alphanumerics
     allowed.insert(charactersIn: "-._~")
     return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+  }
+}
+
+// MARK: - Notification buttons sent from Swift (Circle Connect No. 1 and No. 2)
+
+/// Reply / Mark as read / Mute on a message notification, and Decline on a
+/// call notification, are sent from here so they work while the app stays
+/// closed (Dart may not be running). The completion handler is called only
+/// after the request has finished. Each tap is sent once.
+extension AppDelegate {
+  private static let chatActions: [String: String] = [
+    "reply": "reply", "mark_as_read": "read", "mute": "mute",
+  ]
+  private static var handledNativeActions: [String: Date] = [:]
+  private static let pendingChatActionsKey = "efactor.pending_chat_actions"
+  private static let pendingMaxAge: TimeInterval = 24 * 60 * 60
+
+  /// True when the tap was a button handled here (do not pass it to Dart or
+  /// the plugins, or it would be sent twice). Taps on the notification body,
+  /// the app's own (local) notifications and anything else return false.
+  func handleNativeNotificationAction(
+    _ response: UNNotificationResponse, completion: @escaping () -> Void
+  ) -> Bool {
+    let content = response.notification.request.content
+    guard !isLocalNotification(content.userInfo) else { return false }
+    let actionId = response.actionIdentifier
+    let data = flattenUserInfo(content.userInfo)
+    let chatAction = Self.chatActions[actionId]
+    let actionToken = Self.text(data["action_token"])
+    let isDecline = actionId == "decline" && !actionToken.isEmpty
+    guard chatAction != nil || isDecline else { return false }
+
+    let now = Date()
+    Self.handledNativeActions = Self.handledNativeActions.filter { now.timeIntervalSince($0.value) < 120 }
+    let onceKey = response.notification.request.identifier + "|" + actionId
+    if Self.handledNativeActions[onceKey] != nil {
+      completion()
+      return true
+    }
+    Self.handledNativeActions[onceKey] = now
+
+    if let action = chatAction {
+      sendChatAction(action, response: response, data: data, completion: completion)
+    } else {
+      sendCallDecline(actionToken: actionToken, data: data, response: response, completion: completion)
+    }
+    return true
+  }
+
+  // MARK: Message buttons
+
+  private func sendChatAction(
+    _ action: String, response: UNNotificationResponse, data: [String: Any],
+    completion: @escaping () -> Void
+  ) {
+    flushPendingChatActions()
+    let content = response.notification.request.content
+    let conversationId = Self.text(data["conversation_id"] ?? data["conversationId"])
+    let messageId = Self.text(data["message_id"] ?? data["messageId"])
+    let replyText = (response as? UNTextInputNotificationResponse)?.userText
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let targetUrl = (data["url"] as? String) ?? (data["target_url"] as? String)
+
+    guard !conversationId.isEmpty, action != "reply" || !replyText.isEmpty else {
+      completion()
+      return
+    }
+    var body: [String: String] = ["action": action, "conversation_id": conversationId]
+    if action != "mute", !messageId.isEmpty { body["message_id"] = messageId }
+    if action == "reply" {
+      body["text"] = replyText
+      body["client_id"] = UUID().uuidString.lowercased()
+    }
+    let url = "\(AppDelegate.gridChatApiBase(hint: targetUrl))/notification/action"
+
+    postInBackground(url: url, body: body, useDeviceKey: true) { [weak self] status in
+      let ok = (200...299).contains(status)
+      if ok {
+        Self.removeDeliveredNotifications(conversationId: conversationId, thread: content.threadIdentifier) {
+          completion()
+        }
+        return
+      }
+      // No connection / server error: keep it (same client_id) and send it later.
+      let retry = status == 0 || status >= 500
+      if retry { Self.savePendingChatAction(url: url, body: body) }
+      if action == "reply" {
+        self?.showReplyNotSent(original: content, willRetry: retry)
+      }
+      completion()
+    }
+  }
+
+  private func showReplyNotSent(original: UNNotificationContent, willRetry: Bool) {
+    let note = UNMutableNotificationContent()
+    note.title = "Reply not sent"
+    note.body = willRetry
+      ? "It will be sent when you open the app."
+      : "Open the app to send it again."
+    note.threadIdentifier = original.threadIdentifier
+    note.userInfo = original.userInfo // a tap opens that chat, like the message
+    note.sound = .default
+    let request = UNNotificationRequest(
+      identifier: "reply-not-sent-\(UUID().uuidString)", content: note, trigger: nil)
+    UNUserNotificationCenter.current().add(request)
+  }
+
+  // MARK: Call Decline
+
+  private func sendCallDecline(
+    actionToken: String, data: [String: Any], response: UNNotificationResponse,
+    completion: @escaping () -> Void
+  ) {
+    // Same address as Dart's IncomingCallService.nativeActionUri.
+    var origin = "https://efactor.tech"
+    if let room = data["room_url"] as? String, let url = URL(string: room),
+       AppDelegate.isTrustedEfactorUrl(url), let host = url.host {
+      origin = "https://\(host.lowercased())"
+    }
+    let callId = Self.text(data["call_id"] ?? data["callId"])
+    let requestId = response.notification.request.identifier
+    postInBackground(
+      url: "\(origin)/grid-chat/api/call/native_action",
+      body: ["action": "decline", "action_token": actionToken],
+      useDeviceKey: false
+    ) { _ in
+      let center = UNUserNotificationCenter.current()
+      center.getDeliveredNotifications { items in
+        let ids = items.filter {
+          $0.request.identifier == requestId
+            || (!callId.isEmpty && Self.text(($0.request.content.userInfo["call_id"])) == callId)
+        }.map { $0.request.identifier }
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        completion()
+      }
+    }
+  }
+
+  // MARK: Sending, retry, cleanup
+
+  /// One JSON POST while the app may be in the background. `done` gets the
+  /// HTTP status (0 = no response) on the main thread.
+  private func postInBackground(
+    url: String, body: [String: String], useDeviceKey: Bool,
+    done: @escaping (_ status: Int) -> Void
+  ) {
+    guard let endpoint = URL(string: url) else {
+      done(0)
+      return
+    }
+    var request = URLRequest(url: endpoint)
+    request.httpMethod = "POST"
+    request.timeoutInterval = 15
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    if useDeviceKey {
+      // Keychain, readable while the iPhone is locked (after first unlock).
+      let key = AppDelegate.readSecureStorageValue(account: AppDelegate.circleConnectDeviceKeyAccount)?
+        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      if key.isEmpty {
+        NSLog("[PushAction] no device key stored")
+        done(401)
+        return
+      }
+      request.setValue(key, forHTTPHeaderField: "X-Device-Key")
+    }
+    request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+    var task = UIBackgroundTaskIdentifier.invalid
+    task = UIApplication.shared.beginBackgroundTask {
+      UIApplication.shared.endBackgroundTask(task)
+      task = .invalid
+    }
+    let action = body["action"] ?? ""
+    URLSession.shared.dataTask(with: request) { _, result, error in
+      let status = (result as? HTTPURLResponse)?.statusCode ?? 0
+      // Never log the key or the message text.
+      NSLog("[PushAction] \(action) status=\(status)\(error == nil ? "" : " (no response)")")
+      DispatchQueue.main.async {
+        done(status)
+        if task != .invalid {
+          UIApplication.shared.endBackgroundTask(task)
+          task = .invalid
+        }
+      }
+    }.resume()
+  }
+
+  private static func savePendingChatAction(url: String, body: [String: String]) {
+    var list = UserDefaults.standard.array(forKey: pendingChatActionsKey) as? [[String: Any]] ?? []
+    list.append(["url": url, "body": body, "at": Date().timeIntervalSince1970])
+    UserDefaults.standard.set(Array(list.suffix(20)), forKey: pendingChatActionsKey)
+  }
+
+  /// Sends message buttons that failed for lack of connection (same
+  /// client_id, so the server never saves a reply twice). Called at launch
+  /// and before each new button.
+  func flushPendingChatActions() {
+    let list = UserDefaults.standard.array(forKey: Self.pendingChatActionsKey) as? [[String: Any]] ?? []
+    guard !list.isEmpty else { return }
+    UserDefaults.standard.removeObject(forKey: Self.pendingChatActionsKey)
+    let now = Date().timeIntervalSince1970
+    for item in list {
+      guard let url = item["url"] as? String, let body = item["body"] as? [String: String],
+            let at = item["at"] as? TimeInterval, now - at < Self.pendingMaxAge else { continue }
+      postInBackground(url: url, body: body, useDeviceKey: true) { status in
+        if status == 0 || status >= 500 { Self.savePendingChatAction(url: url, body: body) }
+      }
+    }
+  }
+
+  private static func removeDeliveredNotifications(
+    conversationId: String, thread: String, then done: @escaping () -> Void
+  ) {
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { items in
+      let ids = items.filter { item in
+        let info = item.request.content.userInfo
+        let conv = text(info["conversation_id"] ?? info["conversationId"])
+        return conv == conversationId || (!thread.isEmpty && item.request.content.threadIdentifier == thread)
+      }.map { $0.request.identifier }
+      center.removeDeliveredNotifications(withIdentifiers: ids)
+      DispatchQueue.main.async { done() }
+    }
+  }
+
+  private static func text(_ value: Any?) -> String {
+    guard let value = value else { return "" }
+    let s = "\(value)".trimmingCharacters(in: .whitespacesAndNewlines)
+    return s == "<null>" ? "" : s
   }
 }
